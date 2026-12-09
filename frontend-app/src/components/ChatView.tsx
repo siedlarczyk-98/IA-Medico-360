@@ -6,6 +6,7 @@ import { ModeChip } from './ModeChip';
 import type { CitacaoBruta, Message, PubmedValidation } from '../api/orquestrador';
 import { normalizarCitacoes } from '../lib/citacoes';
 import { comMarcadoresDeCitacao } from '../lib/marcadoresCitacao';
+import { copiarTexto, textoParaCopiar } from '../lib/copiar';
 
 const DISCLAIMER = '⚕️ Suporte à decisão clínica. A conduta é de responsabilidade exclusiva do médico assistente.';
 
@@ -177,7 +178,7 @@ export function ChatView({ messages, streaming, streamingMode, finalizing, scrol
               {turno.mensagens.map((msg, i) => (
                 msg.role === 'user'
                   ? <UserMessage key={turno.inicio + i} content={msg.content} attachments={msg.attachments} />
-                  : <AssistantMessage key={turno.inicio + i} content={msg.content} mode={msg.mode} confidence={msg.confidence} citations={msg.citations} pubmed_validation={msg.pubmed_validation} isFallback={msg.is_fallback} />
+                  : <AssistantMessage key={turno.inicio + i} content={msg.content} mode={msg.mode} confidence={msg.confidence} citations={msg.citations} pubmed_validation={msg.pubmed_validation} isFallback={msg.is_fallback} podeCopiar={!(ultimo && streaming)} />
               ))}
               {ultimo && onRetry && !streaming && turno.mensagens.at(-1)?.podeTentarDeNovo && (
                 <button
@@ -250,6 +251,13 @@ const UserMessage = memo(function UserMessage({ content, attachments }: {
             fontSize: 'var(--texto-corpo)', lineHeight: 'var(--linha-corpo)',
           }}>{content}</div>
         )}
+        {/* Margem negativa: o alvo de toque é alto (44px no telefone), mas o
+            vão visível entre a pergunta e a resposta não deve crescer junto. */}
+        {content && (
+          <div style={{ marginTop: 'calc(-1 * var(--gap-1))', marginBottom: -10 }}>
+            <BotaoCopiar texto={content} rotulo="Copiar pergunta" />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -291,7 +299,7 @@ function AvisoFallback() {
   );
 }
 
-const AssistantMessage = memo(function AssistantMessage({ content, mode, confidence, citations, pubmed_validation, isFallback }: { content: string; mode?: string; confidence?: number; citations?: CitacaoBruta[]; pubmed_validation?: PubmedValidation; isFallback?: boolean }) {
+const AssistantMessage = memo(function AssistantMessage({ content, mode, confidence, citations, pubmed_validation, isFallback, podeCopiar = true }: { content: string; mode?: string; confidence?: number; citations?: CitacaoBruta[]; pubmed_validation?: PubmedValidation; isFallback?: boolean; /** Falso enquanto a resposta ainda chega: copiaria um pedaço. */ podeCopiar?: boolean }) {
   // Conversa antiga traz `string[]`; nova, objetos com titulo. Ver `citacoes.ts`.
   const fontes = useMemo(() => normalizarCitacoes(citations ?? []), [citations]);
 
@@ -359,6 +367,11 @@ const AssistantMessage = memo(function AssistantMessage({ content, mode, confide
         }}>
           {DISCLAIMER}
         </div>
+        {podeCopiar && content && (
+          <div style={{ marginTop: 'var(--gap-1)', marginLeft: 'calc(-1 * var(--gap-2))' }}>
+            <BotaoCopiar texto={textoParaCopiar(content)} rotulo="Copiar resposta" />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -526,6 +539,58 @@ function ReferencesPending() {
       }} />
       <span>Verificando referências…</span>
     </div>
+  );
+}
+
+/**
+ * Botão de copiar, sob a pergunta e sob a resposta.
+ *
+ * Sempre visível, e não só no hover como em muitos chats: no telefone não
+ * existe hover, e o médico copia a conduta para o prontuário justamente lá.
+ * O texto muda para "Copiado" por 2s — sem retorno visível o botão parece
+ * quebrado, porque nada na tela muda ao copiar.
+ */
+function BotaoCopiar({ texto, rotulo }: { texto: string; rotulo: string }) {
+  const [estado, setEstado] = useState<'parado' | 'copiado' | 'falhou'>('parado');
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  const copiar = async () => {
+    const ok = await copiarTexto(texto);
+    setEstado(ok ? 'copiado' : 'falhou');
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setEstado('parado'), 2000);
+  };
+
+  const legenda = estado === 'copiado' ? 'Copiado' : estado === 'falhou' ? 'Não foi possível copiar' : 'Copiar';
+
+  return (
+    <button
+      type="button"
+      onClick={copiar}
+      title={rotulo}
+      data-testid="botao-copiar"
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 5,
+        minHeight: 'var(--toque-min)', padding: '0 var(--gap-2)',
+        background: 'none', border: 'none', borderRadius: 6, cursor: 'pointer',
+        fontSize: 'var(--texto-micro)', fontWeight: 500,
+        color: estado === 'copiado' ? 'var(--petrol)' : 'var(--pen3)',
+      }}
+    >
+      {estado === 'copiado' ? (
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ) : (
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.3" />
+          <path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2" stroke="currentColor" strokeWidth="1.3" />
+        </svg>
+      )}
+      <span aria-live="polite">{legenda}</span>
+    </button>
   );
 }
 
