@@ -62,7 +62,13 @@ EXPOSE 8000
 # filho — o que não repassava era o `sh`, e ele não está mais lá. Numa execução
 # local sem init (`docker run` puro), o uvicorn aparece como [1]
 # (item 80 de `docs/pitacos-do-fable-2.md`).
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port 8000 \
+#
+# `python -c "import app.main" &&`: com `--workers`, o uvicorn recria para sempre o
+# worker que morre, inclusive o que morre no import. Sem `DATABASE_URL`, o staging
+# ficou uma semana nesse laço (deploy de 2026-12-09): ~748 mil processos, 1 vCPU e
+# até 8,8 GB de RAM, com o deploy marcado como SUCCESS. Importar o app uma vez antes
+# faz o container SAIR com erro, e aí vale a política de restart da plataforma.
+CMD ["sh", "-c", "python -c 'import app.main' && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 \
      --proxy-headers --forwarded-allow-ips '*' \
      --timeout-keep-alive 75 --timeout-graceful-shutdown 90 \
      --workers ${WEB_CONCURRENCY:-2}"]

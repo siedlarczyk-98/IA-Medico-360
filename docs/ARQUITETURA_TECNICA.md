@@ -1118,7 +1118,7 @@ Ver a tabela do §9.1. Todas em tempo de build; `ARG` no Dockerfile de cada app.
 FROM python:3.12-slim
 # pip install -r requirements.txt; python -m spacy download pt_core_news_sm
 # usuário sem privilégio (appuser, uid 1000)
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips '*' --timeout-keep-alive 75 --timeout-graceful-shutdown 90 --workers ${WEB_CONCURRENCY:-2}"]
+CMD ["sh", "-c", "python -c 'import app.main' && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips '*' --timeout-keep-alive 75 --timeout-graceful-shutdown 90 --workers ${WEB_CONCURRENCY:-2}"]
 ```
 
 - `exec`: o uvicorn vira o processo que recebe o SIGTERM (sem ele, o `sh` engolia o sinal).
