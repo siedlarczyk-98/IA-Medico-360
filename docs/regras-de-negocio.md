@@ -313,6 +313,22 @@ Campo `effort` na requisição: **rápido = 700 tokens**, **detalhado = 4096**
 - Cache semântico DESABILITADO nos quatro modos — segurança farmacológica exige consulta real.
 - Validação PubMed não se aplica.
 
+**RN-FARM-003 — Neutralidade comercial da bula (`PHARMA_BULA`):**
+- Busca por **princípio ativo** ("nimesulida"): o título é o princípio ativo. Marca e
+  laboratório de onde saiu o texto aparecem só numa linha de fonte, no fim. O nome
+  comercial não é passado ao LLM que limpa o texto.
+- A bula usada é a do **medicamento de referência** (categoria `novo`/`referencia` na
+  base, só com aquele PA; entre várias, a marca com mais genéricos ligados a ela). Sem
+  referência, a de um genérico. Nunca "a primeira da lista": a API ordena por id
+  interno, e foi assim que a CIMELIDE (Cimed) abriu uma resposta e um médico a leu
+  como patrocinada (dez/2026).
+- Busca por **marca** ("Cimelide"): o título é a marca, com laboratório e PA abaixo,
+  porque foi o que o médico pediu.
+- Custo: a primeira busca de um termo faz até 3 páginas de bulas + 1 batch de produtos
+  + até 5 consultas de genéricos (em série) + 1 bula. Depois, cache de 30 dias
+  (`pharmadb:bula:v2:*`). O PharmaDB tem **cota diária** de requisições (250 no plano de
+  dez/2026), e rajadas em paralelo estouram o limite e abrem o disjuntor para todos.
+
 ---
 
 ## 4. Validação Científica via PubMed ✅ Implementado

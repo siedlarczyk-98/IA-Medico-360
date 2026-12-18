@@ -8,6 +8,7 @@ import asyncio
 import json
 import logging
 import time
+import unicodedata
 from datetime import timedelta
 
 import httpx
@@ -30,6 +31,22 @@ TTL_RECEITA = timedelta(days=30)
 TTL_GENERICOS = timedelta(days=7)
 
 TOKEN_LIFETIME_S = 3300  # renova 5min antes de expirar (60min = 3600s)
+
+# Busca de bula: até 300 bulas de um tipo (dipirona tem 261 de profissional) e o
+# batch de produtos, que aceita 100 ids por chamada. Só na primeira busca de cada
+# termo — depois vem do cache.
+MAX_PAGINAS_BULA = 3
+POR_PAGINA_BULA = 100
+MAX_IDS_BATCH_PRODUTOS = 100
+# Quantas marcas de referência, no máximo, consultar (uma chamada `/genericos`
+# cada, em série) para desempatar. Paracetamol tem 5 (Tylenol, Sonridor, Vick
+# Pyrena...). O PharmaDB tem cota DIÁRIA de requisições (250 no plano atual): a
+# primeira busca de um termo custa até 3 páginas + 1 batch + estas + 1 bula.
+MAX_MARCAS_DESEMPATE = 5
+
+# "novo" é como a base marca o medicamento novo que serve de referência (Nisulid
+# para nimesulida); "referencia" aparece em outros produtos.
+CATEGORIAS_REFERENCIA = frozenset({"referencia", "novo"})
 
 class InteracoesIndisponiveisError(RuntimeError):
     """
@@ -90,8 +107,10 @@ Reformate cada seção em markdown limpo para leitura médica:
 - Preserve apenas o conteúdo clínico relevante
 - Use bullet points onde fizer sentido
 - Seja conciso mas completo
+- Não escreva título nem cabeçalho com o nome do medicamento: comece direto pela primeira seção
+- Não cite nomes comerciais nem laboratórios: quando o texto nomear o produto, use "{nome}"
 
-Produto: {nome}
+Medicamento: {nome}
 
 Seções:
 {secoes}
@@ -107,6 +126,184 @@ Retorne APENAS o markdown formatado, sem comentários."""
 # não há a quem descontar: o custo dela não entra no medidor semanal. Ver
 # `docs/plano-correcoes.md`, T3.
 MODELO_LIMPEZA_BULA = "claude-haiku-4-5"
+
+
+def _normalizar(texto: str | None) -> str:
+    """Minúsculas, sem acento e com espaços colapsados — para comparar nomes."""
+    sem_acento = unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode()
+    return " ".join(sem_acento.lower().split())
+
+
+def _principio_ativo_buscado(termo: str, produtos: dict[int, dict], itens: list[dict]) -> str | None:
+    """
+    O princípio ativo que o médico digitou, ou None se ele digitou uma marca.
+
+    "nimesulida" → "Nimesulida"; "losartana" → "Losartana potássica"; "Cimelide" → None.
+    Compara pelas palavras: todas as do termo precisam estar no nome do PA.
+    """
+    palavras = set(_normalizar(termo).split())
+    if not palavras:
+        return None
+
+    nomes_pa = {
+        pa for p in produtos.values() for pa in (p.get("principios_ativos") or []) if pa
+    }
+    candidatos = [pa for pa in nomes_pa if palavras <= set(_normalizar(pa).split())]
+    if candidatos:
+        # O mais curto é o mais próximo do que foi digitado ("nimesulida", não
+        # "nimesulida betaciclodextrina").
+        escolhido = min(candidatos, key=lambda pa: (len(_normalizar(pa)), _normalizar(pa)))
+        return escolhido[:1].upper() + escolhido[1:]
+
+    if produtos:
+        return None
+
+    # Sem dados de produto (o batch falhou): a busca por PA traz várias marcas
+    # diferentes, e uma delas tem exatamente o nome do termo (o genérico).
+    nomes = {_normalizar(i.get("produto_nome")) for i in itens}
+    if _normalizar(termo) in nomes and len(nomes) > 1:
+        return termo.strip()[:1].upper() + termo.strip()[1:].lower()
+    return None
+
+
+def _ids_para_batch(termo: str, itens: list[dict]) -> list[int]:
+    """
+    Os produtos a enriquecer no batch (que aceita 100), marcas primeiro.
+
+    Na busca por princípio ativo, os produtos com o nome do termo são os
+    genéricos ("NIMESULIDA"); a referência está entre os de nome comercial. Com
+    mais de 100 produtos, são os genéricos que ficam de fora — e eles ainda são
+    achados pelo nome (`_escolher_bula`, prioridade 2).
+    """
+    termo_n = _normalizar(termo)
+    ids = list(dict.fromkeys(i["produto_id"] for i in itens if i.get("produto_id")))
+    nome = {i.get("produto_id"): _normalizar(i.get("produto_nome")) for i in itens}
+    ids.sort(key=lambda pid: nome.get(pid, "").startswith(termo_n))  # estável: mantém a ordem
+    return ids[:MAX_IDS_BATCH_PRODUTOS]
+
+
+def _escolher_bula(
+    termo: str,
+    itens: list[dict],
+    produtos: dict[int, dict],
+    total_genericos: dict[int, int] | None = None,
+) -> dict:
+    """
+    Escolhe UMA bula entre as que a busca devolveu, com critério — nunca pela ordem.
+
+    Busca por princípio ativo, nesta ordem:
+      1. medicamento de referência com só aquele PA (o texto que genéricos e
+         similares seguem);
+      2. genérico com só aquele PA;
+      3. produto cujo nome é o próprio PA;
+      4. o restante.
+    Busca por marca: a bula daquela marca (nome exato, depois nome que começa
+    pelo termo).
+
+    Empate: comercializado antes de descontinuado; entre referências, a MARCA
+    com mais genéricos ligados a ela (`total_genericos`) — a base marca como
+    "novo" também formulações derivadas, como o Arflex Retard, e é o número de
+    genéricos que aponta o Nisulid. Por fim o menor id, para a mesma pergunta
+    sempre dar a mesma bula.
+
+    Devolve também `referencias_empatadas`: UM produto por marca de referência
+    empatada (o de menor id; marcas com mais produtos primeiro), vazio se for
+    uma marca só. Quem chama consulta os genéricos deles e chama de novo.
+    """
+    total_genericos = total_genericos or {}
+    principio_ativo = _principio_ativo_buscado(termo, produtos, itens)
+    termo_n = _normalizar(termo)
+
+    def produto(item: dict) -> dict:
+        return produtos.get(item.get("produto_id"), {})
+
+    def marca(item: dict) -> str:
+        return _normalizar(item.get("produto_nome"))
+
+    genericos_por_marca: dict[str, int] = {}
+    nome_por_produto = {i.get("produto_id"): marca(i) for i in itens}
+    for pid, total in total_genericos.items():
+        chave_marca = nome_por_produto.get(pid, "")
+        genericos_por_marca[chave_marca] = genericos_por_marca.get(chave_marca, 0) + total
+
+    def categoria(item: dict) -> str:
+        return _normalizar(produto(item).get("categoria_regulatoria"))
+
+    def so_esse_pa(item: dict) -> bool:
+        pas = [_normalizar(pa) for pa in (produto(item).get("principios_ativos") or [])]
+        return pas == [_normalizar(principio_ativo)]
+
+    def prioridade(item: dict) -> int:
+        nome_n = _normalizar(item.get("produto_nome"))
+        if principio_ativo is not None:
+            if so_esse_pa(item) and categoria(item) in CATEGORIAS_REFERENCIA:
+                return 0
+            if so_esse_pa(item) and categoria(item) == "generico":
+                return 1
+            if nome_n in (termo_n, _normalizar(principio_ativo)):
+                return 2
+            return 3
+        if nome_n == termo_n:
+            return 0
+        if nome_n.startswith(termo_n):
+            return 1
+        return 2
+
+    def descontinuado(item: dict) -> bool:
+        return produto(item).get("comercializado") is False
+
+    def chave(item: dict) -> tuple:
+        return (
+            prioridade(item),
+            descontinuado(item),
+            -genericos_por_marca.get(marca(item), 0),
+            -total_genericos.get(item.get("produto_id"), 0),
+            item["id"],
+        )
+
+    item = min(itens, key=chave)
+
+    empatados = []
+    if principio_ativo is not None and prioridade(item) == 0:
+        empatados = [
+            i for i in itens
+            if prioridade(i) == 0 and descontinuado(i) == descontinuado(item) and i.get("produto_id")
+        ]
+    produtos_por_marca: dict[str, set[int]] = {}
+    for i in empatados:
+        produtos_por_marca.setdefault(marca(i), set()).add(i["produto_id"])
+    representantes = [
+        min(ids)
+        for _, ids in sorted(produtos_por_marca.items(), key=lambda kv: (-len(kv[1]), min(kv[1])))
+    ]
+
+    return {
+        "item": item,
+        "principio_ativo": principio_ativo,
+        "categoria_regulatoria": produto(item).get("categoria_regulatoria"),
+        "referencias_empatadas": representantes if len(representantes) > 1 else [],
+    }
+
+
+_DESCRICAO_CATEGORIA = {
+    "referencia": "medicamento de referência",
+    "novo": "medicamento de referência",
+    "generico": "genérico",
+    "similar": "similar",
+}
+
+
+def _linha_de_fonte(bula: dict) -> str:
+    """De qual produto saiu o texto — transparência, no rodapé, sem destaque."""
+    tipo = "paciente" if bula.get("apenas_paciente") else "profissional"
+    detalhes = [
+        d for d in (
+            _DESCRICAO_CATEGORIA.get(_normalizar(bula.get("categoria_regulatoria"))),
+            bula.get("laboratorio"),
+        ) if d
+    ]
+    sufixo = f" ({', '.join(detalhes)})" if detalhes else ""
+    return f"*Fonte: bula para o {tipo} de {bula['produto_nome']}{sufixo}, base PharmaDB.*"
 
 
 async def _limpar_secoes_bula(nome: str, secoes: dict[str, str]) -> str:
@@ -230,6 +427,9 @@ class PharmaDBService:
 
     async def _get(self, path: str, params: dict | None = None) -> dict:
         return await self._request("GET", path, params=params)
+
+    async def _post(self, path: str, body: dict) -> dict:
+        return await self._request("POST", path, json=body)
 
 
     # ── Princípios Ativos ─────────────────────────────────────────────────────
@@ -439,38 +639,121 @@ class PharmaDBService:
 
     # ── Bulas ─────────────────────────────────────────────────────────────────
 
+    async def _buscar_itens_de_bula(self, nome: str, tipo: str) -> list[dict]:
+        """
+        Todas as bulas de um `tipo` que a busca devolve, até `MAX_PAGINAS_BULA` páginas.
+
+        A busca por princípio ativo devolve dezenas de produtos (nimesulida: 80
+        bulas de profissional, dipirona: 261), em ordem de id interno. Ler só a
+        primeira página deixava o medicamento de referência de fora.
+        """
+        itens: list[dict] = []
+        for pagina in range(1, MAX_PAGINAS_BULA + 1):
+            data = await self._get(
+                "/v1/bulas/busca",
+                {"q": nome, "per_page": POR_PAGINA_BULA, "page": pagina, "tipo": tipo},
+            )
+            lote = data.get("items", [])
+            itens.extend(lote)
+            total = data.get("total")
+            if len(lote) < POR_PAGINA_BULA or (total is not None and len(itens) >= total):
+                break
+        return itens
+
+    async def _produtos_por_id(self, produto_ids: list[int]) -> dict[int, dict]:
+        """
+        Categoria regulatória, laboratório e princípios ativos, numa chamada de batch.
+
+        Uma chamada só (até 100 ids): o PharmaDB tem cota DIÁRIA de requisições.
+        Quem chama põe as marcas na frente — é entre elas que está a referência.
+
+        É enriquecimento, não a consulta em si: se falhar, a bula ainda sai, só
+        que escolhida pelo nome em vez da categoria. Por isso a falha é logada e
+        engolida aqui, em vez de virar "PharmaDB indisponível".
+        """
+        if not produto_ids:
+            return {}
+        try:
+            resposta = await self._post(
+                "/v1/produtos/batch", {"produto_ids": produto_ids[:MAX_IDS_BATCH_PRODUTOS]}
+            )
+        except Exception as e:
+            logger.warning("PharmaDB: batch de produtos falhou (%s: %s) — bula escolhida pelo nome",
+                           type(e).__name__, e)
+            return {}
+        return {p["id"]: p for p in resposta.get("produtos", []) if "id" in p}
+
+    async def _total_genericos(self, produto_ids: list[int]) -> dict[int, int]:
+        """
+        Quantos genéricos cada produto tem — para achar, entre as marcas de
+        referência, a verdadeira. Enriquecimento: falha vira ausência (desempata
+        pelo id), não erro.
+
+        Uma por vez, de propósito. Em paralelo, 30 dessas estouraram o limite do
+        PharmaDB (429) e ABRIRAM O DISJUNTOR — bula, receita e interações fora
+        do ar para todos os médicos por 30s, por causa de um desempate.
+        """
+        contagem: dict[int, int] = {}
+        for pid in produto_ids[:MAX_MARCAS_DESEMPATE]:
+            try:
+                resposta = await self._get(f"/v1/produtos/{pid}/genericos")
+            except Exception as e:
+                logger.warning("PharmaDB: genéricos do produto %s indisponíveis (%s) — "
+                               "desempate de referência interrompido", pid, type(e).__name__)
+                break
+            contagem[pid] = int(resposta.get("total_genericos") or 0)
+        return contagem
+
     async def buscar_bula(self, nome: str) -> dict | None:
         """
-        Busca bula de um produto por nome (comercial ou genérico).
-        Sempre prioriza bula de profissional. Se não existir, retorna None
-        (não usa bula de paciente — app médico).
+        Busca a bula de um medicamento por nome (comercial ou princípio ativo).
+
+        Prioriza bula de profissional; sem ela, usa a de paciente e marca
+        `apenas_paciente` (o formatador avisa o médico).
+
+        QUAL BULA, ENTRE DEZENAS
+        Buscar "nimesulida" devolve bula de 40+ produtos. Antes pegava-se a
+        primeira da lista — a de menor id interno, que era a CIMELIDE (Cimed) — e
+        ela abria a resposta como título, com o laboratório na linha de baixo. Um
+        médico leu isso como produto patrocinado. Agora a escolha tem critério
+        (ver `_escolher_bula`): busca por princípio ativo usa o medicamento de
+        referência, depois um genérico; busca por marca usa aquela marca.
         """
-        cache_key = f"pharmadb:bula:nome:{nome.lower().strip()}"
+        cache_key = f"pharmadb:bula:v2:nome:{nome.lower().strip()}"
         cached = await self._cache_get(cache_key)
         if cached:
             return cached
 
         try:
-            data = await self._get("/v1/bulas/busca", {"q": nome, "per_page": 100})
-            items = data.get("items", [])
+            items = await self._buscar_itens_de_bula(nome, "profissional")
+            apenas_paciente = not items
+            if apenas_paciente:
+                items = await self._buscar_itens_de_bula(nome, "paciente")
             if not items:
                 return None
-
-            bula_profissional = next((i for i in items if i.get("tipo") == "profissional"), None)
-            bula_item = bula_profissional or items[0]
-            apenas_paciente = bula_profissional is None
             if apenas_paciente:
                 logger.info(f"Bula profissional não disponível para '{nome}' — usando bula de paciente")
 
-            bula = await self._get(f"/v1/bulas/{bula_item['id']}")
+            produtos = await self._produtos_por_id(_ids_para_batch(nome, items))
+            escolha = _escolher_bula(nome, items, produtos)
+            if escolha["referencias_empatadas"]:
+                contagem = await self._total_genericos(escolha["referencias_empatadas"])
+                escolha = _escolher_bula(nome, items, produtos, contagem)
+
+            bula = await self._get(f"/v1/bulas/{escolha['item']['id']}")
+            produto_bula = bula.get("produto") or {}
+            produto_nome = produto_bula.get("nome") or escolha["item"].get("produto_nome") or nome
 
             result = {
                 "bula_id": bula["id"],
                 "tipo": bula["tipo"],
                 "apenas_paciente": apenas_paciente,
-                "produto_nome": bula.get("produto", {}).get("nome", nome),
-                "laboratorio": bula.get("produto", {}).get("laboratorio"),
-                "principios_ativos": bula.get("produto", {}).get("principios_ativos", []),
+                "titulo": escolha["principio_ativo"] or produto_nome,
+                "busca_por_principio_ativo": escolha["principio_ativo"] is not None,
+                "categoria_regulatoria": escolha["categoria_regulatoria"],
+                "produto_nome": produto_nome,
+                "laboratorio": produto_bula.get("laboratorio"),
+                "principios_ativos": produto_bula.get("principios_ativos", []),
                 "indicacoes": bula.get("texto_indicacoes"),
                 "contraindicacoes": bula.get("texto_contraindicacoes"),
                 "posologia": bula.get("texto_posologia"),
@@ -642,8 +925,16 @@ class PharmaDBService:
         return "\n".join(linhas)
 
     async def formatar_bula(self, bula: dict) -> str:
-        nome = bula["produto_nome"]
-        lab = bula.get("laboratorio", "")
+        """
+        Busca por princípio ativo: o título é o PA, e a marca e o laboratório de
+        onde saiu o texto vão para uma linha de fonte no fim. Busca por marca: o
+        título é a marca, com laboratório e PA logo abaixo, porque foi ela que
+        o médico pediu.
+        """
+        produto = bula["produto_nome"]
+        nome = bula.get("titulo") or produto
+        por_principio_ativo = bool(bula.get("busca_por_principio_ativo"))
+        lab = bula.get("laboratorio") or ""
         pas = ", ".join(bula.get("principios_ativos", []))
 
         secoes_raw = {}
@@ -665,14 +956,18 @@ class PharmaDBService:
         secoes_formatadas = await _limpar_secoes_bula(nome, secoes_raw)
 
         linhas = [f"## {nome}"]
-        if lab:
-            linhas.append(f"**Laboratório:** {lab}")
-        if pas:
-            linhas.append(f"**Princípios ativos:** {pas}")
+        if not por_principio_ativo:
+            if lab:
+                linhas.append(f"**Laboratório:** {lab}")
+            if pas:
+                linhas.append(f"**Princípios ativos:** {pas}")
         if bula.get("apenas_paciente"):
             linhas.append("> ⚠️ Bula de profissional não disponível na base — exibindo bula de paciente.")
         linhas.append("---")
         linhas.append(secoes_formatadas)
+        if por_principio_ativo:
+            linhas.append("---")
+            linhas.append(_linha_de_fonte(bula))
 
         return "\n\n".join(linhas)
 
