@@ -32,6 +32,13 @@ from pathlib import Path
 # Precisa conter o pg_dump; a tag muda conforme a versao do servidor.
 IMAGEM = "pgvector/pgvector:pg{maior}"
 
+# Schemas que moram no banco mas NAO entram no dump. `phoenix` guarda os traces
+# do Phoenix (docs/plano-phoenix-instancia-propria.md): sao descartaveis, tem
+# retencao de 30 dias e levam trechos de perguntas e respostas. No dump, ficariam
+# guardados em `backups/` muito alem desses 30 dias, e so engordariam o arquivo.
+# `verificar_restore.py` le esta mesma lista para nao cobrar essas tabelas.
+SCHEMAS_FORA_DO_BACKUP = ("phoenix",)
+
 
 def _normaliza(dsn: str) -> str:
     # Copiar a URL do painel do Railway costuma trazer quebra de linha junto, e
@@ -138,6 +145,7 @@ def main() -> int:
                     "--add-host=host.docker.internal:host-gateway",
                     imagem,
                     "pg_dump", "--format=custom", "--no-owner", "--no-privileges",
+                    *(f"--exclude-schema={schema}" for schema in SCHEMAS_FORA_DO_BACKUP),
                     _para_container(dsn),
                 ],
                 stdout=saida,

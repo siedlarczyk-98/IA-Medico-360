@@ -187,10 +187,13 @@ class Settings(BaseSettings):
             raise ValueError(f"SENTRY_TRACES_SAMPLE_RATE deve estar entre 0.0 e 1.0 (recebido: {v})")
         return v
 
-    # --- Observabilidade (Arize Phoenix) ---
+    # --- Observabilidade (Arize Phoenix, instância própria no Railway) ---
+    # Endereço base, sem `/v1/traces` (telemetry.py completa). Sem valor
+    # padrão: chave definida com endereço vazio alarma `phoenix_desligado`, em
+    # vez de mandar os traces para um destino adivinhado.
     phoenix_api_key: str = ""
     phoenix_project_name: str = "medico-360"
-    phoenix_endpoint: str = "https://app.phoenix.arize.com/s/ruben-nogueira"
+    phoenix_endpoint: str = ""
 
     # --- Calculadoras ---
     # Teto de caracteres para inputs do tipo `text` quando a calculadora nao

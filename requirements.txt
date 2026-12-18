@@ -55,3 +55,7 @@ arize-phoenix-otel==0.17.1
 opentelemetry-api==1.44.0
 opentelemetry-sdk==1.44.0
 opentelemetry-exporter-otlp-proto-http==1.44.0
+# Importado direto por app/core/telemetry.py (OITracer, para o mascaramento
+# OPENINFERENCE_HIDE_* valer nos spans manuais). Antes vinha só como dependência
+# do phoenix-otel, sem versão fixa.
+openinference-instrumentation==0.1.59

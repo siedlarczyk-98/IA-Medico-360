@@ -19,6 +19,19 @@ logger = logging.getLogger(__name__)
 _tracer: trace.Tracer | None = None
 
 
+def traces_endpoint(endpoint: str) -> str:
+    """
+    O endereço completo de envio: a base informada mais `/v1/traces`.
+
+    Vale para a instância própria (`https://phoenix.exemplo.com`) e para o
+    Phoenix Cloud (`https://app.phoenix.arize.com/s/<espaço>`), que aceita o
+    mesmo sufixo depois do espaço. Quem já informou o caminho completo não
+    ganha um segundo sufixo.
+    """
+    base = endpoint.strip().rstrip("/")
+    return base if base.endswith("/v1/traces") else f"{base}/v1/traces"
+
+
 def setup_phoenix(api_key: str, project_name: str, endpoint: str) -> None:
     """Inicializa o tracer Phoenix via arize-phoenix-otel. Chame uma vez no startup."""
     global _tracer
@@ -29,26 +42,57 @@ def setup_phoenix(api_key: str, project_name: str, endpoint: str) -> None:
 
     try:
         import logging as _logging
-        import os
 
+        from openinference.instrumentation import OITracer, TraceConfig
         from phoenix.otel import register
+
+        if not endpoint.strip():
+            # Chave sem endereço é configuração pela metade, não "desligado":
+            # quem pôs a chave quer telemetria. Cai no alarme abaixo em vez de
+            # adivinhar um destino.
+            raise ValueError("PHOENIX_API_KEY definida, mas PHOENIX_ENDPOINT está vazio")
 
         # Loga erros de export do SDK OTel (normalmente silenciosos)
         _logging.getLogger("opentelemetry.exporter.otlp").setLevel(_logging.DEBUG)
         _logging.getLogger("opentelemetry.sdk.trace.export").setLevel(_logging.DEBUG)
 
-        os.environ.setdefault("PHOENIX_API_KEY", api_key.strip())
-        os.environ.setdefault("PHOENIX_COLLECTOR_ENDPOINT", endpoint.strip())
+        destino = traces_endpoint(endpoint)
 
+        # Endereço, protocolo e chave vão EXPLÍCITOS. Sem eles, o `register()`
+        # deduz o destino das variáveis de ambiente, e a dedução só acerta o
+        # Phoenix Cloud: o domínio `app.phoenix.arize.com` tem tratamento
+        # especial no pacote. Qualquer outro domínio — a instância própria —
+        # cai em gRPC na porta 4317, que o Railway não expõe, e os spans somem
+        # sem erro na inicialização.
+        #
         # `batch=True` é obrigatório aqui. O padrão da biblioteca é o
         # SimpleSpanProcessor, que exporta DENTRO do `on_end` do span com um
         # cliente HTTP bloqueante — no único event loop da API. Cada resposta
         # congelava todas as outras por um round trip até o Phoenix, e um
         # Phoenix lento congelava a API inteira. O processador em lote exporta
         # numa thread própria.
-        tracer_provider = register(project_name=project_name, batch=True)
-        _tracer = tracer_provider.get_tracer("medico360.ai_providers")
-        logger.info("Phoenix ativado → projeto='%s' endpoint='%s' tracer=%s", project_name, endpoint, _tracer)
+        tracer_provider = register(
+            endpoint=destino,
+            protocol="http/protobuf",
+            api_key=api_key.strip(),
+            project_name=project_name,
+            batch=True,
+        )
+
+        # O `phoenix.otel` devolve um tracer OTel comum, que ignora as
+        # variáveis OPENINFERENCE_HIDE_* — elas só valem dentro do OITracer,
+        # que os auto-instrumentors usam e nós não. Envolvido aqui, o
+        # mascaramento passa a valer para os spans escritos à mão, e liga ou
+        # desliga pelo painel, sem deploy. Sem as variáveis, nada é mascarado.
+        config = TraceConfig()
+        _tracer = OITracer(tracer_provider.get_tracer("medico360.ai_providers"), config=config)
+        logger.info(
+            "Phoenix ativado → projeto='%s' endpoint='%s' ocultar_entrada=%s ocultar_saida=%s",
+            project_name,
+            destino,
+            config.hide_inputs,
+            config.hide_outputs,
+        )
     except ImportError:
         logger.warning("arize-phoenix-otel não instalado. Execute: pip install arize-phoenix-otel")
     except Exception as exc:

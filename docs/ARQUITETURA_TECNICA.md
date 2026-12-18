@@ -1089,7 +1089,8 @@ variável obsoleta ali derruba o startup. Variável obsoleta **no painel** é ig
 | `SEMANTIC_CACHE_ENABLED` | false | §6.4 |
 | `INTERCOM_IDENTITY_SECRET` | "" | HMAC do `user_hash` |
 | `SENTRY_DSN` / `SENTRY_RELEASE` / `SENTRY_TRACES_SAMPLE_RATE` | "" / "" / 0.05 | DSN vazio desliga |
-| `PHOENIX_API_KEY` / `PHOENIX_PROJECT_NAME` / `PHOENIX_ENDPOINT` | "" / medico-360 / espaço do Arize | |
+| `PHOENIX_API_KEY` / `PHOENIX_PROJECT_NAME` / `PHOENIX_ENDPOINT` | "" / medico-360 / "" | chave sem endereço alarma; ver `docs/plano-phoenix-instancia-propria.md` |
+| `OPENINFERENCE_HIDE_INPUTS` / `OPENINFERENCE_HIDE_OUTPUTS` | não definidas | `true` mascara pergunta/resposta nos spans |
 | `NEWS_ENABLED` / `NEWS_RUN_HOUR` / `NEWS_WRITER_MODEL` / `NCBI_CONTACT_EMAIL` | true / 11 (UTC) / claude-sonnet-5 / "" | |
 | `NEWS_FEED_*`, `NEWS_DIGEST_SCORE_MINIMO`, `NEWS_MAX_KEYWORDS`, `NEWS_KEYWORD_*`, `NEWS_MIN_AMOSTRA_SOCIAL` | ver `config.py` | ajuste fino do feed |
 | `DEA_ENABLED` / `DEA_IP_HASH_SALT` | true / "" | **sal obrigatório** com DEA ligado |

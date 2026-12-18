@@ -37,6 +37,8 @@ except ModuleNotFoundError:  # pragma: no cover - depende do ambiente, nao da lo
     print("ERRO: asyncpg nao instalado. Rode: pip install -r requirements.txt")
     sys.exit(2)
 
+from scripts.backup_producao import SCHEMAS_FORA_DO_BACKUP
+
 
 def _normaliza(dsn: str) -> str:
     """
@@ -63,14 +65,20 @@ async def _tabelas(con) -> list[tuple[str, str]]:
     TODOS os schemas de aplicacao, nao so `public` - as calculadoras vivem em
     `calculators`, e restringir a `public` deixaria 6 tabelas fora da conferencia
     (era o bug que este script existe para nao cometer).
+
+    A excecao sao os schemas que o backup deixa de fora de proposito
+    (`SCHEMAS_FORA_DO_BACKUP`, hoje so os traces do Phoenix): cobra-los aqui
+    faria todo restore sair divergente.
     """
     linhas = await con.fetch(
         """
         SELECT schemaname, tablename FROM pg_tables
         WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+          AND schemaname <> ALL($1::text[])
           AND tablename <> 'alembic_version'
         ORDER BY schemaname, tablename
-        """
+        """,
+        list(SCHEMAS_FORA_DO_BACKUP),
     )
     return [(linha["schemaname"], linha["tablename"]) for linha in linhas]
 
