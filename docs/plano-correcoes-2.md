@@ -749,12 +749,20 @@ conta no painel. Os grupos a ajustar acima não usam esses prefixos.
 ## Decisões em aberto
 
 - **Q1.** Perguntas e custo no painel: só de quem conta, ou de todos?
-  Recomendação: as duas séries. Depende de saber quem são as 16 contas (P5).
+  **Decidido (Ruben, 2026-12-21): as duas séries, lado a lado.** O P5 (quem
+  são as 16 contas) continua valendo para ler os números, não trava mais.
 - **Q2.** O que é "ativo": uma saudação conta? Abrir sem usar conta? Janela
   móvel ou semana fechada?
+  **Decidido (Ruben, 2026-12-21):** ativo é quem fez ao menos uma pergunta de
+  verdade (sem saudação, clarificação nem fora do tema) ou usou calculadora.
+  Abrir sem usar não conta. Janela fechada em ontem. O card mostra também
+  quantos têm direito de acesso, como base da proporção.
 - **Q3.** Quem perde acesso some do histórico do painel (hoje some)?
+  **Decidido (Ruben, 2026-12-21): o histórico fica.** Quem perdeu o acesso
+  continua contando nos períodos em que tinha.
 - **Q4.** Escopo do custo: só o modelo que responde, ou todo gasto de IA?
   Conferir a taxa por requisição na fatura da Perplexity.
+  **Decidido (Ruben, 2026-12-21): todo o gasto de IA** (é o escopo do C28).
 - **Q5.** Agregador: manter o backend (decisão atual) ou remover ~830 linhas.
 - **Q6.** Login de embed por e-mail, desligado desde 02/09: remover (~115
   linhas, fecha superfície de ataque)?
