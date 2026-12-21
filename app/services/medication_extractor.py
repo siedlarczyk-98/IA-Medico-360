@@ -10,6 +10,7 @@ import logging
 from app.core.config import get_settings
 from app.core.http_client import get_client
 from app.services import cache_service
+from app.services.integracoes.openai_json import chamar_json
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -49,9 +50,31 @@ Regras de normalização:
 - Sempre minúsculo no normalized
 - Sem duplicatas
 
-Retorne APENAS um JSON array de objetos com campos "raw" e "normalized". Se não houver medicamentos, retorne [].
+Coloque os medicamentos na lista "medicamentos". Se não houver nenhum, a lista fica vazia.
 
 Texto: {text}"""
+
+
+# Modo estrito da OpenAI: toda propriedade em `required` e nada além delas.
+SCHEMA_SINGLE = {
+    "type": "object",
+    "properties": {
+        "medicamentos": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "raw": {"type": "string"},
+                    "normalized": {"type": "string"},
+                },
+                "required": ["raw", "normalized"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["medicamentos"],
+    "additionalProperties": False,
+}
 
 
 async def extract_medications(text: str) -> list[dict]:
@@ -59,51 +82,34 @@ async def extract_medications(text: str) -> list[dict]:
     Extrai lista de medicamentos (raw + normalized) de um único texto.
     Usado pelo fluxo PHARMA_CHECK, que só precisa dos fármacos do prompt.
     Determinístico (temp=0) → cacheado no Redis por 24h.
+
+    Levanta `FalhaJSON` quando a chamada falha: lista vazia quer dizer "o texto
+    não cita medicamento", e quem chama precisa distinguir as duas coisas
+    (C22 do plano-correcoes-2). Falha não vai para o cache.
     """
     cache_key = cache_service.make_key("medication:single", text)
     cached = await cache_service.get_json(cache_key)
     if cached is not None:
         return cached
 
-    try:
-        client = get_client()
-        resp = await client.post(
-            "https://api.openai.com/v1/chat/completions",
-            headers={
-                "Authorization": f"Bearer {settings.openai_api_key}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": "gpt-5.4-mini",
-                "messages": [
-                    {"role": "user", "content": SINGLE_EXTRACTION_PROMPT.format(text=text)},
-                ],
-                "max_completion_tokens": 300,
-                "temperature": 0,
-            },
-            timeout=10,
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        content = data["choices"][0]["message"]["content"].strip()
-        content = content.replace("```json", "").replace("```", "").strip()
-
-        medications = json.loads(content)
-        if isinstance(medications, list):
-            result = [
-                {
-                    "raw": m.get("raw", "").strip(),
-                    "normalized": m.get("normalized", "").strip().lower(),
-                }
-                for m in medications
-                if isinstance(m, dict) and m.get("raw")
-            ]
-            await cache_service.set_json(cache_key, result, cache_service.TTL_MEDICATION)
-            return result
-        return []
-    except Exception as e:
-        logger.warning("Falha ao extrair medicamentos (single): %s", e)
-        return []
+    dados = await chamar_json(
+        nome="extracao_medicamentos",
+        modelo="gpt-5.4-mini",
+        prompt=SINGLE_EXTRACTION_PROMPT.format(text=text),
+        schema=SCHEMA_SINGLE,
+        max_tokens=400,
+        timeout=10,
+    )
+    result = [
+        {
+            "raw": m["raw"].strip(),
+            "normalized": m["normalized"].strip().lower(),
+        }
+        for m in dados["medicamentos"]
+        if m["raw"].strip()
+    ]
+    await cache_service.set_json(cache_key, result, cache_service.TTL_MEDICATION)
+    return result
 
 
 async def extract_from_interaction(

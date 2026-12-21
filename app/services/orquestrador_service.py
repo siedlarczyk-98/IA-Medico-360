@@ -179,6 +179,13 @@ PHARMA_MODE_CONFIG = {
     "PHARMA_GENERICO": ("buscar_genericos", "formatar_genericos", "genéricos"),
 }
 
+# A extração dos nomes falhou (OpenAI fora, resposta cortada): a base não foi
+# consultada. Mesmo molde dos avisos de base indisponível.
+AVISO_EXTRACAO_FALHOU = (
+    "⚠️ *Não consegui identificar os medicamentos para consultar a base PharmaDB agora.* "
+    "Segue análise com base no conhecimento do modelo:\n\n"
+)
+
 
 
 class OrquestradorService:
@@ -648,12 +655,20 @@ class OrquestradorService:
     # ── PHARMA_CHECK ─────────────────────────────────────────
 
     async def _handle_pharma_check(self, prompt: str, interaction_id) -> dict:
+        from app.services.integracoes.openai_json import FalhaJSON
         from app.services.integracoes.pharmadb_service import get_pharmadb_service
         from app.services.medication_extractor import extract_medications
 
         pharmadb = get_pharmadb_service()
 
-        meds = await extract_medications(prompt)
+        try:
+            meds = await extract_medications(prompt)
+        except FalhaJSON as e:
+            # Falha não é "menos de 2": a pergunta pode citar dois fármacos.
+            logger.warning("Extração de medicamentos falhou no PHARMA_CHECK: %s", e)
+            return await self._fallback_com_aviso(
+                "CLINICAL_REASONING", prompt, AVISO_EXTRACAO_FALHOU,
+            )
         # Usa normalized (genérico) para busca de PA
         nomes = [m.get("normalized") or m.get("raw", "") for m in meds if m.get("normalized") or m.get("raw")]
 
@@ -721,7 +736,14 @@ class OrquestradorService:
         pharmadb = get_pharmadb_service()
         buscar_attr, formatar_attr, label = PHARMA_MODE_CONFIG[mode]
 
-        raw, normalized = await self._extrair_nome_medicamento(prompt)
+        from app.services.integracoes.openai_json import FalhaJSON
+
+        try:
+            raw, normalized = await self._extrair_nome_medicamento(prompt)
+        except FalhaJSON as e:
+            # Falha não é "não identifiquei o nome": a pergunta pode citá-lo.
+            logger.warning("Extração de medicamento falhou em %s: %s", mode, e)
+            return await self._fallback_com_aviso("QUICK_SEARCH", prompt, AVISO_EXTRACAO_FALHOU)
         if not raw and not normalized:
             return {
                 "text": "⚠️ Não identifiquei o nome do medicamento na sua pergunta. Por favor, informe o nome do produto.",
@@ -763,7 +785,10 @@ class OrquestradorService:
             "⚠️ *A base PharmaDB está temporariamente indisponível.* "
             "Segue análise com base no conhecimento do modelo:\n\n"
         )
-        fallback = await self._handle_ai_agent("QUICK_SEARCH", prompt)
+        return await self._fallback_com_aviso("QUICK_SEARCH", prompt, aviso)
+
+    async def _fallback_com_aviso(self, modo: str, prompt: str, aviso: str) -> dict:
+        fallback = await self._handle_ai_agent(modo, prompt)
         fallback["text"] = aviso + fallback.get("text", "")
         fallback["is_fallback"] = True
         return fallback

@@ -31,8 +31,11 @@ O QUE ELES TRAVAM
    serviços classificam e extraem; uma temperatura acima de zero faz a mesma
    pergunta cair em modos diferentes entre chamadas, e o cache (que assume
    determinismo) passaria a servir respostas contraditórias.
-3. **Que a falha continue devolvendo o fallback**, e não propagando. O silêncio
-   aqui é a decisão certa — o que faltava era alguém verificar a requisição.
+3. **Que a falha continue devolvendo o fallback**, e não propagando — exceto
+   onde o fallback silencioso se confundia com "não havia nada". A extração do
+   PHARMA_CHECK agora usa JSON estrito (`integracoes/openai_json`) e LEVANTA
+   `FalhaJSON` (C22 do plano-correcoes-2): vazio virava "preciso de pelo menos
+   2 medicamentos" com a OpenAI fora do ar.
 """
 
 import json
@@ -41,6 +44,8 @@ import httpx
 import pytest
 
 from app.services import medication_extractor, specialty_detector, triage_service
+from app.services.integracoes import openai_json
+from app.services.integracoes.openai_json import FalhaJSON
 
 
 @pytest.fixture(autouse=True)
@@ -60,7 +65,10 @@ def sem_cache(monkeypatch):
     monkeypatch.setattr("app.services.cache_service.set_json", _set)
 
 
-def cliente_que_captura(capturado: dict, resposta: str = "{}", status: int = 200):
+def cliente_que_captura(
+    capturado: dict, resposta: str = "{}", status: int = 200, *, mensagem: dict | None = None,
+    finish_reason: str = "stop",
+):
     """
     Cliente httpx que grava o corpo enviado em vez de sair para a rede.
 
@@ -74,7 +82,10 @@ def cliente_que_captura(capturado: dict, resposta: str = "{}", status: int = 200
         capturado["auth"] = request.headers.get("Authorization", "")
         return httpx.Response(
             status,
-            json={"choices": [{"message": {"content": resposta}}]},
+            json={"choices": [{
+                "message": mensagem or {"content": resposta},
+                "finish_reason": finish_reason,
+            }]},
         )
 
     return httpx.AsyncClient(transport=httpx.MockTransport(responder))
@@ -236,17 +247,88 @@ async def test_specialty_com_falha_devolve_as_chaves_vazias(monkeypatch):
 
 # ── Extração de medicamentos ─────────────────────────────────────────────────
 
+def instalar_json(monkeypatch, cliente) -> None:
+    """As chamadas com JSON estrito saem por `integracoes/openai_json`."""
+    monkeypatch.setattr(openai_json, "get_client", lambda: cliente)
+
+
+def meds_json(*meds: dict) -> str:
+    return json.dumps({"medicamentos": list(meds)})
+
+
 async def test_extract_medications_manda_o_parametro_certo(monkeypatch):
     capturado: dict = {}
     cliente = cliente_que_captura(
-        capturado, '[{"raw": "AAS 100mg", "normalized": "acido acetilsalicilico"}]'
+        capturado, meds_json({"raw": "AAS 100mg", "normalized": "acido acetilsalicilico"})
     )
-    instalar(monkeypatch, "app.services.medication_extractor", cliente)
+    instalar_json(monkeypatch, cliente)
 
-    await medication_extractor.extract_medications("paciente usa AAS 100mg")
+    resultado = await medication_extractor.extract_medications("paciente usa AAS 100mg")
 
     afirmar_par_modelo_parametro(capturado["corpo"])
     assert capturado["corpo"]["temperature"] == 0
+    assert resultado == [{"raw": "AAS 100mg", "normalized": "acido acetilsalicilico"}]
+
+
+async def test_extract_medications_pede_json_estrito(monkeypatch):
+    """
+    A API garante a forma: sem cerca de markdown, sem array solto no lugar de
+    objeto. O schema precisa estar no modo estrito da OpenAI, que exige todas
+    as propriedades em `required` e `additionalProperties: false`.
+    """
+    capturado: dict = {}
+    instalar_json(monkeypatch, cliente_que_captura(capturado, meds_json()))
+
+    await medication_extractor.extract_medications("texto")
+
+    formato = capturado["corpo"]["response_format"]
+    assert formato["type"] == "json_schema"
+    assert formato["json_schema"]["strict"] is True
+    schema = formato["json_schema"]["schema"]
+    item = schema["properties"]["medicamentos"]["items"]
+    for objeto in (schema, item):
+        assert objeto["additionalProperties"] is False
+        assert set(objeto["required"]) == set(objeto["properties"])
+
+
+@pytest.mark.parametrize(
+    ("status", "kwargs"),
+    [
+        (500, {}),
+        (200, {"finish_reason": "length", "resposta": '{"medicamentos": [{"raw": "AA'}),
+        (200, {"mensagem": {"content": None, "refusal": "não posso ajudar"}}),
+        (200, {"resposta": "isto não é json"}),
+    ],
+    ids=["http-500", "cortada", "recusa", "json-invalido"],
+)
+async def test_falha_na_extracao_levanta_em_vez_de_virar_lista_vazia(
+    monkeypatch, status, kwargs
+):
+    """
+    Lista vazia quer dizer "o texto não cita medicamento". Uma queda da OpenAI
+    não pode dizer isso: no PHARMA_CHECK ela virava "preciso de pelo menos 2
+    medicamentos", e o médico reformulava uma pergunta que estava certa.
+    """
+    resposta = kwargs.pop("resposta", "{}")
+    instalar_json(monkeypatch, cliente_que_captura({}, resposta, status, **kwargs))
+
+    with pytest.raises(FalhaJSON):
+        await medication_extractor.extract_medications("varfarina e AAS")
+
+
+async def test_falha_na_extracao_nao_vai_para_o_cache(monkeypatch):
+    gravados = []
+
+    async def _set(chave, valor, ttl):
+        gravados.append(valor)
+
+    monkeypatch.setattr("app.services.cache_service.set_json", _set)
+    instalar_json(monkeypatch, cliente_que_captura({}, "{}", 500))
+
+    with pytest.raises(FalhaJSON):
+        await medication_extractor.extract_medications("varfarina e AAS")
+
+    assert gravados == []
 
 
 async def test_extract_from_interaction_manda_o_parametro_certo(monkeypatch):
@@ -295,23 +377,14 @@ async def test_source_invalida_vira_response(monkeypatch):
     assert resultado[0]["source"] == "response"
 
 
-async def test_resposta_que_nao_e_lista_nao_quebra(monkeypatch):
-    """O modelo às vezes devolve um objeto em vez do array pedido."""
-    capturado: dict = {}
-    cliente = cliente_que_captura(capturado, '{"erro": "não entendi"}')
-    instalar(monkeypatch, "app.services.medication_extractor", cliente)
-
-    assert await medication_extractor.extract_medications("texto") == []
-
-
 async def test_medicamento_sem_raw_e_descartado(monkeypatch):
     """Sem o nome como o médico escreveu, não há o que mostrar de volta."""
     capturado: dict = {}
-    cliente = cliente_que_captura(capturado, json.dumps([
-        {"normalized": "dipirona"},
+    cliente = cliente_que_captura(capturado, meds_json(
+        {"raw": "  ", "normalized": "dipirona"},
         {"raw": "Dipirona 500mg", "normalized": "dipirona"},
-    ]))
-    instalar(monkeypatch, "app.services.medication_extractor", cliente)
+    ))
+    instalar_json(monkeypatch, cliente)
 
     resultado = await medication_extractor.extract_medications("texto")
 
