@@ -360,6 +360,40 @@ class Settings(BaseSettings):
         return self
 
 
+def _e_local(url: str) -> bool:
+    return "localhost" in url or "127.0.0.1" in url
+
+
+def configuracao_perigosa(settings: "Settings") -> list[str]:
+    """Configurações aceitas no boot que, em produção, quebram algo em silêncio.
+
+    Passo 1 do C5 (plano-correcoes-2): só alarma. Virar `ValueError` derruba o
+    deploy se faltar variável no painel — isso espera a conferência do Railway.
+    Fora de produção devolve lista vazia: os padrões em localhost são para lá.
+    """
+    if not settings.is_production:
+        return []
+
+    problemas: list[str] = []
+    urls = {
+        "FRONTEND_URL": settings.frontend_url,
+        "CALCULADORAS_URL": settings.calculadoras_url,
+        "NOTICIAS_URL": settings.noticias_url,
+        "REDIS_URL": settings.redis_url,
+    }
+    if settings.dea_enabled:
+        urls["DEA_URL"] = settings.dea_url
+    for nome, valor in urls.items():
+        if _e_local(valor):
+            problemas.append(f"{nome} aponta para localhost em produção ({valor})")
+    locais = [o for o in settings.landing_pages_origins if _e_local(o)]
+    if locais:
+        problemas.append(f"LANDING_PAGES_ORIGINS tem origem em localhost em produção ({', '.join(locais)})")
+    if not settings.sentry_dsn:
+        problemas.append("SENTRY_DSN vazio em produção: nenhum erro nem alarme chega a ninguém")
+    return problemas
+
+
 def origens_confiaveis(settings: "Settings") -> list[str]:
     """Origens que podem fazer requisição autenticada a esta API.
 
