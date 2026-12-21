@@ -554,10 +554,14 @@ aba "Números RCA", que hoje não está versionada.
 
 ### C27 — Migration `022_gerencial_uso_e_sincronizacao` · M · código
 
-Views `gerencial.uso` (um evento por linha, já sem clarificação e saudação, com
-a marca `conta`) e `gerencial.sincronizacao` (idade da cópia da Waid). Ajustar
-`usou_ia` para ignorar `pending_clarification` e `OFF_TOPIC`; canal nulo vira
-"Não identificado" em vez de cair em "LP do Médico 360".
+Views `gerencial.uso` (um evento por linha, com o tipo de cada um e
+a marca `conta`) e `gerencial.sincronizacao` (idade da cópia da Waid). Canal
+nulo vira "Não identificado" em vez de cair em "LP do Médico 360".
+
+Pela Q2, `usou_ia` NÃO muda: qualquer mensagem conta. Em vez disso, `uso` marca
+o tipo de cada evento (pergunta, saudação, clarificação, fora do tema), e cada
+card escolhe o que somar. Pela Q3, `uso` não filtra por acesso atual: quem
+perdeu o acesso continua nos períodos em que tinha.
 
 **Cuidado.** `uso` depende de `gerencial.usuarios`: o downgrade da 019/020 faz
 `DROP VIEW` sem `CASCADE`, então a 022 derruba `uso` antes.
@@ -753,10 +757,14 @@ conta no painel. Os grupos a ajustar acima não usam esses prefixos.
   são as 16 contas) continua valendo para ler os números, não trava mais.
 - **Q2.** O que é "ativo": uma saudação conta? Abrir sem usar conta? Janela
   móvel ou semana fechada?
-  **Decidido (Ruben, 2026-12-21):** ativo é quem fez ao menos uma pergunta de
-  verdade (sem saudação, clarificação nem fora do tema) ou usou calculadora.
-  Abrir sem usar não conta. Janela fechada em ontem. O card mostra também
-  quantos têm direito de acesso, como base da proporção.
+  **Decidido (Ruben, 2026-12-21):** são duas medidas, com nomes diferentes.
+  "Usou a IA" é ter mandado qualquer mensagem (saudação e fora do tema
+  inclusive): mede quem experimentou. "Ativo" é quem fez ao menos uma pergunta
+  de verdade (sem saudação, clarificação nem fora do tema) ou usou calculadora:
+  mede quem tirou valor. Abrir sem usar não conta em nenhuma. A contagem de
+  perguntas não soma a resposta a um pedido de esclarecimento (seria a mesma
+  dúvida contada duas vezes). Janela fechada em ontem. O card de ativos mostra
+  também quantos têm direito de acesso, como base da proporção.
 - **Q3.** Quem perde acesso some do histórico do painel (hoje some)?
   **Decidido (Ruben, 2026-12-21): o histórico fica.** Quem perdeu o acesso
   continua contando nos períodos em que tinha.
