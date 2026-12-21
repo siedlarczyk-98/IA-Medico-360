@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     # Agora falta de APP_ENV derruba o startup com mensagem clara.
     app_env: Literal["development", "staging", "production"]
     app_debug: bool = False
+    # Agendadores (expurgo, vigilância, notícias, cópia da Waid) só sobem em
+    # produção. Um `uvicorn` local com o `.env` apontando para o banco de produção
+    # disputava a liderança e podia rodar expurgo e digest da máquina de
+    # desenvolvimento. `true`/`false` aqui força, para testar fora de produção.
+    agendadores_ativos: bool | None = None
     log_level: str = "INFO"
 
     # --- Database ---
@@ -162,6 +167,9 @@ class Settings(BaseSettings):
     # é obrigatório: sem ele o prompt clínico bruto sai em cada evento de erro.
     sentry_dsn: str = ""
     sentry_release: str = ""
+    # Injetada pelo Railway em cada deploy. Aparece no `/health` e vira o
+    # `release` do Sentry quando SENTRY_RELEASE não está definida.
+    railway_git_commit_sha: str = ""
     # Amostragem de transações (performance). É o que dá a TAXA de resposta por
     # rota — a leitura que distingue "401 é o fluxo normal do embed" de "401 em
     # toda chamada desta rota", coisa que alarme por evento não consegue mostrar.
@@ -295,6 +303,12 @@ class Settings(BaseSettings):
     def is_production(self) -> bool:
         return self.app_env == "production"
 
+    @property
+    def agendadores_ligados(self) -> bool:
+        if self.agendadores_ativos is not None:
+            return self.agendadores_ativos
+        return self.is_production
+
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> "Settings":
         """Falha rápido no startup se chaves de segurança essenciais estiverem vazias em produção,
@@ -344,6 +358,40 @@ class Settings(BaseSettings):
         if embed_missing:
             raise ValueError("Validação Curseduca habilitada mas sem credenciais: " f"{', '.join(embed_missing)}")
         return self
+
+
+def _e_local(url: str) -> bool:
+    return "localhost" in url or "127.0.0.1" in url
+
+
+def configuracao_perigosa(settings: "Settings") -> list[str]:
+    """Configurações aceitas no boot que, em produção, quebram algo em silêncio.
+
+    Passo 1 do C5 (plano-correcoes-2): só alarma. Virar `ValueError` derruba o
+    deploy se faltar variável no painel — isso espera a conferência do Railway.
+    Fora de produção devolve lista vazia: os padrões em localhost são para lá.
+    """
+    if not settings.is_production:
+        return []
+
+    problemas: list[str] = []
+    urls = {
+        "FRONTEND_URL": settings.frontend_url,
+        "CALCULADORAS_URL": settings.calculadoras_url,
+        "NOTICIAS_URL": settings.noticias_url,
+        "REDIS_URL": settings.redis_url,
+    }
+    if settings.dea_enabled:
+        urls["DEA_URL"] = settings.dea_url
+    for nome, valor in urls.items():
+        if _e_local(valor):
+            problemas.append(f"{nome} aponta para localhost em produção ({valor})")
+    locais = [o for o in settings.landing_pages_origins if _e_local(o)]
+    if locais:
+        problemas.append(f"LANDING_PAGES_ORIGINS tem origem em localhost em produção ({', '.join(locais)})")
+    if not settings.sentry_dsn:
+        problemas.append("SENTRY_DSN vazio em produção: nenhum erro nem alarme chega a ninguém")
+    return problemas
 
 
 def origens_confiaveis(settings: "Settings") -> list[str]:

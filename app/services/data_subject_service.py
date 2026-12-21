@@ -133,13 +133,15 @@ async def exportar_dados(db: AsyncSession, user: User) -> dict:
         )
     ).scalars().unique().all()
 
+    # `image_base64` é adiada no modelo e não entra aqui: só a existência
+    # importa, e trazer as imagens custava ~335 MB para quem tem 50 delas.
     arquivos = (
         await db.execute(
-            select(FileExtraction)
+            select(FileExtraction, FileExtraction.image_base64.is_not(None).label("tem_imagem"))
             .where(FileExtraction.user_id == user.id)
             .order_by(FileExtraction.created_at)
         )
-    ).scalars().all()
+    ).all()
 
     pastas = (
         await db.execute(select(Folder).where(Folder.user_id == user.id).order_by(Folder.created_at))
@@ -263,9 +265,9 @@ async def exportar_dados(db: AsyncSession, user: User) -> dict:
                 "tipo": a.file_type,
                 "enviado_em": a.created_at.isoformat() if a.created_at else None,
                 "texto_extraido": a.extracted_text,
-                "tem_imagem_armazenada": bool(a.image_base64),
+                "tem_imagem_armazenada": bool(tem_imagem),
             }
-            for a in arquivos
+            for a, tem_imagem in arquivos
         ],
         # O contexto clínico da pasta é texto livre escrito pelo médico sobre o
         # caso — o conteúdo mais sensível da conta, e ficava de fora.

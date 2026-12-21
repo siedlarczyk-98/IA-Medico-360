@@ -86,6 +86,120 @@ async def test_requisicao_normal_nao_e_afetada(client):
     assert (await client.get("/api/v1/health")).status_code == 200
 
 
+# C6 (plano-correcoes-2): sem `Content-Length`, o corpo é contado ao chegar.
+
+
+async def _em_blocos(total: int, bloco: int = 64 * 1024, inicio: bytes = b""):
+    if inicio:
+        yield inicio
+    enviados = 0
+    while enviados < total:
+        pedaco = min(bloco, total - enviados)
+        enviados += pedaco
+        yield b"x" * pedaco
+
+
+async def test_corpo_em_blocos_acima_do_limite_e_recusado(client, user):
+    from app.core import body_limit
+    from tests.conftest import auth_headers
+
+    resp = await client.post(
+        "/api/v1/orquestrador/stream",
+        content=_em_blocos(body_limit.LIMITE_GERAL + 1024 * 1024),
+        headers={**auth_headers(user), "Content-Type": "application/json"},
+    )
+
+    assert resp.status_code == 413
+    assert "grande demais" in resp.json()["detail"]
+
+
+async def test_upload_em_blocos_acima_do_limite_e_recusado(client, user):
+    from app.core import body_limit
+    from app.core.config import get_settings
+    from tests.conftest import auth_headers
+
+    resp = await client.post(
+        "/api/v1/uploads/extract",
+        content=_em_blocos(
+            body_limit.LIMITE_UPLOAD + 1024 * 1024,
+            # Cabeçalho de parte válido: sem ele o parser do multipart recusa
+            # com 400 no primeiro bloco, antes de o limite entrar em jogo.
+            inicio=(
+                b"--abc\r\nContent-Disposition: form-data; name=\"file\"; "
+                b"filename=\"laudo.pdf\"\r\nContent-Type: application/pdf\r\n\r\n"
+            ),
+        ),
+        headers={
+            **auth_headers(user),
+            "Origin": get_settings().frontend_url,
+            "Content-Type": "multipart/form-data; boundary=abc",
+        },
+    )
+
+    assert resp.status_code == 413
+
+
+async def test_middleware_recusa_mesmo_se_a_leitura_for_fora_de_uma_rota():
+    """Rede de segurança: corpo lido por algo que não é rota do FastAPI."""
+    from app.core.body_limit import LIMITE_GERAL, LimiteDeCorpoMiddleware
+
+    async def app_que_le_tudo(scope, receive, send):
+        while True:
+            m = await receive()
+            if not m.get("more_body"):
+                break
+
+    mensagens = [
+        {"type": "http.request", "body": b"x" * (LIMITE_GERAL // 2), "more_body": True},
+        {"type": "http.request", "body": b"x" * LIMITE_GERAL, "more_body": False},
+    ]
+
+    async def receive():
+        return mensagens.pop(0)
+
+    enviadas = []
+
+    async def send(m):
+        enviadas.append(m)
+
+    scope = {"type": "http", "path": "/api/v1/qualquer", "headers": []}
+    await LimiteDeCorpoMiddleware(app_que_le_tudo)(scope, receive, send)
+
+    assert enviadas[0]["status"] == 413
+
+
+async def test_stream_do_orquestrador_continua_passando(client, user, monkeypatch):
+    """O `send` só é observado: um corpo pequeno em blocos chega à rota, e a
+    resposta em streaming sai em pedaços, sem ser juntada."""
+    from fastapi import FastAPI
+    from fastapi.responses import StreamingResponse
+    from httpx import ASGITransport, AsyncClient
+
+    from app.core.body_limit import LimiteDeCorpoMiddleware
+
+    mini = FastAPI()
+
+    @mini.post("/eco")
+    async def eco(corpo: dict):
+        async def pedacos():
+            for i in range(3):
+                yield f"data: {i}\n\n"
+
+        return StreamingResponse(pedacos(), media_type="text/event-stream")
+
+    mini.add_middleware(LimiteDeCorpoMiddleware)
+
+    async def json_em_blocos():
+        yield b'{"prompt": '
+        yield b'"oi"}'
+
+    async with AsyncClient(transport=ASGITransport(app=mini), base_url="http://t") as c:
+        resp = await c.post("/eco", content=json_em_blocos(), headers={"Content-Type": "application/json"})
+
+    assert resp.status_code == 200
+    assert resp.text == "data: 0\n\ndata: 1\n\ndata: 2\n\n"
+
+
 # ── PubMed ───────────────────────────────────────────────────────────────────
 
 async def test_cadencia_do_pubmed_espaca_uma_rajada():

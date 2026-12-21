@@ -29,8 +29,9 @@ logger = logging.getLogger(__name__)
 from app.api.v1.router import api_v1_router
 from app.calculators.formulas import load_all_formulas
 from app.core import http_client
+from app.core.alarme import alarmar
 from app.core.body_limit import LimiteDeCorpoMiddleware
-from app.core.config import get_settings, origens_confiaveis
+from app.core.config import configuracao_perigosa, get_settings, origens_confiaveis
 from app.core.error_tracking import setup_sentry
 from app.core.lider import Lideranca
 from app.core.logging_config import RequestIdMiddleware, setup_logging
@@ -51,13 +52,18 @@ async def lifespan(app: FastAPI):
     if setup_sentry(
         dsn=settings.sentry_dsn,
         environment=settings.app_env,
-        release=settings.sentry_release or None,
+        release=settings.sentry_release or settings.railway_git_commit_sha or None,
         traces_sample_rate=settings.sentry_traces_sample_rate,
     ):
         logger.info(
             "Sentry ativo (scrubbing de PII habilitado, amostragem de traces em %.0f%%)",
             settings.sentry_traces_sample_rate * 100,
         )
+    # Depois do Sentry, para o alarme ter para onde ir (exceto, claro, quando o
+    # problema é justamente o SENTRY_DSN vazio: aí fica o log de erro).
+    for problema in configuracao_perigosa(settings):
+        logger.error("Configuração perigosa: %s", problema)
+        alarmar(tag="configuracao_perigosa", mensagem=problema, nivel="error")
     setup_phoenix(
         api_key=settings.phoenix_api_key,
         project_name=settings.phoenix_project_name,
@@ -103,14 +109,25 @@ async def lifespan(app: FastAPI):
         await vigilancia_agendada.parar(agendadores.pop("vigilancia", None))
         await expurgo_agendado.parar(agendadores.pop("expurgo", None))
 
-    lideranca = Lideranca("agendadores", ao_assumir=subir_agendadores, ao_perder=derrubar_agendadores)
-    await lideranca.iniciar()
+    lideranca: Lideranca | None = None
+    if settings.agendadores_ligados:
+        lideranca = Lideranca(
+            "agendadores", ao_assumir=subir_agendadores, ao_perder=derrubar_agendadores
+        )
+        await lideranca.iniciar()
+    else:
+        logger.info(
+            "Agendadores desligados neste ambiente (APP_ENV=%s); "
+            "AGENDADORES_ATIVOS=true liga fora de produção",
+            settings.app_env,
+        )
     try:
         yield
     finally:
         # Shutdown — `finally` para o lock ser devolvido mesmo se algo acima do
         # yield levantar: lock preso é o deploy seguinte esperando um intervalo.
-        await lideranca.parar()
+        if lideranca is not None:
+            await lideranca.parar()
         await http_client.shutdown()
         logger.info("Médico 360 encerrando")
 

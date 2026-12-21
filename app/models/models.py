@@ -543,7 +543,10 @@ class FileExtraction(Base):
     file_name: Mapped[str] = mapped_column(String(255), nullable=False)
     file_type: Mapped[str] = mapped_column(String(50), nullable=False)
     extracted_text: Mapped[str] = mapped_column(Text, nullable=False)
-    image_base64: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Adiada: uma imagem de 5 MB vira ~6,7 MB aqui, e quase toda consulta só
+    # quer saber se ela existe. Quem precisa da imagem pede com `undefer`
+    # (`file_extractor_service.buscar_extracao_com_imagem`).
+    image_base64: Mapped[str | None] = mapped_column(Text, nullable=True, deferred=True)
     image_media_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

@@ -93,14 +93,26 @@ async def _uma_rodada() -> None:
 
     logger.info("Expurgo agendado concluído", extra=resultado)
 
+# Teto de uma rodada. Sem ele, uma chamada pendurada (rede meio aberta, envio
+# que nunca volta) trava o laço para sempre: o processo segue líder, respondendo
+# ao health, e nenhum outro assume. Estourou, a rodada é abandonada e o laço
+# segue para o ciclo seguinte.
+TETO_RODADA_SEGUNDOS = 60 * 60
+
+
 
 async def _laco() -> None:
     await asyncio.sleep(ATRASO_INICIAL_SEGUNDOS)
     while True:
         try:
-            await _uma_rodada()
+            await asyncio.wait_for(_uma_rodada(), TETO_RODADA_SEGUNDOS)
         except asyncio.CancelledError:
             raise
+        except TimeoutError:
+            logger.error(
+                "Rodada de expurgo passou de %ds e foi abandonada; segue no próximo ciclo",
+                TETO_RODADA_SEGUNDOS,
+            )
         except Exception as exc:  # noqa: BLE001
             # Uma falha não pode matar o laço: sem isto, um erro transitório de
             # banco encerraria o agendamento em silêncio — exatamente o modo de

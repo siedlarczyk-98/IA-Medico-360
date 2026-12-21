@@ -56,6 +56,13 @@ MAX_HORAS_RECUPERADAS = 3
 # janela atrasaria a primeira requisição de verdade.
 ATRASO_INICIAL_SEGUNDOS = 120
 
+# Teto de uma rodada. Sem ele, uma chamada pendurada (rede meio aberta, envio
+# que nunca volta) trava o laço para sempre: o processo segue líder, respondendo
+# ao health, e nenhum outro assume. Estourou, a rodada é abandonada e o laço
+# segue para o ciclo seguinte.
+# Folgado: coleta, classificação, redação e digest numa rodada só.
+TETO_RODADA_SEGUNDOS = 30 * 60
+
 
 async def rodar_pipeline(db: AsyncSession) -> dict:
     """
@@ -142,9 +149,16 @@ async def processar_pendentes(ultima: datetime | None, agora: datetime) -> datet
         if hora != hora_cheia(agora):
             logger.warning("Notícias: recuperando a rodada das %s UTC, que tinha sido pulada", hora.isoformat())
         try:
-            await _uma_rodada(hora)
+            await asyncio.wait_for(_uma_rodada(hora), TETO_RODADA_SEGUNDOS)
         except asyncio.CancelledError:
             raise
+        except TimeoutError:
+            logger.error(
+                "Rodada de notícias das %s UTC passou de %ds e foi abandonada; "
+                "nova tentativa no próximo ciclo",
+                hora.isoformat(), TETO_RODADA_SEGUNDOS,
+            )
+            break
         except Exception as exc:  # noqa: BLE001
             # Uma falha não pode matar o laço: sem isto, um erro transitório de
             # rede encerraria o agendamento em silêncio — exatamente o modo de

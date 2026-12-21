@@ -65,8 +65,10 @@ logger = logging.getLogger(__name__)
 
 # Namespace dos nossos locks. O advisory lock é global no banco — que é
 # COMPARTILHADO com o `medico360-news` (ver docs/runbook.md) —, então a chave leva
-# um prefixo nosso para não colidir com a de outro serviço.
-PREFIXO = "medico360:agendador:"
+# um prefixo nosso para não colidir com a de outro serviço. O ambiente entra no
+# prefixo para que um processo fora de produção, mesmo ligado ao banco de
+# produção com AGENDADORES_ATIVOS=true, nunca tome a liderança de produção.
+PREFIXO = f"medico360:{get_settings().app_env}:agendador:"
 
 # Quanto um processo espera entre uma tentativa e outra (e o líder, entre uma
 # conferência da conexão e outra). É também o pior atraso para alguém assumir
