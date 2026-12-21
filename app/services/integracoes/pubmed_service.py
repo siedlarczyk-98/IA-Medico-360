@@ -14,7 +14,6 @@ Regras atendidas:
 """
 
 import asyncio
-import json
 import logging
 import re
 import time
@@ -25,6 +24,7 @@ import httpx
 from app.core.config import get_settings
 from app.core.http_client import get_client
 from app.services import cache_service
+from app.services.integracoes.openai_json import chamar_json
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -117,66 +117,52 @@ def trecho_para_extracao(texto: str, teto: int = TETO_TEXTO_EXTRACAO) -> str:
     cabeca = teto // 3
     return texto[:cabeca] + _EMENDA + texto[-(teto - cabeca):]
 
-async def _extract_citations(client: httpx.AsyncClient, agent_response: str) -> list[str]:
+PROMPT_EXTRACAO_CITACOES = (
+    "Extract all references cited in the medical text below. Include: "
+    "(1) clinical guidelines and official recommendations, "
+    "(2) landmark/seminal scientific papers cited with author names. "
+    "Put them in the `referencias` list, one string each. For guidelines use the title as cited. "
+    "For papers with authors use format 'Author et al. Journal Year' "
+    "(e.g. 'Graus et al. Lancet Neurol 2016'). "
+    "Ignore vague mentions without a specific reference. "
+    'Example: ["2022 AHA/ACC/HFSA Heart Failure Guideline", '
+    '"Graus et al. Lancet Neurol 2016", '
+    '"Diretriz Brasileira de IC 2018"]. '
+    "Leave the list empty if none are found."
+)
+
+SCHEMA_CITACOES = {
+    "type": "object",
+    "properties": {"referencias": {"type": "array", "items": {"type": "string"}}},
+    "required": ["referencias"],
+    "additionalProperties": False,
+}
+
+
+async def _extract_citations(agent_response: str) -> list[str]:
     """
     Pede a um modelo pequeno que extraia as referências de guidelines/diretrizes
     mencionadas na resposta clínica. Retorna lista de strings brutas.
 
     É a PRIMEIRA etapa do pipeline: se ela falha, `_run_validation` retorna antes
     de qualquer chamada ao eutils e o PubMed nunca chega a ser consultado.
-    """
-    resp = await client.post(
-        "https://api.openai.com/v1/chat/completions",
-        headers={
-            "Authorization": f"Bearer {settings.openai_api_key}",
-            "Content-Type": "application/json",
-        },
-        json={
-            "model": "gpt-5.4-nano",
-            # `max_completion_tokens`, não `max_tokens`: a família gpt-5 recusa o
-            # parâmetro antigo com HTTP 400. Este arquivo escapou da migração
-            # gpt-5 (tinha um único commit, o original) e o `except` amplo de
-            # `validate_with_pubmed` transformava o 400 em `fallback=True` com as
-            # listas vazias — então a seção "Referências verificadas no PubMed"
-            # nunca renderizava, em NENHUMA resposta, sem um erro visível.
-            #
-            # É o mesmo defeito que esvaziou a tabela `semantic_cache`; ver o
-            # comentário em `semantic_cache_service.py`. Se um terceiro caller
-            # aparecer, vale extrair o payload para um helper comum.
-            "max_completion_tokens": 300,
-            "temperature": 0,
-            "messages": [
-                {
-                    "role": "system",
-                    "content": (
-                        "Extract all references cited in the medical text below. Include: "
-                        "(1) clinical guidelines and official recommendations, "
-                        "(2) landmark/seminal scientific papers cited with author names. "
-                        "Return a JSON array of strings. For guidelines use the title as cited. "
-                        "For papers with authors use format 'Author et al. Journal Year' "
-                        "(e.g. 'Graus et al. Lancet Neurol 2016'). "
-                        "Ignore vague mentions without a specific reference. "
-                        'Example: ["2022 AHA/ACC/HFSA Heart Failure Guideline", '
-                        '"Graus et al. Lancet Neurol 2016", '
-                        '"Diretriz Brasileira de IC 2018"]. '
-                        "Return an empty array [] if none are found."
-                    ),
-                },
-                {"role": "user", "content": trecho_para_extracao(agent_response)},
-            ],
-        },
-    )
-    resp.raise_for_status()
-    content = resp.json()["choices"][0]["message"]["content"] or "[]"
 
-    # extrai o array JSON mesmo que venha com texto extra
-    match = re.search(r"\[.*\]", content, re.DOTALL)
-    if not match:
-        return []
-    try:
-        return json.loads(match.group())
-    except json.JSONDecodeError:
-        return []
+    Falha LEVANTA (`FalhaJSON`); quem decide o fallback é `validate_with_pubmed`.
+    Já foi um `max_tokens` recusado com 400 num gpt-5 e um regex que devolvia
+    `[]` quando não achava o array: nos dois casos "sem citação" e "falhou"
+    saíam iguais, e a seção do PubMed sumia sem erro visível. O par
+    modelo↔`max_completion_tokens` agora vive em `chamar_json`.
+    """
+    dados = await chamar_json(
+        nome="citacoes",
+        modelo="gpt-5.4-nano",
+        prompt=trecho_para_extracao(agent_response),
+        sistema=PROMPT_EXTRACAO_CITACOES,
+        schema=SCHEMA_CITACOES,
+        max_tokens=400,
+        timeout=20,
+    )
+    return [r.strip() for r in dados["referencias"] if r.strip()]
 
 
 # ── Trilha A: Verificar citações no PubMed ───────────────────────────────────
@@ -398,7 +384,7 @@ async def _run_validation(agent_response: str, topic: str) -> ValidationResult:
     client = get_client()
 
     # Passo 1: extrai citações da resposta
-    citations = await _extract_citations(client, agent_response)
+    citations = await _extract_citations(agent_response)
     logger.debug("[PubMed] Citações extraídas: %s", citations)
 
     if not citations:

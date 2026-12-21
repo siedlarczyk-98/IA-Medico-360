@@ -16,6 +16,7 @@ from sqlalchemy import select
 from app.models.news import Article, ArticleStatus, ArticleTopic, Topic
 from app.news.journals import JOURNALS_BY_SLUG
 from app.services import news_collector_service, news_tagger_service, news_writer_service
+from app.services.integracoes import openai_json
 from app.services.integracoes.news_pubmed import ArtigoPubMed, _parse_efetch
 
 # Marca apenas as funcoes async: um `pytestmark` global faria o pytest-asyncio
@@ -407,7 +408,7 @@ async def test_classificar_descarta_slug_fora_do_vocabulario(monkeypatch):
     sujaria os dados.
     """
     resposta = '{"temas": [{"slug": "obesidade", "score": 0.9}, {"slug": "inventado", "score": 0.8}]}'
-    monkeypatch.setattr(news_tagger_service, "get_client", lambda: _ClientFake(resposta))
+    monkeypatch.setattr(openai_json, "get_client", lambda: _ClientFake(resposta))
 
     validos = await news_tagger_service._classificar(
         "Título", ABSTRACT_VALIDO, None, {"obesidade": "Obesidade"}
@@ -419,7 +420,7 @@ async def test_classificar_descarta_slug_fora_do_vocabulario(monkeypatch):
 @asyncio
 async def test_classificar_normaliza_score_fora_da_faixa(monkeypatch):
     resposta = '{"temas": [{"slug": "obesidade", "score": 7.5}]}'
-    monkeypatch.setattr(news_tagger_service, "get_client", lambda: _ClientFake(resposta))
+    monkeypatch.setattr(openai_json, "get_client", lambda: _ClientFake(resposta))
 
     validos = await news_tagger_service._classificar(
         "Título", ABSTRACT_VALIDO, None, {"obesidade": "Obesidade"}
@@ -435,7 +436,7 @@ async def test_classificar_devolve_none_se_o_modelo_falhar(monkeypatch):
     vazia é "o artigo não tem tema", e o artigo seguia para `tagged` invisível.
     Não levantar continua deliberado: uma exceção derrubaria o lote inteiro.
     """
-    monkeypatch.setattr(news_tagger_service, "get_client", lambda: _ClientFake("isto não é json"))
+    monkeypatch.setattr(openai_json, "get_client", lambda: _ClientFake("isto não é json"))
 
     validos = await news_tagger_service._classificar(
         "Título", ABSTRACT_VALIDO, None, {"obesidade": "Obesidade"}
@@ -508,7 +509,7 @@ async def test_erro_http_no_tagger_deixa_o_artigo_em_collected(db, monkeypatch):
         async def post(self, *a, **kw):
             raise httpx.ConnectError("OpenAI fora do ar")
 
-    monkeypatch.setattr(news_tagger_service, "get_client", lambda: _ClienteForaDoAr())
+    monkeypatch.setattr(openai_json, "get_client", lambda: _ClienteForaDoAr())
 
     resultado = await news_tagger_service.taggear_lote(db)
 
@@ -557,6 +558,32 @@ async def test_falhas_do_tagger_nao_gastam_as_tentativas_do_redator(db, monkeypa
     assert art.retry_count == 0
 
 
+@asyncio
+async def test_tagger_pede_json_estrito_com_os_slugs_da_taxonomia(monkeypatch):
+    """
+    C22: o `enum` impõe os slugs da taxonomia, então o modelo não consegue
+    devolver slug inventado nem "slug = nome" colado. A validação contra o
+    vocabulário continua como segunda linha.
+    """
+    enviados = []
+
+    class _Cliente:
+        async def post(self, *a, json=None, **kw):
+            enviados.append(json)
+            return _RespostaFake('{"temas": []}')
+
+    monkeypatch.setattr(openai_json, "get_client", lambda: _Cliente())
+
+    await news_tagger_service._classificar(
+        "Título", ABSTRACT_VALIDO, None, {"obesidade": "Obesidade", "diabetes": "Diabetes"}
+    )
+
+    formato = enviados[0]["response_format"]
+    assert formato["json_schema"]["strict"] is True
+    item = formato["json_schema"]["schema"]["properties"]["temas"]["items"]
+    assert sorted(item["properties"]["slug"]["enum"]) == ["diabetes", "obesidade"]
+
+
 def test_lista_de_temas_usa_o_formato_que_o_prompt_descreve():
     """O texto do prompt manda usar o identificador "antes do sinal de igual"."""
     assert "ANTES do sinal de igual" in news_tagger_service.PROMPT
@@ -572,7 +599,7 @@ async def test_prompt_enviado_lista_temas_com_sinal_de_igual(monkeypatch):
             enviados.append(json["messages"][0]["content"])
             return _RespostaFake('{"temas": []}')
 
-    monkeypatch.setattr(news_tagger_service, "get_client", lambda: _Cliente())
+    monkeypatch.setattr(openai_json, "get_client", lambda: _Cliente())
 
     await news_tagger_service._classificar("Título", ABSTRACT_VALIDO, None, {"obesidade": "Obesidade"})
 

@@ -27,6 +27,7 @@ from app.models.models import (
     ModelPricing,
     PharmaAlert,
 )
+from app.services import resposta_truncada
 from app.services.integracoes.ai_providers import get_provider_by_type
 from app.services.orquestrador_modes import (
     FALLBACK_MODELS,
@@ -108,12 +109,16 @@ async def _pos_processar_em_background(
                 pos.classification, pos.medications, pos.pubmed,
             )
 
-            # Referências junto da resposta, para sobreviverem ao reload.
-            ir.extra_metadata = build_response_metadata(
-                pubmed=pubmed,
-                citations=citations,
-                tool_usage=tool_usage,
-            )
+            # Referências junto da resposta, para sobreviverem ao reload. Soma
+            # ao que já foi gravado junto com a resposta (a marca de corte).
+            ir.extra_metadata = {
+                **(ir.extra_metadata or {}),
+                **(build_response_metadata(
+                    pubmed=pubmed,
+                    citations=citations,
+                    tool_usage=tool_usage,
+                ) or {}),
+            } or None
 
             # Reatribuição, e não mutação in-place: a coluna é JSON comum, sem
             # MutableDict, e um `audit.metadata_[...] = x` não marcaria o objeto
@@ -173,6 +178,13 @@ PHARMA_MODE_CONFIG = {
     "PHARMA_RECEITA": ("buscar_receita", "formatar_receita", "receituário"),
     "PHARMA_GENERICO": ("buscar_genericos", "formatar_genericos", "genéricos"),
 }
+
+# A extração dos nomes falhou (OpenAI fora, resposta cortada): a base não foi
+# consultada. Mesmo molde dos avisos de base indisponível.
+AVISO_EXTRACAO_FALHOU = (
+    "⚠️ *Não consegui identificar os medicamentos para consultar a base PharmaDB agora.* "
+    "Segue análise com base no conhecimento do modelo:\n\n"
+)
 
 
 
@@ -395,6 +407,9 @@ class OrquestradorService:
                 cost_usd=cost,
                 is_fallback=agent_response.get("is_fallback", False),
                 error_message=agent_response.get("error"),
+                extra_metadata=build_response_metadata(
+                    truncada=bool(agent_response.get("truncada"))
+                ),
             )
             self.db.add(ir)
 
@@ -553,7 +568,10 @@ class OrquestradorService:
                 model_id, prompt, system_prompt=system_prompt, temperature=temperature, image_content=image_content, history=history
             )
             return {
-                "text": response.text,
+                "text": resposta_truncada.com_aviso(
+                    response.text, response.truncado, modelo=model_id, onde=f"query:{mode}"
+                ),
+                "truncada": response.truncado,
                 "model_id": model_id,
                 "tokens_in": response.tokens_in,
                 "tokens_out": response.tokens_out,
@@ -612,7 +630,10 @@ class OrquestradorService:
                     image_content=image_content,
                 )
                 return {
-                    "text": response.text,
+                    "text": resposta_truncada.com_aviso(
+                        response.text, response.truncado, modelo=fallback_model, onde=f"fallback:{mode}"
+                    ),
+                    "truncada": response.truncado,
                     "model_id": fallback_model,
                     "tokens_in": response.tokens_in,
                     "tokens_out": response.tokens_out,
@@ -634,12 +655,20 @@ class OrquestradorService:
     # ── PHARMA_CHECK ─────────────────────────────────────────
 
     async def _handle_pharma_check(self, prompt: str, interaction_id) -> dict:
+        from app.services.integracoes.openai_json import FalhaJSON
         from app.services.integracoes.pharmadb_service import get_pharmadb_service
         from app.services.medication_extractor import extract_medications
 
         pharmadb = get_pharmadb_service()
 
-        meds = await extract_medications(prompt)
+        try:
+            meds = await extract_medications(prompt)
+        except FalhaJSON as e:
+            # Falha não é "menos de 2": a pergunta pode citar dois fármacos.
+            logger.warning("Extração de medicamentos falhou no PHARMA_CHECK: %s", e)
+            return await self._fallback_com_aviso(
+                "CLINICAL_REASONING", prompt, AVISO_EXTRACAO_FALHOU,
+            )
         # Usa normalized (genérico) para busca de PA
         nomes = [m.get("normalized") or m.get("raw", "") for m in meds if m.get("normalized") or m.get("raw")]
 
@@ -707,7 +736,14 @@ class OrquestradorService:
         pharmadb = get_pharmadb_service()
         buscar_attr, formatar_attr, label = PHARMA_MODE_CONFIG[mode]
 
-        raw, normalized = await self._extrair_nome_medicamento(prompt)
+        from app.services.integracoes.openai_json import FalhaJSON
+
+        try:
+            raw, normalized = await self._extrair_nome_medicamento(prompt)
+        except FalhaJSON as e:
+            # Falha não é "não identifiquei o nome": a pergunta pode citá-lo.
+            logger.warning("Extração de medicamento falhou em %s: %s", mode, e)
+            return await self._fallback_com_aviso("QUICK_SEARCH", prompt, AVISO_EXTRACAO_FALHOU)
         if not raw and not normalized:
             return {
                 "text": "⚠️ Não identifiquei o nome do medicamento na sua pergunta. Por favor, informe o nome do produto.",
@@ -749,7 +785,10 @@ class OrquestradorService:
             "⚠️ *A base PharmaDB está temporariamente indisponível.* "
             "Segue análise com base no conhecimento do modelo:\n\n"
         )
-        fallback = await self._handle_ai_agent("QUICK_SEARCH", prompt)
+        return await self._fallback_com_aviso("QUICK_SEARCH", prompt, aviso)
+
+    async def _fallback_com_aviso(self, modo: str, prompt: str, aviso: str) -> dict:
+        fallback = await self._handle_ai_agent(modo, prompt)
         fallback["text"] = aviso + fallback.get("text", "")
         fallback["is_fallback"] = True
         return fallback

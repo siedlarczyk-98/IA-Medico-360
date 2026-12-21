@@ -27,6 +27,7 @@ def build_response_metadata(
     pubmed: Any = None,
     citations: list[Citacao] | None = None,
     tool_usage: dict | None = None,
+    truncada: bool = False,
 ) -> dict | None:
     """
     Monta o `extra_metadata` de uma InteractionResponse.
@@ -54,6 +55,11 @@ def build_response_metadata(
     # primeiro dia, a conversão pode ser feita depois, retroativamente.
     if tool_usage:
         meta["tool_usage"] = dict(tool_usage)
+
+    # Resposta cortada pelo limite de tokens (C21). Marcada para dar para contar
+    # quantas são e em que modo, e decidir se o limite está baixo.
+    if truncada:
+        meta["truncada"] = True
 
     if pubmed is not None:
         cited = [

@@ -13,7 +13,6 @@ Aqui as funções recebem `db` e `user_id` como argumentos em vez de lerem
 """
 
 import asyncio
-import json
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -22,9 +21,9 @@ from uuid import UUID
 
 from sqlalchemy import select, update
 
-from app.core import circuit_breaker
 from app.core.config import get_settings
 from app.core.prompts import SYSTEM_PROMPT_CLARIFICATION
+from app.middleware.dlp import sanitize_prompt_async
 from app.models.models import (
     Conversation,
     FileExtraction,
@@ -41,7 +40,7 @@ from app.services.context_budget import (
 )
 from app.services.conversation_history import load_history
 from app.services.folder_context_service import contexto_da_pasta, evolucao_da_pasta
-from app.services.integracoes.ai_providers import get_provider_by_type
+from app.services.integracoes.openai_json import chamar_json
 from app.services.integracoes.pubmed_service import validate_with_pubmed
 from app.services.medication_extractor import extract_from_interaction
 from app.services.orquestrador_modes import (
@@ -58,19 +57,24 @@ from app.services.triage_service import triage
 
 logger = logging.getLogger(__name__)
 
-# Via `get_provider_by_type`, e NÃO `OpenAIProvider()` direto.
-#
-# Este era o único provider do projeto instanciado fora do registry — e por
-# isso o único que escapava do `DlpEnforcingProvider`. O verificador de
-# clarificação recebe o histórico da conversa E o bloco de evolução da pasta
-# (ver `_prompt_com_contexto`), ou seja, o texto mais sensível do produto: ele
-# saía para a OpenAI sem passar pelo DLP.
-#
-# `tests/test_dlp_enforcement.py` varre o `PROVIDER_TYPE_REGISTRY` e garante
-# que todo provider DE LÁ sai embrulhado — mas esta instância nunca entrava no
-# registry, então o teste passava com o furo aberto.
-_clarification_provider = get_provider_by_type("openai")
+# O verificador de clarificação recebe o histórico da conversa E o bloco de
+# evolução da pasta (ver `_prompt_com_contexto`), ou seja, o texto mais sensível
+# do produto. Ele já saiu para a OpenAI sem DLP, por um provider instanciado
+# fora do registry. Hoje sai por `chamar_json` (JSON estrito, C22), e o texto
+# montado é sanitizado com NER em `check_clarification`, o mesmo que o
+# `DlpEnforcingProvider` fazia. `tests/test_dlp_enforcement.py` confere no
+# corpo da requisição que sai.
 _CLARIFICATION_MODEL = "gpt-5.4-nano"
+
+SCHEMA_CLARIFICACAO = {
+    "type": "object",
+    "properties": {
+        "sufficient": {"type": "boolean"},
+        "questions": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["sufficient", "questions"],
+    "additionalProperties": False,
+}
 
 
 def make_title(prompt: str) -> str:
@@ -376,26 +380,21 @@ async def check_clarification(prompt: str, contexto: list[dict] | None = None) -
     com perguntas que ninguém gerou.
     """
     try:
-        # Sob o disjuntor das auxiliares: com a OpenAI degradada isto falha na
-        # hora em vez de gastar os 8s do timeout, e o `except` abaixo já assume
-        # "suficiente" — o mesmo resultado, sem a espera.
-        async def _chamar():
-            return await _clarification_provider.complete(
-                model_id=_CLARIFICATION_MODEL,
-                prompt=_prompt_com_contexto(prompt, contexto),
-                system_prompt=SYSTEM_PROMPT_CLARIFICATION,
-                temperature=0.0,
-                timeout=8,
-            )
-
-        response = await circuit_breaker.openai_auxiliares.chama(_chamar)
-        raw = response.text.strip()
-        # Remove possível markdown ```json ... ```
-        if raw.startswith("```"):
-            raw = raw.split("```")[1]
-            if raw.startswith("json"):
-                raw = raw[4:]
-        return json.loads(raw.strip())
+        # Sanitizar ANTES de montar a chamada: o histórico e a evolução da pasta
+        # entram aqui. Idempotente sobre o prompt, que já chega sanitizado.
+        texto = (await sanitize_prompt_async(_prompt_com_contexto(prompt, contexto))).sanitized_text
+        # Sob o disjuntor das auxiliares (`chamar_json`): com a OpenAI degradada
+        # isto falha na hora em vez de gastar os 8s do timeout, e o `except`
+        # abaixo já assume "suficiente" — o mesmo resultado, sem a espera.
+        return await chamar_json(
+            nome="clarificacao",
+            modelo=_CLARIFICATION_MODEL,
+            prompt=texto,
+            sistema=SYSTEM_PROMPT_CLARIFICATION,
+            schema=SCHEMA_CLARIFICACAO,
+            max_tokens=300,
+            timeout=8,
+        )
     except Exception as e:
         logger.warning(f"Clarification check falhou: {e}. Assumindo suficiente.")
         return {"sufficient": True}

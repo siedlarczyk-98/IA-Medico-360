@@ -34,6 +34,7 @@ from app.models.models import (
     Interaction,
     InteractionResponse,
 )
+from app.services import resposta_truncada
 from app.services.integracoes.ai_providers import get_provider_by_type
 from app.services.orquestrador_modes import (
     EFFORT_MAX_TOKENS,
@@ -315,6 +316,7 @@ class OrquestradorStreamService:
                     tokens_out = resposta.get("tokens_out")
                     perplexity_citations = None
                     tool_usage = resposta.get("tool_usage")
+                    truncada = False
                     yield _sse("token", {"text": full_text})
                 else:
                     model_id = MODE_MODEL_MAP.get(mode)
@@ -351,6 +353,7 @@ class OrquestradorStreamService:
                     # no token final do stream.
                     tool_usage: dict | None = None
                     is_fallback = False
+                    truncada = False
 
                     try:
                         async for token in provider.stream(
@@ -370,6 +373,16 @@ class OrquestradorStreamService:
                                 tokens_out = token.tokens_out
                                 perplexity_citations = token.citations
                                 tool_usage = token.tool_usage
+                                truncada = token.truncado
+
+                        # Cortada pelo limite de tokens: o aviso sai como mais um
+                        # pedaço do texto, depois do último (C21).
+                        if truncada:
+                            aviso = resposta_truncada.com_aviso(
+                                "", True, modelo=model_id, onde=f"stream:{mode}"
+                            )
+                            full_text += aviso
+                            yield _sse("token", {"text": aviso})
 
                     except Exception as e:
                         # `type(e).__name__` junto da mensagem: um `httpx.ReadTimeout`
@@ -394,6 +407,7 @@ class OrquestradorStreamService:
                         tokens_in = fallback_result.get("tokens_in")
                         tokens_out = fallback_result.get("tokens_out")
                         model_id = fallback_result.get("model_id", model_id)
+                        truncada = bool(fallback_result.get("truncada"))
                         yield _sse("token", {"text": full_text})
 
                 # 6. Persistência da resposta
@@ -445,6 +459,7 @@ class OrquestradorStreamService:
                     tokens_out=tokens_out,
                     cost_usd=cost,
                     is_fallback=is_fallback,
+                    extra_metadata=build_response_metadata(truncada=truncada),
                 )
                 db.add(ir)
 
@@ -514,6 +529,7 @@ class OrquestradorStreamService:
                     pubmed=pubmed,
                     citations=perplexity_citations,
                     tool_usage=tool_usage,
+                    truncada=truncada,
                 )
 
                 # Reatribuição, e não mutação in-place: a coluna é JSON comum,
@@ -539,9 +555,12 @@ class OrquestradorStreamService:
                 # de contexto de paciente precisa valer na GRAVAÇÃO também —
                 # senão a resposta condicionada entra no cache e vaza na
                 # próxima leitura de outro médico.
+                # Resposta cortada não entra: o cache a serviria a outros
+                # médicos, todos com a mesma resposta pela metade.
                 if (
                     pode_cachear
                     and not is_fallback
+                    and not truncada
                     and _cache_embedding
                     and _cache_normalized
                 ):
@@ -692,10 +711,13 @@ class OrquestradorStreamService:
                     image_content=image_content,
                 )
                 return {
-                    "text": response.text,
+                    "text": resposta_truncada.com_aviso(
+                        response.text, response.truncado, modelo=fallback_model, onde=f"fallback:{mode}"
+                    ),
                     "model_id": fallback_model,
                     "tokens_in": response.tokens_in,
                     "tokens_out": response.tokens_out,
+                    "truncada": response.truncado,
                 }
             except Exception as e:
                 # Sem isto, a falha de CADA modelo da cadeia desaparecia: o log

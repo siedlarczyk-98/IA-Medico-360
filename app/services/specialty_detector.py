@@ -1,14 +1,10 @@
-import json
 import logging
 
-from app.core.config import get_settings
-from app.core.http_client import get_client
 from app.medicina import especialidades
 from app.services import cache_service
+from app.services.integracoes.openai_json import chamar_json
 
 logger = logging.getLogger(__name__)
-
-settings = get_settings()
 
 NAO_CLINICO = "Cotidiano/Não clínico"
 
@@ -42,6 +38,22 @@ Retorne APENAS o JSON, sem explicação.
 
 Pergunta: {{prompt}}"""  # `{{` escapa a chave: o placeholder é preenchido depois, por .format()
 
+# A mesma lista do prompt, imposta pela API como `enum` (C22). O modelo
+# respondia "Ortopedia" no lugar de "Ortopedia e Traumatologia" apesar da
+# instrução; a normalização abaixo continua como segunda linha.
+SCHEMA_CLASSIFICACAO = {
+    "type": "object",
+    "properties": {
+        "specialty": {
+            "type": "string",
+            "enum": [*especialidades.nomes_para_detector(), "NAO_CLINICO"],
+        },
+        "topic": {"type": "string"},
+    },
+    "required": ["specialty", "topic"],
+    "additionalProperties": False,
+}
+
 
 async def detect_specialty_and_topic(prompt: str) -> dict:
     """
@@ -55,29 +67,14 @@ async def detect_specialty_and_topic(prompt: str) -> dict:
         return cached
 
     try:
-        client = get_client()
-        resp = await client.post(
-            "https://api.openai.com/v1/chat/completions",
-            headers={
-                "Authorization": f"Bearer {settings.openai_api_key}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": "gpt-5.4-nano",
-                "messages": [
-                    {"role": "user", "content": CLASSIFICATION_PROMPT.format(prompt=prompt)},
-                ],
-                "max_completion_tokens": 60,
-                "temperature": 0,
-            },
+        result = await chamar_json(
+            nome="especialidade",
+            modelo="gpt-5.4-nano",
+            prompt=CLASSIFICATION_PROMPT.format(prompt=prompt),
+            schema=SCHEMA_CLASSIFICACAO,
+            max_tokens=100,
             timeout=10,
         )
-        resp.raise_for_status()
-        data = resp.json()
-        content = data["choices"][0]["message"]["content"].strip()
-        content = content.replace("```json", "").replace("```", "").strip()
-
-        result = json.loads(content)
 
         bruto = result.get("specialty", "").strip()
         topic = result.get("topic", "").strip().lower()

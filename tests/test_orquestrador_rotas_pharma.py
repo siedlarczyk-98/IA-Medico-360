@@ -70,6 +70,17 @@ def instalar_extrator(monkeypatch, meds: list[dict]):
     )
 
 
+def instalar_extrator_que_falha(monkeypatch):
+    from app.services.integracoes.openai_json import FalhaJSON
+
+    async def _extrair(_texto):
+        raise FalhaJSON("extracao_medicamentos: HTTPStatusError: 503")
+
+    monkeypatch.setattr(
+        "app.services.medication_extractor.extract_medications", _extrair
+    )
+
+
 def capturar_fallback(monkeypatch, servico, texto="resposta do modelo"):
     """Substitui `_handle_ai_agent` e registra com qual MODO ele foi chamado."""
     chamadas = []
@@ -406,3 +417,41 @@ async def test_nome_de_metodo_errado_estoura_em_vez_de_virar_indisponibilidade(
 
     with pytest.raises(AttributeError):
         await servico._handle_pharma("losartana", "PHARMA_RECEITA")
+
+
+# ── Extração de medicamentos que FALHOU não é "não havia medicamento" ────────
+
+async def test_extracao_que_falhou_no_check_nao_pede_reformulacao(servico, monkeypatch):
+    """
+    C22 do plano-correcoes-2. Com a OpenAI fora do ar a extração devolvia [] e
+    o médico lia "preciso de pelo menos 2 medicamentos" numa pergunta que
+    citava dois. Agora cai para o raciocínio clínico, com aviso, como a queda
+    da base.
+    """
+    instalar_extrator_que_falha(monkeypatch)
+    instalar_pharmadb(monkeypatch)  # sem métodos: a base não é consultada
+    modos = capturar_fallback(monkeypatch, servico, "análise do modelo")
+
+    resposta = await servico._handle_pharma_check("varfarina e aas", uuid4())
+
+    assert "pelo menos 2" not in resposta["text"]
+    assert modos == ["CLINICAL_REASONING"]
+    assert resposta["is_fallback"] is True
+    assert resposta["text"].startswith("⚠️")
+    assert "análise do modelo" in resposta["text"]
+
+
+@pytest.mark.parametrize("modo", ["PHARMA_BULA", "PHARMA_RECEITA", "PHARMA_GENERICO"])
+async def test_extracao_que_falhou_na_bula_nao_diz_que_nao_identificou(
+    servico, monkeypatch, modo
+):
+    instalar_extrator_que_falha(monkeypatch)
+    instalar_pharmadb(monkeypatch)
+    modos = capturar_fallback(monkeypatch, servico, "texto do modelo")
+
+    resposta = await servico._handle_pharma("bula do Rivotril", modo)
+
+    assert "não identifiquei" not in resposta["text"].lower()
+    assert modos == ["QUICK_SEARCH"]
+    assert resposta["is_fallback"] is True
+    assert resposta["text"].startswith("⚠️")

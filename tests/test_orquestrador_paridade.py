@@ -183,7 +183,9 @@ async def test_openai_fora_do_ar_a_pergunta_segue_em_busca_rapida(monkeypatch):
     async def _sem_cache(*_a, **_kw):
         return None
 
-    monkeypatch.setattr(triage_service, "get_client", lambda: _ForaDoAr())
+    from app.services.integracoes import openai_json
+
+    monkeypatch.setattr(openai_json, "get_client", lambda: _ForaDoAr())
     monkeypatch.setattr(triage_service.cache_service, "get_json", _sem_cache)
     monkeypatch.setattr(triage_service.cache_service, "set_json", _sem_cache)
 
