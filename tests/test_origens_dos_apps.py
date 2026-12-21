@@ -27,7 +27,9 @@ from tests.test_csrf_rotas_de_escrita import _preenche_params, _rotas_de_escrita
 # Campo novo sem classificação quebra `test_toda_url_das_configuracoes_esta_classificada`
 # — que é o ponto: foi assim, por esquecimento, que `noticias_url` ficou de fora.
 URLS_DE_FRONTEND = {"frontend_url", "calculadoras_url", "noticias_url", "dea_url"}
-URLS_QUE_NAO_SAO_FRONTEND = {"database_url", "redis_url"}
+# `api_url` é esta própria API; `waid_embed_url` é uma página da Waid que só
+# abre o app num iframe, sem chamar a API.
+URLS_QUE_NAO_SAO_FRONTEND = {"database_url", "redis_url", "api_url", "waid_embed_url"}
 
 
 def _origem_do_dono(caminho: str) -> str:

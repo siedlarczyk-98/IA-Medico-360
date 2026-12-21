@@ -34,7 +34,7 @@ from tests.test_news_feed import (
 def enviados(monkeypatch) -> list[str]:
     capturados: list[str] = []
 
-    async def _fake(to_email, _nome, _artigos):
+    async def _fake(to_email, _nome, _artigos, **_):
         capturados.append(to_email)
 
     monkeypatch.setattr(email_service, "send_news_digest", _fake)

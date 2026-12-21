@@ -96,6 +96,9 @@ ROUTE_POLICY: dict[tuple[str, str], str] = {
     # tela de cadastro precisa dela ANTES de existir sessão — exigir token aqui
     # devolveria a lista para dentro do TSX, que é o que este trabalho desfez.
     ("GET", "/api/v1/meta/especialidades"): PUBLICA,
+    # Sem login de propósito: o token assinado na query é a autorização.
+    ("GET", "/api/v1/news/digest/sair"): PUBLICA,
+    ("POST", "/api/v1/news/digest/sair"): PUBLICA,
     # Identidade para as landing pages, que são públicas e não têm login. Sem
     # token nosso porque a prova é o token da Waid: uso único, 5 minutos, e só
     # chega a quem está dentro do iframe. Não cria sessão nem usuário.

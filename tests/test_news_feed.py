@@ -293,7 +293,7 @@ def enviados(monkeypatch) -> list:
     """Captura os e-mails em vez de mandá-los."""
     capturados = []
 
-    async def _fake(to_email, nome, artigos):
+    async def _fake(to_email, nome, artigos, **_):
         # `artigos` e uma lista de (Article, motivo) desde que a palavra-chave
         # entrou como segunda fonte do digest.
         capturados.append((to_email, [a.id for a, _motivo in artigos]))

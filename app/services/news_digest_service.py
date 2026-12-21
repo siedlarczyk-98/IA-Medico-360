@@ -234,7 +234,7 @@ async def enviar_digests(db: AsyncSession, agora: datetime | None = None) -> dic
             continue
 
         try:
-            await email_service.send_news_digest(email, nome, artigos)
+            await email_service.send_news_digest(email, nome, artigos, user_id=user_id)
             enviados += 1
         except Exception:  # noqa: BLE001
             logger.exception("Falha ao enviar digest para user_id=%s", user_id)
