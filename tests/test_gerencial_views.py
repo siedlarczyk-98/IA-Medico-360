@@ -7,10 +7,12 @@ As propriedades travadas aqui são de privacidade, não de formato:
 - contas `admin` e `test` (a equipe testando) ficam fora dos números;
 - a única exceção é `usuarios_lista` (018): nome e e-mail, e nada além disso;
 - `acesso` (018) conta quem tem acesso pela Waid, abriu a IA e usou a IA;
-- só conta quem está em `[Cursos Active]`, `[CFM]` ou `[ONBOARDING]` (019).
+- só conta quem está em `[Cursos Active]`, `[CFM]` ou `[ONBOARDING]` (019);
+- `uso` (022) traz um evento por linha, de todo mundo, com o tipo e as marcas
+  `conta` e `equipe` — as decisões Q1 a Q3 do plano-correcoes-2.
 
 O banco de teste é montado por `create_all`, sem migrations; o schema é criado
-aqui com o mesmo SQL das migrations 016 a 019, dentro da transação do teste
+aqui com o mesmo SQL das migrations 016 a 022, dentro da transação do teste
 (a tabela `membros_waid` e as colunas novas de `users` vêm do `create_all`).
 """
 
@@ -50,6 +52,9 @@ migration_017 = _carregar("migration_017", "017_gerencial_sem_contas_teste.py")
 migration_018 = _carregar("migration_018", "018_canal_e_acesso.py")
 migration_019 = _carregar("migration_019", "019_prevent_conta_como_uso.py")
 migration_020 = _carregar("migration_020", "020_emails_fora_do_painel.py")
+migration_022 = _carregar("migration_022", "022_gerencial_uso_e_sincronizacao.py")
+USO = migration_022.VIEW_USO
+SINCRONIZACAO = migration_022.VIEW_SINCRONIZACAO
 LISTA = migration_018.VIEW_LISTA
 ACESSO = migration_018.VIEW_ACESSO
 
@@ -66,6 +71,7 @@ async def gerencial(db_conn):
         *migration_018.comandos_upgrade(),
         *migration_019.comandos_upgrade(),
         *migration_020.comandos_upgrade(),
+        *migration_022.comandos_upgrade(),
     ]:
         await db_conn.exec_driver_sql(sql)
 
@@ -172,7 +178,7 @@ async def _linhas(conn, view: str) -> list[dict]:
 class TestNadaSensivelSai:
     async def test_nenhuma_view_carrega_texto_livre_nem_dado_pessoal(self, db_conn, dados):
         vazou = {}
-        for view in [*migration.VIEWS, ACESSO]:
+        for view in [*migration.VIEWS, ACESSO, USO, SINCRONIZACAO]:
             conteudo = json.dumps(await _linhas(db_conn, view), ensure_ascii=False)
             for marca in (SEGREDO, SEGREDO.lower(), "203.0.113.42", "11999990000",
                           "11988887777", "123456", str(dados.id)):
@@ -183,7 +189,7 @@ class TestNadaSensivelSai:
 
     async def test_as_views_nao_ficam_vazias_de_proposito(self, db_conn, dados):
         # Sem isto o teste acima passaria com views que não devolvem nada.
-        for view in ("usuarios", "perguntas", "respostas_modelo", "acessos", "captacao"):
+        for view in ("usuarios", "perguntas", "respostas_modelo", "acessos", "captacao", USO):
             assert await _linhas(db_conn, view), view
 
     async def test_usuario_ref_e_o_mesmo_em_todas_as_views(self, db_conn, dados):
@@ -257,6 +263,7 @@ class TestContaDeTesteFicaFora:
         await self._marcar_como_teste(db, dados)
         # Na ordem do alembic: a 018 sai antes da 017.
         for sql in [
+            *migration_022.comandos_downgrade(),
             *migration_020.comandos_downgrade(),
             *migration_019.comandos_downgrade(),
             *migration_018.comandos_downgrade(),
@@ -320,6 +327,7 @@ class TestListaDeUsuarios:
 
     async def test_downgrade_remove_as_views_e_o_perfil(self, db_conn, dados):
         for sql in [
+            *migration_022.comandos_downgrade(),
             *migration_020.comandos_downgrade(),
             *migration_019.comandos_downgrade(),
             *migration_018.comandos_downgrade(),
@@ -425,6 +433,19 @@ class TestCanal:
             [linha] = await _linhas(db_conn, view)
             assert linha["canal_entrada"] == rotulo, view
 
+    async def test_canal_nulo_nao_vira_lp(self, db, db_conn, user_factory):
+        # 022: o nulo é linha antiga ou defeito; somado à LP, inflava a LP.
+        medico = await user_factory()
+        medico.waid_uuid = f"u-{medico.id}"
+        membro = _membro_waid(medico.waid_uuid, "[CFM] CARDIOLOGIA", email=medico.email)
+        membro.canal_entrada = None
+        db.add(membro)
+        await db.commit()
+
+        for view in ("usuarios", ACESSO, LISTA):
+            [linha] = await _linhas(db_conn, view)
+            assert linha["canal_entrada"] == "Não identificado", view
+
 
 _CFM = datetime(2026, 9, 1, tzinfo=UTC)
 _CARDIO = "[CFM] CARDIOLOGIA"
@@ -489,7 +510,7 @@ class TestRoleDoMetabase:
         linhas = await self._como_metabase(db_conn, "SELECT count(*) FROM gerencial.perguntas")
         assert linhas[0][0] == 1
 
-    @pytest.mark.parametrize("view", ["usuarios", LISTA, ACESSO, "calculadoras"])
+    @pytest.mark.parametrize("view", ["usuarios", LISTA, ACESSO, "calculadoras", USO, SINCRONIZACAO])
     async def test_le_as_views_recriadas(self, db_conn, dados, view):
         linhas = await self._como_metabase(db_conn, f"SELECT count(*) FROM gerencial.{view}")
         assert linhas[0][0] == (0 if view == "calculadoras" else 1)
@@ -549,7 +570,11 @@ class TestPreventContaComoUso:
 
     async def test_downgrade_volta_a_018(self, db, db_conn, user_factory):
         await self._usou_prevent(db, await user_factory())
-        for sql in [*migration_020.comandos_downgrade(), *migration_019.comandos_downgrade()]:
+        for sql in [
+            *migration_022.comandos_downgrade(),
+            *migration_020.comandos_downgrade(),
+            *migration_019.comandos_downgrade(),
+        ]:
             await db_conn.exec_driver_sql(sql)
 
         assert await _linhas(db_conn, "calculadoras") == []
@@ -585,6 +610,126 @@ class TestEmailsForaDoPainel:
     async def test_downgrade_volta_a_contar(self, db, db_conn, dados):
         db.add(EmailForaDoPainel(email=dados.email.lower()))
         await db.commit()
-        for sql in migration_020.comandos_downgrade():
+        for sql in [*migration_022.comandos_downgrade(), *migration_020.comandos_downgrade()]:
             await db_conn.exec_driver_sql(sql)
         assert len(await _linhas(db_conn, ACESSO)) == 1
+
+
+async def _mensagem(db, conversation_factory, medico, *, modo="BIZU", status="completed", custo="0.01"):
+    from decimal import Decimal
+
+    conversa = await conversation_factory(medico)
+    db.add(Interaction(
+        conversation_id=conversa.id, user_id=medico.id, feature="ORQUESTRADOR",
+        prompt_text="texto", mode=modo, status=status, token_cost_usd=Decimal(custo),
+    ))
+    await db.commit()
+
+
+@pytest.mark.usefixtures("gerencial")
+class TestUso:
+    """022: um evento por linha, com as decisões Q1 a Q3 do plano-correcoes-2."""
+
+    async def _tipos(self, db_conn) -> list[tuple[str, bool]]:
+        return sorted((e["tipo"], e["vale_para_ativo"]) for e in await _linhas(db_conn, USO))
+
+    async def test_cada_mensagem_tem_o_seu_tipo(self, db, db_conn, user_factory, conversation_factory, ligar):
+        medico = await ligar(await user_factory())
+        await _mensagem(db, conversation_factory, medico)
+        await _mensagem(db, conversation_factory, medico, modo="OFF_TOPIC")
+        await _mensagem(db, conversation_factory, medico, status="pending_clarification")
+        await _mensagem(db, conversation_factory, medico, status="resolved")
+        await _mensagem(db, conversation_factory, medico, status="error")
+
+        # Q2: saudação e esclarecimento contam como "usou a IA" (estão aqui),
+        # mas não como ativo; a pergunta que falhou ainda foi uma pergunta.
+        assert await self._tipos(db_conn) == [
+            ("esclarecimento", False), ("esclarecimento", False),
+            ("fora_do_tema", False),
+            ("pergunta", True), ("pergunta", True),
+        ]
+
+    async def test_calculadora_e_noticia_tambem_sao_uso(self, db, db_conn, user_factory, ligar):
+        medico = await ligar(await user_factory())
+        db.add(AuditLog(user_id=medico.id, action=migration_019.ACAO_PREVENT, entity_type="calculadora"))
+        db.add(AuditLog(user_id=medico.id, action="auth.embed"))
+        await db.commit()
+
+        assert await self._tipos(db_conn) == [("calculadora", True)]
+
+    async def test_custo_vem_junto(self, db, db_conn, user_factory, conversation_factory, ligar):
+        medico = await ligar(await user_factory())
+        await _mensagem(db, conversation_factory, medico, custo="0.0425")
+
+        [evento] = await _linhas(db_conn, USO)
+        assert float(evento["custo_usd"]) == pytest.approx(0.0425)
+
+    async def test_quem_perdeu_o_acesso_fica_no_historico(
+        self, db, db_conn, user_factory, conversation_factory, ligar
+    ):
+        # Q3: os meses passados não mudam porque alguém saiu do grupo hoje.
+        medico = await ligar(await user_factory(), tem_acesso=False)
+        await _mensagem(db, conversation_factory, medico)
+
+        [evento] = await _linhas(db_conn, USO)
+        assert evento["conta"] is True
+        assert evento["canal_entrada"] == "LP do Médico 360"
+        assert evento["pessoa_ref"] is not None
+        # O retrato de hoje continua sem ele.
+        assert await _linhas(db_conn, ACESSO) == []
+
+    async def test_todos_aparecem_e_so_quem_conta_tem_conta(
+        self, db, db_conn, user_factory, conversation_factory, ligar, admin
+    ):
+        # Q1: duas séries. Todo mundo está em `uso`; `conta` separa os usuários.
+        medico = await ligar(await user_factory())
+        sem_grupo = await user_factory()
+        teste = await ligar(await user_factory())
+        teste.role = "test"
+        dominio = await ligar(await user_factory(email="fulana@cursosactive.com.br"))
+        lista = await ligar(await user_factory(email="pessoal@gmail.com"))
+        db.add(EmailForaDoPainel(email="pessoal@gmail.com", motivo="equipe"))
+        await db.commit()
+        for quem in (medico, sem_grupo, teste, dominio, lista, admin):
+            await _mensagem(db, conversation_factory, quem)
+
+        eventos = {e["usuario_ref"]: e for e in await _linhas(db_conn, USO)}
+        assert len(eventos) == 6
+        contam = [e for e in eventos.values() if e["conta"]]
+        equipe = [e for e in eventos.values() if e["equipe"]]
+        assert len(contam) == 1
+        assert len(equipe) == 4  # admin, role test, domínio da equipe, lista de e-mails
+        [sem] = [e for e in eventos.values() if not e["conta"] and not e["equipe"]]
+        assert sem["pessoa_ref"] is None
+        assert sem["canal_entrada"] is None
+
+    async def test_downgrade_remove_uso_e_sincronizacao(self, db_conn):
+        for sql in migration_022.comandos_downgrade():
+            await db_conn.exec_driver_sql(sql)
+        for view in (USO, SINCRONIZACAO):
+            res = await db_conn.exec_driver_sql(f"SELECT to_regclass('gerencial.{view}')")
+            assert res.scalar() is None
+
+
+@pytest.mark.usefixtures("gerencial")
+class TestSincronizacao:
+    async def test_sem_rodada_mostra_uma_linha_vazia(self, db_conn):
+        [linha] = await _linhas(db_conn, SINCRONIZACAO)
+        assert linha["sincronizado_em"] is None
+
+    async def test_mostra_a_ultima_rodada(self, db, db_conn):
+        from datetime import timedelta
+
+        agora = datetime.now(UTC)
+        db.add_all([
+            AuditLog(action=migration_022.ACAO_SINCRONIZACAO, created_at=agora - timedelta(hours=30),
+                     metadata_={"com_acesso": 900, "perderam_acesso": 1}),
+            AuditLog(action=migration_022.ACAO_SINCRONIZACAO, created_at=agora - timedelta(hours=5),
+                     metadata_={"com_acesso": 950, "perderam_acesso": 3}),
+        ])
+        await db.commit()
+
+        [linha] = await _linhas(db_conn, SINCRONIZACAO)
+        assert linha["com_acesso"] == 950
+        assert linha["perderam_acesso"] == 3
+        assert 4.9 <= float(linha["horas_desde"]) <= 5.2
