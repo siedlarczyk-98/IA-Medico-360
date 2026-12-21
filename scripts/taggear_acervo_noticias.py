@@ -87,7 +87,8 @@ async def main() -> int:
                 achados = await news_tagger_service._classificar(
                     art.original_title, art.original_abstract or "", art.mesh_terms, nomes
                 )
-                return art, news_tagger_service._aplicar_bonus_mesh(achados, art.mesh_terms, nomes)
+                # `None` é falha técnica (C15): para este script, conta como sem tema.
+                return art, news_tagger_service._aplicar_bonus_mesh(achados or [], art.mesh_terms, nomes)
 
         resultados = await asyncio.gather(*(classificar(a) for a in artigos))
 

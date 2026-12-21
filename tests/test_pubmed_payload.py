@@ -111,3 +111,32 @@ async def test_erro_http_propaga_para_o_chamador():
     async with httpx.AsyncClient(transport=httpx.MockTransport(responder)) as client:
         with pytest.raises(httpx.HTTPStatusError):
             await pubmed_service._extract_citations(client, "texto")
+
+
+# ── C19: a extração lê o fim da resposta, onde ficam as referências ──────────
+
+
+@pytest.mark.asyncio
+async def test_referencias_no_fim_de_resposta_longa_chegam_ao_extrator():
+    corpo_clinico = "Conduta detalhada para insuficiência cardíaca. " * 280  # ~13 mil caracteres
+    referencias = (
+        "\n\nReferências:\n1. 2022 AHA/ACC/HFSA Heart Failure Guideline\n"
+        "2. McDonagh et al. Eur Heart J 2021"
+    )
+    resposta = corpo_clinico + referencias
+    assert len(resposta) > 13_000
+
+    capturado: dict = {}
+    async with _cliente_que_captura(capturado, ["2022 AHA/ACC/HFSA Heart Failure Guideline"]) as client:
+        await pubmed_service._extract_citations(client, resposta)
+
+    enviado = capturado["corpo"]["messages"][-1]["content"]
+    assert "McDonagh et al. Eur Heart J 2021" in enviado
+    assert "2022 AHA/ACC/HFSA Heart Failure Guideline" in enviado
+    assert enviado.startswith("Conduta detalhada")
+    assert len(enviado) <= pubmed_service.TETO_TEXTO_EXTRACAO + len(pubmed_service._EMENDA)
+
+
+def test_resposta_curta_vai_inteira():
+    texto = "Resposta curta. Ref: Diretriz Brasileira de IC 2018."
+    assert pubmed_service.trecho_para_extracao(texto) == texto

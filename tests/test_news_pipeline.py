@@ -377,11 +377,11 @@ async def test_classificar_normaliza_score_fora_da_faixa(monkeypatch):
 
 
 @asyncio
-async def test_classificar_devolve_vazio_se_o_modelo_falhar(monkeypatch):
+async def test_classificar_devolve_none_se_o_modelo_falhar(monkeypatch):
     """
-    Falhar para lista vazia e não levantar é deliberado: um artigo sem tema é
-    ruim mas recuperável (a vigilância acusa), enquanto uma exceção aqui
-    derrubaria o lote inteiro.
+    Falha técnica é `None`, e não lista vazia (C15 do plano-correcoes-2): lista
+    vazia é "o artigo não tem tema", e o artigo seguia para `tagged` invisível.
+    Não levantar continua deliberado: uma exceção derrubaria o lote inteiro.
     """
     monkeypatch.setattr(news_tagger_service, "get_client", lambda: _ClientFake("isto não é json"))
 
@@ -389,7 +389,7 @@ async def test_classificar_devolve_vazio_se_o_modelo_falhar(monkeypatch):
         "Título", ABSTRACT_VALIDO, None, {"obesidade": "Obesidade"}
     )
 
-    assert validos == []
+    assert validos is None
 
 
 @asyncio
@@ -439,3 +439,89 @@ async def test_artigo_sem_tema_ainda_avanca(db, monkeypatch):
     await db.refresh(art)
     assert art.status == ArticleStatus.TAGGED.value
     assert resultado["sem_tema"] == 1
+
+
+# ── C15: falha do classificador não vira "sem tema" ──────────────────────────
+
+
+@asyncio
+async def test_erro_http_no_tagger_deixa_o_artigo_em_collected(db, monkeypatch):
+    import httpx
+
+    db.add(Topic(slug="obesidade", nome_pt="Obesidade"))
+    await db.flush()
+    art = await _artigo(db, status=ArticleStatus.COLLECTED.value, external_id="falha-http")
+
+    class _ClienteForaDoAr:
+        async def post(self, *a, **kw):
+            raise httpx.ConnectError("OpenAI fora do ar")
+
+    monkeypatch.setattr(news_tagger_service, "get_client", lambda: _ClienteForaDoAr())
+
+    resultado = await news_tagger_service.taggear_lote(db)
+
+    await db.refresh(art)
+    assert art.status == ArticleStatus.COLLECTED.value
+    assert art.retry_count == 1
+    assert resultado["falhas"] == 1 and resultado["sem_tema"] == 0
+
+
+@asyncio
+async def test_tagger_desiste_no_teto_e_o_artigo_segue_sem_tema(db, monkeypatch):
+    db.add(Topic(slug="obesidade", nome_pt="Obesidade"))
+    await db.flush()
+    art = await _artigo(
+        db, status=ArticleStatus.COLLECTED.value, external_id="falha-teto",
+        retry_count=news_tagger_service.MAX_TENTATIVAS - 1,
+    )
+
+    async def falha(*a, **kw):
+        return None
+
+    monkeypatch.setattr(news_tagger_service, "_classificar", falha)
+
+    resultado = await news_tagger_service.taggear_lote(db)
+
+    await db.refresh(art)
+    assert art.status == ArticleStatus.TAGGED.value
+    assert resultado["sem_tema"] == 1
+
+
+@asyncio
+async def test_falhas_do_tagger_nao_gastam_as_tentativas_do_redator(db, monkeypatch):
+    db.add(Topic(slug="obesidade", nome_pt="Obesidade"))
+    await db.flush()
+    art = await _artigo(db, status=ArticleStatus.COLLECTED.value, external_id="falha-depois-ok", retry_count=2)
+
+    async def classifica(*a, **kw):
+        return [{"slug": "obesidade", "score": 0.9}]
+
+    monkeypatch.setattr(news_tagger_service, "_classificar", classifica)
+
+    await news_tagger_service.taggear_lote(db)
+
+    await db.refresh(art)
+    assert art.status == ArticleStatus.TAGGED.value
+    assert art.retry_count == 0
+
+
+def test_lista_de_temas_usa_o_formato_que_o_prompt_descreve():
+    """O texto do prompt manda usar o identificador "antes do sinal de igual"."""
+    assert "ANTES do sinal de igual" in news_tagger_service.PROMPT
+    assert "(identificador = nome)" in news_tagger_service.PROMPT
+
+
+@asyncio
+async def test_prompt_enviado_lista_temas_com_sinal_de_igual(monkeypatch):
+    enviados = []
+
+    class _Cliente:
+        async def post(self, *a, json=None, **kw):
+            enviados.append(json["messages"][0]["content"])
+            return _RespostaFake('{"temas": []}')
+
+    monkeypatch.setattr(news_tagger_service, "get_client", lambda: _Cliente())
+
+    await news_tagger_service._classificar("Título", ABSTRACT_VALIDO, None, {"obesidade": "Obesidade"})
+
+    assert "- obesidade = Obesidade" in enviados[0]

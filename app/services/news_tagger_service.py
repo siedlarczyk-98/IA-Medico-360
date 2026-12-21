@@ -42,6 +42,11 @@ OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 # manda — e um artigo sem MeSH (o caso comum) não pode ficar em desvantagem.
 BONUS_MESH_MAJOR = 0.15
 
+# Tentativas de classificação antes de o artigo seguir sem tema. Falha técnica
+# (rede, chave, resposta que não é JSON) deixa o artigo em `collected` para a
+# rodada seguinte; só depois deste teto ele avança, como antes, sem tema.
+MAX_TENTATIVAS = 3
+
 PROMPT = """Você classifica artigos científicos médicos por tema, para um feed \
 personalizado de médicos brasileiros.
 
@@ -70,18 +75,23 @@ ABSTRACT:
 {abstract}"""
 
 
-async def _classificar(titulo: str, abstract: str, mesh: list[dict] | None, temas: dict[str, str]) -> list[dict]:
+async def _classificar(
+    titulo: str, abstract: str, mesh: list[dict] | None, temas: dict[str, str]
+) -> list[dict] | None:
     """
     Pede ao modelo os temas do artigo. Devolve [{"slug", "score"}] já validado
-    contra o vocabulário; em qualquer falha, devolve lista vazia.
+    contra o vocabulário, e `None` em falha técnica.
 
-    Falhar para lista vazia e não levantar é deliberado: um artigo sem tema fica
-    invisível no feed, o que é ruim mas recuperável (o `vigilancia_service`
-    acusa), enquanto uma exceção aqui derrubaria o lote inteiro.
+    `None` e não lista vazia (C15 do plano-correcoes-2): "o modelo não respondeu"
+    e "o artigo não tem tema" eram a mesma lista vazia, e o artigo de uma falha
+    de rede seguia para `tagged` sem tema, invisível no feed para sempre. Não
+    levantar continua deliberado: uma exceção aqui derrubaria o lote inteiro.
     """
     settings = get_settings()
 
-    lista = "\n".join(f"- {slug}: {nome}" for slug, nome in temas.items())
+    # "identificador = nome", que é o formato que o texto do prompt descreve.
+    # Era montada com dois-pontos, e o prompt falava em "sinal de igual".
+    lista = "\n".join(f"- {slug} = {nome}" for slug, nome in temas.items())
     dica_mesh = ""
     if mesh:
         principais = [t["descriptor"] for t in mesh if t.get("major")]
@@ -122,7 +132,7 @@ async def _classificar(titulo: str, abstract: str, mesh: list[dict] | None, tema
         itens = json.loads(bruto).get("temas", [])
     except Exception as exc:  # noqa: BLE001
         logger.warning("Tagger falhou ao classificar %r: %s", titulo[:80], exc)
-        return []
+        return None
 
     validos: list[dict] = []
     descartados: list[str] = []
@@ -206,17 +216,35 @@ async def taggear_lote(db: AsyncSession, tamanho_lote: int = 20) -> dict:
     resultado = await db.execute(
         select(Article)
         .where(Article.status == ArticleStatus.COLLECTED.value)
+        # Quem ainda não falhou vem antes: um artigo que derruba o modelo toda
+        # vez não pode ocupar o lote dos novos.
+        .order_by(Article.retry_count.asc(), Article.id.asc())
         .limit(tamanho_lote)
         .with_for_update(skip_locked=True)
     )
     artigos = list(resultado.scalars())
 
-    taggeados, sem_tema = 0, 0
+    taggeados, sem_tema, falhas = 0, 0, 0
 
     for article in artigos:
         atribuidos = await _classificar(
             article.original_title, article.original_abstract or "", article.mesh_terms, nomes
         )
+        if atribuidos is None:
+            article.retry_count += 1
+            if article.retry_count < MAX_TENTATIVAS:
+                # Continua `collected`: a próxima rodada tenta de novo.
+                falhas += 1
+                await db.flush()
+                continue
+            logger.error(
+                "Tagger desistiu do artigo id=%s depois de %d falhas; segue sem tema",
+                article.id, article.retry_count,
+            )
+            atribuidos = []
+        # O contador é também o das tentativas do redator: zera ao avançar, para
+        # as falhas daqui não gastarem as tentativas de lá.
+        article.retry_count = 0
         atribuidos = _aplicar_bonus_mesh(atribuidos, article.mesh_terms, nomes)
 
         for tema in atribuidos:
@@ -238,5 +266,5 @@ async def taggear_lote(db: AsyncSession, tamanho_lote: int = 20) -> dict:
         article.status = ArticleStatus.TAGGED.value
         await db.flush()
 
-    logger.info("Tagger: %d com tema, %d sem tema", taggeados, sem_tema)
-    return {"taggeados": taggeados, "sem_tema": sem_tema}
+    logger.info("Tagger: %d com tema, %d sem tema, %d para tentar de novo", taggeados, sem_tema, falhas)
+    return {"taggeados": taggeados, "sem_tema": sem_tema, "falhas": falhas}

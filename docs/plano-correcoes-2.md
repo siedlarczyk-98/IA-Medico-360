@@ -6,7 +6,7 @@
 > commit `98f3a3d`. Este documento é o plano de execução, não a análise.
 >
 > **Status (2026-12-21):** P1 (parte de código) e C1–C7 no ar (PR #5); C9 e C10
-> na branch `fase-2-medico`, um commit por tarefa. O resto: nada implementado.
+> no ar; C12, C13, C15, C18 e C19 na branch `fase-2-radar-kortex`. O resto: nada implementado.
 > Atualize o estado no próprio item ao concluir.
 >
 > Não substitui `docs/plano-correcoes.md` (dois testes leem aquele arquivo pelo
@@ -321,6 +321,8 @@ mostra "não encontrado" quando for o caso.
 
 **Verificar.** Teste: rota com id fora do feed abre o modal.
 
+**Estado:** feito (branch `fase-2-radar-kortex`). Id inexistente mostra "Destaque não encontrado".
+
 ### C13 — Coleta não perde artigos · P · código
 
 **Problema.** `news_pubmed.py:55, 79-83`: `retmax=40` contra 70 registros na
@@ -332,6 +334,11 @@ vira `[All Fields]`; `[PDAT]` devolve menos que `[EDAT]`.
 
 **Verificar.** Teste de payload (transporte falso) trava a query nova. Conferir
 à mão contra o PubMed público que os cinco journals devolvem contagem coerente.
+
+**Estado:** feito. Conferido no PubMed público (janela de 10 dias, 2026-12-21):
+Lancet 9, JAMA 16, Nature Medicine 6, NEJM 8, BMJ 4. Tudo o que a query nova traz,
+a antiga com filtro de abstract também trazia; o que só a antiga trazia é a
+edição impressa de artigos que entraram no PubMed em outubro (já colhidos então).
 
 ### C14 — Filtro editorial por tipo de publicação · M · código
 
@@ -356,6 +363,8 @@ com `retry_count`. Corrigir junto o formato do prompt: o texto fala em "sinal de
 igual" (`:49, :51`) e a lista é montada com dois-pontos (`:84`).
 
 **Verificar.** Teste: erro HTTP no tagger deixa o artigo em `collected`.
+
+**Estado:** feito. Teto de 3 falhas, depois segue sem tema como antes; `retry_count` zera ao avançar (é o mesmo contador do redator).
 
 ### C16 — Feed selecionado por data, capa por relevância · P · código
 
@@ -399,6 +408,8 @@ tokens para 200.
 **Verificar.** Teste: OpenAI fora → pergunta respondida em QUICK_SEARCH.
 `tests/test_openai_payloads.py:141` trava o `0.0` e precisa ser ajustado junto.
 
+**Estado:** feito. A confiança da falha continua 0.0, agora com `falhou: True`.
+
 ### C19 — Validação de referências lê o fim da resposta · P · código
 
 **Problema.** `pubmed_service.py:151` manda `agent_response[:3000]`; os prompts
@@ -408,6 +419,8 @@ mandam listar as referências no fim.
 
 **Verificar.** Teste: resposta de 13 mil caracteres com referências só no fim
 tem as referências extraídas.
+
+**Estado:** feito.
 
 ### C20 — Alternância de papéis no histórico de pasta · P · código
 

@@ -103,6 +103,20 @@ class ValidationResult:
 
 # ── Passo 1: Extrair citações da resposta ────────────────────────────────────
 
+# Teto do texto mandado ao extrator. Era `agent_response[:3000]`, e os prompts
+# dos modos clínicos mandam listar as referências NO FIM: numa resposta longa,
+# a lista ficava de fora e a validação não achava citação nenhuma (C19).
+TETO_TEXTO_EXTRACAO = 6000
+_EMENDA = "\n\n[...]\n\n"
+
+
+def trecho_para_extracao(texto: str, teto: int = TETO_TEXTO_EXTRACAO) -> str:
+    """Cabeça (um terço do teto) e cauda (dois terços), onde ficam as referências."""
+    if len(texto) <= teto:
+        return texto
+    cabeca = teto // 3
+    return texto[:cabeca] + _EMENDA + texto[-(teto - cabeca):]
+
 async def _extract_citations(client: httpx.AsyncClient, agent_response: str) -> list[str]:
     """
     Pede a um modelo pequeno que extraia as referências de guidelines/diretrizes
@@ -148,7 +162,7 @@ async def _extract_citations(client: httpx.AsyncClient, agent_response: str) -> 
                         "Return an empty array [] if none are found."
                     ),
                 },
-                {"role": "user", "content": agent_response[:3000]},
+                {"role": "user", "content": trecho_para_extracao(agent_response)},
             ],
         },
     )

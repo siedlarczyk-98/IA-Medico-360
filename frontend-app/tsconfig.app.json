@@ -38,5 +38,6 @@
      relativo. O build do Railway copia só `frontend-app/` e `shared/`, então o
      `tsc -b` do build não acha aquele módulo e quebra. O vitest roda o arquivo
      sem passar pelo `tsc`, e o CI tem o repositório inteiro. */
-  "exclude": ["src/test/noticias-sessao.test.ts", "src/test/noticias-preferencias.test.tsx"]
+  "exclude": ["src/test/noticias-sessao.test.ts", "src/test/noticias-preferencias.test.tsx",
+              "src/test/noticias-artigo-fora-do-feed.test.tsx"]
 }
