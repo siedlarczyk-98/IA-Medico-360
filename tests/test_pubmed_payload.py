@@ -24,10 +24,19 @@ import json
 import httpx
 import pytest
 
-from app.services.integracoes import pubmed_service
+from app.services.integracoes import openai_json, pubmed_service
+from app.services.integracoes.openai_json import FalhaJSON
 
 
-def _cliente_que_captura(capturado: dict, resposta_json: object) -> httpx.AsyncClient:
+@pytest.fixture
+def instalar(monkeypatch):
+    """A extração sai por `openai_json` (JSON estrito, C22)."""
+    def _instalar(cliente):
+        monkeypatch.setattr(openai_json, "get_client", lambda: cliente)
+    return _instalar
+
+
+def _cliente_que_captura(capturado: dict, referencias: list[str]) -> httpx.AsyncClient:
     """
     Cliente que grava o corpo da requisição em vez de sair para a rede.
 
@@ -41,14 +50,17 @@ def _cliente_que_captura(capturado: dict, resposta_json: object) -> httpx.AsyncC
         capturado["url"] = str(request.url)
         return httpx.Response(
             200,
-            json={"choices": [{"message": {"content": json.dumps(resposta_json)}}]},
+            json={"choices": [{
+                "message": {"content": json.dumps({"referencias": referencias})},
+                "finish_reason": "stop",
+            }]},
         )
 
     return httpx.AsyncClient(transport=httpx.MockTransport(responder))
 
 
 @pytest.mark.asyncio
-async def test_usa_max_completion_tokens_e_nunca_max_tokens():
+async def test_usa_max_completion_tokens_e_nunca_max_tokens(instalar):
     """
     A regressão exata que derrubou a validação.
 
@@ -56,8 +68,8 @@ async def test_usa_max_completion_tokens_e_nunca_max_tokens():
     Só o primeiro deixaria passar um payload com ambos, que também é 400.
     """
     capturado: dict = {}
-    async with _cliente_que_captura(capturado, ["Diretriz X 2024"]) as client:
-        await pubmed_service._extract_citations(client, "texto clínico qualquer")
+    instalar(_cliente_que_captura(capturado, ["Diretriz X 2024"]))
+    await pubmed_service._extract_citations("texto clínico qualquer")
 
     corpo = capturado["corpo"]
     assert "max_tokens" not in corpo, (
@@ -68,7 +80,7 @@ async def test_usa_max_completion_tokens_e_nunca_max_tokens():
 
 
 @pytest.mark.asyncio
-async def test_modelo_e_da_familia_que_exige_o_parametro_novo():
+async def test_modelo_e_da_familia_que_exige_o_parametro_novo(instalar):
     """
     Amarra o par modelo↔parâmetro.
 
@@ -77,25 +89,25 @@ async def test_modelo_e_da_familia_que_exige_o_parametro_novo():
     vez de deixar o par divergir em silêncio.
     """
     capturado: dict = {}
-    async with _cliente_que_captura(capturado, []) as client:
-        await pubmed_service._extract_citations(client, "texto")
+    instalar(_cliente_que_captura(capturado, []))
+    await pubmed_service._extract_citations("texto")
 
     assert capturado["corpo"]["model"].startswith("gpt-5")
 
 
 @pytest.mark.asyncio
-async def test_extrai_as_citacoes_do_json_devolvido():
+async def test_extrai_as_citacoes_do_json_devolvido(instalar):
     """O caminho feliz — que o payload correto de fato produz citações."""
     capturado: dict = {}
     esperado = ["2022 AHA/ACC/HFSA Heart Failure Guideline", "Graus et al. Lancet Neurol 2016"]
-    async with _cliente_que_captura(capturado, esperado) as client:
-        citacoes = await pubmed_service._extract_citations(client, "resposta clínica")
+    instalar(_cliente_que_captura(capturado, esperado))
+    citacoes = await pubmed_service._extract_citations("resposta clínica")
 
     assert citacoes == esperado
 
 
 @pytest.mark.asyncio
-async def test_erro_http_propaga_para_o_chamador():
+async def test_erro_http_propaga_para_o_chamador(instalar):
     """
     `_extract_citations` NÃO engole erro.
 
@@ -108,16 +120,31 @@ async def test_erro_http_propaga_para_o_chamador():
     def responder(request: httpx.Request) -> httpx.Response:
         return httpx.Response(400, json={"error": {"message": "Unsupported parameter"}})
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(responder)) as client:
-        with pytest.raises(httpx.HTTPStatusError):
-            await pubmed_service._extract_citations(client, "texto")
+    instalar(httpx.AsyncClient(transport=httpx.MockTransport(responder)))
+    with pytest.raises(FalhaJSON):
+        await pubmed_service._extract_citations("texto")
+
+
+@pytest.mark.asyncio
+async def test_pede_json_estrito(instalar):
+    """
+    O parser procurava `[...]` no meio do texto com regex e, se não achasse,
+    devolvia `[]`: "sem citação" e "resposta ilegível" saíam iguais (C22).
+    """
+    capturado: dict = {}
+    instalar(_cliente_que_captura(capturado, []))
+    await pubmed_service._extract_citations("texto")
+
+    formato = capturado["corpo"]["response_format"]
+    assert formato["json_schema"]["strict"] is True
+    assert formato["json_schema"]["schema"]["required"] == ["referencias"]
 
 
 # ── C19: a extração lê o fim da resposta, onde ficam as referências ──────────
 
 
 @pytest.mark.asyncio
-async def test_referencias_no_fim_de_resposta_longa_chegam_ao_extrator():
+async def test_referencias_no_fim_de_resposta_longa_chegam_ao_extrator(instalar):
     corpo_clinico = "Conduta detalhada para insuficiência cardíaca. " * 280  # ~13 mil caracteres
     referencias = (
         "\n\nReferências:\n1. 2022 AHA/ACC/HFSA Heart Failure Guideline\n"
@@ -127,8 +154,8 @@ async def test_referencias_no_fim_de_resposta_longa_chegam_ao_extrator():
     assert len(resposta) > 13_000
 
     capturado: dict = {}
-    async with _cliente_que_captura(capturado, ["2022 AHA/ACC/HFSA Heart Failure Guideline"]) as client:
-        await pubmed_service._extract_citations(client, resposta)
+    instalar(_cliente_que_captura(capturado, ["2022 AHA/ACC/HFSA Heart Failure Guideline"]))
+    await pubmed_service._extract_citations(resposta)
 
     enviado = capturado["corpo"]["messages"][-1]["content"]
     assert "McDonagh et al. Eur Heart J 2021" in enviado
