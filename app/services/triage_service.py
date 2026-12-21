@@ -1,13 +1,10 @@
 
-import json
 import logging
 import re
 import unicodedata
 
-from app.core import circuit_breaker
-from app.core.config import get_settings
-from app.core.http_client import get_client
 from app.services import cache_service
+from app.services.integracoes.openai_json import chamar_json
 from app.services.orquestrador_modes import (
     PHARMA_CHECK_MIN_CONFIDENCE,
     PHARMA_MODES,
@@ -15,8 +12,6 @@ from app.services.orquestrador_modes import (
 )
 
 logger = logging.getLogger(__name__)
-
-settings = get_settings()
 
 # Saudações e mensagens sem conteúdo clínico — detectadas localmente (sem
 # chamar o modelo de triagem) para evitar que "Oi"/"Olá" virem uma busca
@@ -101,6 +96,23 @@ Exemplos — OFF_TOPIC:
 
 Pergunta: {prompt}"""
 
+# Os modos que o prompt acima oferece, na ordem dele. O schema estrito os
+# impõe como `enum`: o modelo não consegue devolver outro (C22).
+MODOS_DA_TRIAGEM = (
+    "QUICK_SEARCH", "CLINICAL_REASONING", "PHARMA_CHECK", "PHARMA_BULA",
+    "PHARMA_RECEITA", "PHARMA_GENERICO", "PRODUCTIVITY", "OFF_TOPIC",
+)
+
+SCHEMA_TRIAGEM = {
+    "type": "object",
+    "properties": {
+        "mode": {"type": "string", "enum": list(MODOS_DA_TRIAGEM)},
+        "confidence": {"type": "number"},
+    },
+    "required": ["mode", "confidence"],
+    "additionalProperties": False,
+}
+
 # Reexportados de `orquestrador_modes`, que é onde os modos passaram a ser
 # definidos. Mantidos como nome deste módulo porque é daqui que o resto do
 # código já os importava — mover os imports junto seria churn sem ganho.
@@ -125,41 +137,19 @@ async def triage(prompt: str) -> dict:
         return cached
 
     try:
-        client = get_client()
-
-        # Sob o disjuntor das auxiliares: se a OpenAI estiver degradada, esta
-        # chamada falha na hora em vez de esperar os 10s do timeout, e o
-        # `except` abaixo já entrega o fallback QUICK_SEARCH que ela daria de
-        # qualquer forma. Ver `circuit_breaker.openai_auxiliares`.
-        async def _chamar():
-            return await client.post(
-                "https://api.openai.com/v1/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {settings.openai_api_key}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": "gpt-5.4-nano",
-                    "messages": [
-                        {"role": "user", "content": TRIAGE_PROMPT.format(prompt=prompt)},
-                    ],
-                    # 30 não deixava margem: um JSON com espaço ou cercas de
-                    # markdown cortava no meio e virava falha (C18).
-                    "max_completion_tokens": 200,
-                    "temperature": 0,
-                },
-                timeout=10,
-            )
-
-        resp = await circuit_breaker.openai_auxiliares.chama(_chamar)
-        resp.raise_for_status()
-        data = resp.json()
-        content = data["choices"][0]["message"]["content"].strip()
-        content = content.replace("```json", "").replace("```", "").strip()
-
-        result = json.loads(content)
-        mode = result.get("mode", "").strip().upper()
-        confidence = float(result.get("confidence", 0))
+        # JSON estrito sob o disjuntor das auxiliares (`chamar_json`): com a
+        # OpenAI degradada a chamada falha na hora em vez de esperar o timeout,
+        # e o `except` abaixo entrega o fallback marcado.
+        result = await chamar_json(
+            nome="triagem",
+            modelo="gpt-5.4-nano",
+            prompt=TRIAGE_PROMPT.format(prompt=prompt),
+            schema=SCHEMA_TRIAGEM,
+            max_tokens=200,
+            timeout=10,
+        )
+        mode = result["mode"].strip().upper()
+        confidence = float(result["confidence"])
 
         if mode not in VALID_MODES:
             mode = "QUICK_SEARCH"

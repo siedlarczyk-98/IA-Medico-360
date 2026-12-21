@@ -95,6 +95,11 @@ def instalar(monkeypatch, modulo: str, cliente) -> None:
     monkeypatch.setattr(f"{modulo}.get_client", lambda: cliente)
 
 
+def instalar_json(monkeypatch, cliente) -> None:
+    """As chamadas com JSON estrito saem por `integracoes/openai_json`."""
+    monkeypatch.setattr(openai_json, "get_client", lambda: cliente)
+
+
 def afirmar_par_modelo_parametro(corpo: dict) -> None:
     """A regressão que já aconteceu duas vezes, verificada nos dois sentidos."""
     assert corpo["model"].startswith("gpt-5"), (
@@ -113,7 +118,7 @@ def afirmar_par_modelo_parametro(corpo: dict) -> None:
 async def test_triagem_manda_o_parametro_certo(monkeypatch):
     capturado: dict = {}
     cliente = cliente_que_captura(capturado, '{"mode": "QUICK_SEARCH", "confidence": 0.9}')
-    instalar(monkeypatch, "app.services.triage_service", cliente)
+    instalar_json(monkeypatch, cliente)
 
     await triage_service.triage("dose de amoxicilina")
 
@@ -129,7 +134,7 @@ async def test_triagem_e_deterministica(monkeypatch):
     """
     capturado: dict = {}
     cliente = cliente_que_captura(capturado, '{"mode": "QUICK_SEARCH", "confidence": 0.9}')
-    instalar(monkeypatch, "app.services.triage_service", cliente)
+    instalar_json(monkeypatch, cliente)
 
     await triage_service.triage("dose de amoxicilina")
 
@@ -144,7 +149,7 @@ async def test_triagem_com_http_400_cai_no_fallback_e_nao_levanta(monkeypatch):
     """
     capturado: dict = {}
     cliente = cliente_que_captura(capturado, "{}", status=400)
-    instalar(monkeypatch, "app.services.triage_service", cliente)
+    instalar_json(monkeypatch, cliente)
 
     resultado = await triage_service.triage("qualquer coisa")
 
@@ -158,7 +163,7 @@ async def test_modo_fora_do_vocabulario_vira_quick_search(monkeypatch):
     """O modelo às vezes inventa um modo. Ele não pode virar rota."""
     capturado: dict = {}
     cliente = cliente_que_captura(capturado, '{"mode": "MODO_INVENTADO", "confidence": 0.99}')
-    instalar(monkeypatch, "app.services.triage_service", cliente)
+    instalar_json(monkeypatch, cliente)
 
     resultado = await triage_service.triage("pergunta")
 
@@ -166,17 +171,27 @@ async def test_modo_fora_do_vocabulario_vira_quick_search(monkeypatch):
     assert resultado["confidence"] == 0.5
 
 
-async def test_json_em_bloco_de_markdown_e_aceito(monkeypatch):
-    """O modelo devolve ```json ... ``` com frequência; o parser tira as cercas."""
+async def test_triagem_pede_json_estrito_com_os_modos_do_prompt(monkeypatch):
+    """
+    O modelo devolvia ```json ... ``` com frequência e o parser tirava as
+    cercas à mão. Com o schema estrito a API devolve JSON puro, e o `enum`
+    restringe o modo aos que o prompt oferece (C22).
+    """
     capturado: dict = {}
-    cliente = cliente_que_captura(
-        capturado, '```json\n{"mode": "CLINICAL_REASONING", "confidence": 0.8}\n```'
-    )
-    instalar(monkeypatch, "app.services.triage_service", cliente)
+    cliente = cliente_que_captura(capturado, '{"mode": "CLINICAL_REASONING", "confidence": 0.8}')
+    instalar_json(monkeypatch, cliente)
 
     resultado = await triage_service.triage("caso clínico complexo")
 
     assert resultado["mode"] == "CLINICAL_REASONING"
+    formato = capturado["corpo"]["response_format"]
+    assert formato["json_schema"]["strict"] is True
+    modos = formato["json_schema"]["schema"]["properties"]["mode"]["enum"]
+    assert set(modos) <= triage_service.VALID_MODES
+    for modo in modos:
+        assert f"- {modo}:" in triage_service.TRIAGE_PROMPT, (
+            f"{modo} está no enum mas o prompt não o descreve"
+        )
 
 
 def test_o_prompt_de_triagem_nao_oferece_modo_nao_triavel():
@@ -246,11 +261,6 @@ async def test_specialty_com_falha_devolve_as_chaves_vazias(monkeypatch):
 
 
 # ── Extração de medicamentos ─────────────────────────────────────────────────
-
-def instalar_json(monkeypatch, cliente) -> None:
-    """As chamadas com JSON estrito saem por `integracoes/openai_json`."""
-    monkeypatch.setattr(openai_json, "get_client", lambda: cliente)
-
 
 def meds_json(*meds: dict) -> str:
     return json.dumps({"medicamentos": list(meds)})
