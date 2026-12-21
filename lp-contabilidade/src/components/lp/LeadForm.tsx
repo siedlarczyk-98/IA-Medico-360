@@ -16,7 +16,7 @@ import {
   willingnessToPayOptions,
   type AccountingInterestInput,
 } from '@/lib/accounting-interest-schema'
-import { useLead } from '@/lib/lead'
+import { statusAposConferir, useLead, type StatusFormulario } from '@/lib/lead'
 
 const emptyForm: AccountingInterestInput = {
   careerStage: '',
@@ -66,7 +66,7 @@ export function LeadForm() {
   // assíncrona: `pronto` diz quando parou de tentar (com ou sem sucesso).
   const { lead, pronto } = useLead()
   const leadEmail = lead.email
-  const [status, setStatus] = useState<'checking' | 'idle' | 'sending' | 'done'>(
+  const [status, setStatus] = useState<StatusFormulario>(
     'checking',
   )
   const [serverError, setServerError] = useState<string | null>(null)
@@ -82,15 +82,17 @@ export function LeadForm() {
       // no fluxo de um formulário sem nenhum teste. Reavaliar ao unificar as
       // três LPs (item 56 da varredura).
       // eslint-disable-next-line react-hooks/set-state-in-effect -- ver acima
-      setStatus('idle')
+      setStatus((s) => statusAposConferir(s, null))
       return
     }
+    // A identidade pode chegar depois da liberação em 4 s, com o formulário
+    // aberto ou já enviado: ver `statusAposConferir`.
     checkAlreadySubmitted(leadEmail)
-      .then((already) => setStatus(already ? 'done' : 'idle'))
+      .then((already) => setStatus((s) => statusAposConferir(s, already)))
       // Falha no check (rede, CORS, backend fora) nao pode travar a LP num
       // skeleton pra sempre — melhor deixar preencher de novo do que
       // esconder o form inteiro por causa de um GET que falhou.
-      .catch(() => setStatus('idle'))
+      .catch(() => setStatus((s) => statusAposConferir(s, null)))
   }, [pronto, leadEmail])
 
   function update<K extends keyof AccountingInterestInput>(key: K, value: AccountingInterestInput[K]) {
