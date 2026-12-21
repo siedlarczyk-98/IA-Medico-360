@@ -94,7 +94,7 @@ function journalBySlug(slug: string | undefined): JournalMeta | null {
 function paraItem(h: Highlight): HighlightItem {
   return {
     articleId: h.id,
-    title: h.rewritten_title ?? "(sem titulo)",
+    title: h.rewritten_title ?? "(sem título)",
     resumo: h.resumo,
     sourceUrl: h.source_url,
     publishedAt: new Date(h.visible_at ?? h.published_date ?? Date.now()),
@@ -110,7 +110,7 @@ function paraItem(h: Highlight): HighlightItem {
 function detalheParaItem(a: ArticleDetail): HighlightItem {
   return {
     articleId: a.id,
-    title: a.rewritten_title ?? "(sem titulo)",
+    title: a.rewritten_title ?? "(sem título)",
     resumo: null,
     sourceUrl: a.source_url,
     publishedAt: new Date(a.visible_at ?? a.published_date ?? Date.now()),
@@ -250,11 +250,11 @@ const MENSAGEM_VAZIO: Record<MotivoVazio, { titulo: string; texto: string }> = {
   // tela vazia ambigua faz o usuario concluir que o produto morreu.
   sem_conteudo: {
     titulo: "Nenhum destaque novo por enquanto",
-    texto: "Os journals publicam de segunda a sexta. Volte amanha.",
+    texto: "Os journals publicam de segunda a sexta. Volte amanhã.",
   },
   sem_match: {
     titulo: "Nada novo nos seus temas",
-    texto: "Ha destaques publicados, mas nenhum casou com o que voce escolheu. Abaixo, o que mais se aproxima.",
+    texto: "Há destaques publicados, mas nenhum casou com o que você escolheu. Abaixo, o que mais se aproxima.",
   },
 };
 
@@ -393,12 +393,12 @@ export default function HighlightsMagazine({
 
       <div style={styles.list}>
         {loading && <StatusMessage text="Carregando destaques..." />}
-        {error && <StatusMessage text={`Nao foi possivel carregar agora. (${error})`} isError />}
+        {error && <StatusMessage text={`Não foi possível carregar agora. (${error})`} isError />}
         {!loading && !error && filteredItems.length === 0 && !aviso && (
           <StatusMessage
             text={
               activeDayFilter === "favorites"
-                ? "Voce ainda nao favoritou nenhum destaque."
+                ? "Você ainda não favoritou nenhum destaque."
                 : "Nenhum destaque encontrado para esse filtro."
             }
           />
@@ -471,7 +471,7 @@ function TopBar({
     <div style={styles.topBar}>
       <div style={styles.segmentado} role="tablist" aria-label="Escopo do feed">
         {[
-          { rotulo: "Para voce", ativo: !verTudo, valor: false },
+          { rotulo: "Para você", ativo: !verTudo, valor: false },
           { rotulo: "Tudo", ativo: verTudo, valor: true },
         ].map((op) => (
           <button
@@ -655,8 +655,8 @@ function ListRow({
           type="button"
           onClick={onNaoInteressa}
           style={styles.rowDispensar}
-          title="Nao e do meu interesse"
-          aria-label="Nao e do meu interesse"
+          title="Não é do meu interesse"
+          aria-label="Não é do meu interesse"
         >
           ✕
         </button>
@@ -669,8 +669,9 @@ function DetailModal({ item, onClose }: { item: HighlightItem; onClose: () => vo
   // O corpo e buscado ao abrir, e nao junto da listagem: ele responde por ~80%
   // do payload e so um card por vez e lido. Antes vinha do WordPress; agora sai
   // do mesmo Postgres onde o redator o escreveu.
-  const [corpo, setCorpo] = useState<string | null>(null);
+  const [artigo, setArtigo] = useState<ArticleDetail | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const corpo = artigo ? (artigo.rewritten_body ?? "") : null;
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
@@ -684,7 +685,7 @@ function DetailModal({ item, onClose }: { item: HighlightItem; onClose: () => vo
     let cancelado = false;
     buscarArtigo(item.articleId)
       .then((a) => {
-        if (!cancelado) setCorpo(a.rewritten_body ?? "");
+        if (!cancelado) setArtigo(a);
       })
       .catch((e) => {
         if (!cancelado) setErro(e instanceof Error ? e.message : "Erro ao carregar");
@@ -709,6 +710,7 @@ function DetailModal({ item, onClose }: { item: HighlightItem; onClose: () => vo
         <span style={styles.modalDate}>
           {item.publishedAt.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" })}
         </span>
+        {artigo && <Referencia artigo={artigo} />}
         <Temas item={item} />
         {corpo === null && !erro && <p style={styles.statusMessage}>Carregando...</p>}
         {erro && <p style={{ ...styles.statusMessage, ...styles.statusMessageError }}>{erro}</p>}
@@ -720,10 +722,32 @@ function DetailModal({ item, onClose }: { item: HighlightItem; onClose: () => vo
         )}
         {item.sourceUrl && (
           <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" style={styles.modalSourceLink}>
-            Ver publicacao original ↗
+            Ver publicação original ↗
           </a>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Autores (três e "et al.") e DOI do artigo original, como numa citação. */
+function autoresAbreviados(autores: string | null): string | null {
+  const lista = (autores ?? "").split(";").map((a) => a.trim()).filter(Boolean);
+  if (!lista.length) return null;
+  return lista.length > 3 ? `${lista.slice(0, 3).join(", ")} et al.` : lista.join(", ");
+}
+
+function Referencia({ artigo }: { artigo: ArticleDetail }) {
+  const autores = autoresAbreviados(artigo.authors);
+  if (!autores && !artigo.doi) return null;
+  return (
+    <div style={styles.modalReferencia}>
+      {autores && <span>{autores}</span>}
+      {artigo.doi && (
+        <a href={`https://doi.org/${artigo.doi}`} target="_blank" rel="noopener noreferrer" style={styles.modalDoi}>
+          DOI {artigo.doi}
+        </a>
+      )}
     </div>
   );
 }
@@ -757,6 +781,19 @@ const styles: Record<string, CSSProperties> = {
     marginBottom: 20,
     fontSize: 14,
     lineHeight: 1.5,
+  },
+  modalReferencia: {
+    display: "flex",
+    flexDirection: "column" as const,
+    gap: 2,
+    margin: "4px 0 12px",
+    fontSize: 13,
+    color: "#5b6b66",
+  },
+  modalDoi: {
+    color: "#014751",
+    textDecoration: "underline",
+    wordBreak: "break-all" as const,
   },
   carregarMais: {
     display: "block",
