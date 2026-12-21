@@ -186,3 +186,43 @@ def test_cada_email_aponta_para_o_seu_proprio_app(qual, base):
     assert internos, "nenhum link interno no e-mail"
     for link in internos:
         assert link.startswith(base), f"{qual} linkou {link}, fora de {base}"
+
+
+# ── o Radar só existe dentro da Waid ─────────────────────────────────────────
+#
+# O médico usa o Radar incorporado na área de membros da Waid; fora dela o app
+# pede login por código e não tem o menu, a busca nem o resto da plataforma.
+# A Waid aceita `/m/embed?url=<endereço do app>` sem token e assina na hora, e
+# repassa o caminho (conferido à mão em 2026-12-21: `/artigo/999999` abriu o
+# aviso de destaque não encontrado dentro da Waid).
+
+WAID = "https://waid.exemplo.app/m/embed"
+NOTICIAS = "https://news.exemplo.app"
+
+
+def test_com_a_waid_todo_link_do_radar_abre_dentro_dela():
+    _, texto, html = t.digest("R", [(artigo(), None)], NOTICIAS, waid=WAID)
+
+    assert f'href="{WAID}?url={NOTICIAS}/artigo/153"' in html
+    assert f"{WAID}?url={NOTICIAS}/artigo/153" in texto
+    internos = [ln for ln in _links(html) if "paciente360.com.br" not in ln]
+    assert internos
+    for link in internos:
+        assert link.startswith(f"{WAID}?url={NOTICIAS}"), f"link fora da Waid: {link}"
+    # Nenhum link solto para o app: o texto também passa pela Waid.
+    assert texto.count(NOTICIAS) == texto.count(f"{WAID}?url={NOTICIAS}")
+
+
+async def test_o_envio_usa_a_waid_da_configuracao(monkeypatch, caplog):
+    from app.core.config import get_settings
+    from app.services import email_service
+
+    s = get_settings()
+    monkeypatch.setattr(s, "sendgrid_api_key", "")
+    monkeypatch.setattr(s, "noticias_url", NOTICIAS)
+    monkeypatch.setattr(s, "waid_embed_url", WAID)
+
+    with caplog.at_level("WARNING"):
+        await email_service.send_news_digest("a@b.c", "R", [(artigo(), None)])
+
+    assert f"{WAID}?url={NOTICIAS}/artigo/153" in caplog.text

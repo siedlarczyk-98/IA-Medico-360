@@ -76,7 +76,9 @@ async def send_news_digest(to_email: str, nome: str | None, artigos: list) -> No
     `app/services/news_digest_service.py`.
     """
     settings = get_settings()
-    assunto, texto, html = email_templates.digest(nome, artigos, settings.noticias_url)
+    assunto, texto, html = email_templates.digest(
+        nome, artigos, settings.noticias_url, waid=settings.waid_embed_url
+    )
 
     if not settings.sendgrid_api_key:
         # Só ocorre sem SendGrid configurado (ambiente local); em produção a chave existe.

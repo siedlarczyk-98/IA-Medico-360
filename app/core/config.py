@@ -218,6 +218,12 @@ class Settings(BaseSettings):
     # --- Notícias ---
     # Frontend do modulo (noticias-app), usado nos links do digest por e-mail.
     noticias_url: str = "http://localhost:5176"
+    # Página da Waid que abre um app incorporado: `<isto>?url=<endereço do app>`.
+    # O Radar só é usado dentro da área de membros, então os links do digest
+    # passam por aqui. A Waid aceita o endereço sem token, assina na hora e
+    # repassa o caminho (`/artigo/123` abre aquele destaque). Vazio = links
+    # direto para o `noticias_url`, que é o que serve em desenvolvimento.
+    waid_embed_url: str = "https://www.medico360.app/m/embed"
     news_enabled: bool = True
     # A NCBI pede que ferramentas automatizadas se identifiquem; sem isso um pico
     # de trafego nosso vira bloqueio por IP sem que ninguem consiga nos avisar.
