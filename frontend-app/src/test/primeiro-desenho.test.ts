@@ -30,4 +30,13 @@ describe.each(APPS)('%s/index.html', (app) => {
     expect(espera).not.toBeNull();
     expect(doc.querySelector('style')?.textContent).toContain('.m360-espera');
   });
+
+  it('não bloqueia a pintura no CSS do Google Fonts', () => {
+    expect(html(app)).not.toContain('fonts.googleapis.com');
+  });
+
+  it('traz a fonte no bundle', () => {
+    const main = readFileSync(resolve(__dirname, '../../..', app, 'src/main.tsx'), 'utf-8');
+    expect(main).toContain("import '@fontsource-variable/plus-jakarta-sans'");
+  });
 });

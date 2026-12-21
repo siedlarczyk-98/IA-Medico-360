@@ -240,6 +240,6 @@ export default function App() {
 const aviso: React.CSSProperties = {
   padding: 48,
   textAlign: 'center',
-  fontFamily: "'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif",
+  fontFamily: "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif",
   color: '#014751',
 };
