@@ -456,6 +456,8 @@ bruto) e para a descrição de imagem (`file_extractor_service.py:331`).
 **Verificar.** Teste por provider com transporte falso devolvendo parada por
 limite.
 
+**Estado:** feito. Os seis providers leem o motivo de parada (`truncado` na resposta e no último token do stream). O aviso vai no texto, `extra_metadata.truncada` na `InteractionResponse` e um WARNING no log, no `/query`, no stream, no fallback e no agregador; resposta cortada não entra no cache. Bula cortada devolve o texto bruto; descrição de imagem cortada ganha aviso.
+
 ### C22 — Saída JSON por mecanismo nativo, falha tratada como falha · M · código
 
 **Problema.** Sete chamadas pedem "só JSON" e fazem parse manual; a falha vira
@@ -471,6 +473,8 @@ OpenAI se `gpt-5.4-nano` e `mini` aceitam `json_schema` estrito antes de migrar.
 Resolve junto a incoerência de `temperature` (o provider remove para `gpt-5*`,
 cinco chamadas diretas enviam): decidir com um teste de rede real
 (`E2E_REDE_REAL=1`) e aplicar a mesma regra nos dois lugares.
+
+**Estado:** feito. Conferido na API real em 2026-12-21: `gpt-5.4-mini` e `nano` aceitam `temperature` (0, 0,3 e 1, também com busca web) e `json_schema` estrito. O provider passou a mandar `temperature` para a família `gpt-5.4`. Auxiliar `integracoes/openai_json.chamar_json` (schema estrito, disjuntor das auxiliares, `FalhaJSON` em queda, recusa, corte ou JSON inválido), usado por triagem, clarificação, especialidade, as duas extrações de medicamentos, citações e tagger, cada um com teste de payload e os sete schemas conferidos na API real. Triagem, especialidade e tagger ganharam `enum` do vocabulário. No PHARMA_CHECK e na bula/receita/genérico, extração que falhou cai no fallback com aviso, e não em "preciso de pelo menos 2"/"não identifiquei". A clarificação sanitiza com NER o texto montado antes da chamada, como o `DlpEnforcingProvider` fazia. O custo segue fora do medidor do usuário: as auxiliares não recebem o usuário, e os tokens vão para o log de depuração. Fora do escopo: `semantic_cache_service` e a extração das calculadoras.
 
 ### Telas de carregamento
 
