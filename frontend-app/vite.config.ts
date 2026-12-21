@@ -19,8 +19,9 @@ export default defineConfig({
     // unica copia do React (duas quebrariam os hooks).
     // O roteador entra pelo mesmo motivo: teste que importa codigo do
     // `noticias-app` (ver `noticias-preferencias.test.tsx`) precisa usar o
-    // MESMO contexto de rota do `MemoryRouter` do teste.
-    dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom'],
+    // MESMO contexto de rota do `MemoryRouter` do teste. O react-query, pelo
+    // mesmo motivo, para os testes que importam o `calculadoras-app`.
+    dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom', '@tanstack/react-query'],
   },
   build: {
     rollupOptions: {

@@ -40,5 +40,6 @@
      sem passar pelo `tsc`, e o CI tem o repositório inteiro. */
   "exclude": ["src/test/noticias-sessao.test.ts", "src/test/noticias-preferencias.test.tsx",
               "src/test/noticias-artigo-fora-do-feed.test.tsx", "src/test/noticias-carregar-mais.test.tsx",
-              "src/test/primeiro-desenho.test.ts", "src/test/noticias-entrada-sem-esperar.test.tsx"]
+              "src/test/primeiro-desenho.test.ts", "src/test/noticias-entrada-sem-esperar.test.tsx",
+              "src/test/calculadoras-entrada-pela-waid.test.tsx"]
 }

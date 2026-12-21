@@ -1,10 +1,10 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { OnboardingGate } from '@shared/onboarding/OnboardingGate';
-import { useSessaoViva } from '@shared/embed/sessao';
+import { podeReentrarPelaWaid, reservarReentradaPelaWaid, useSessaoViva } from '@shared/embed/sessao';
 import { TelaDeEspera } from '@shared/embed/TelaDeEspera';
-import { getToken, isTokenExpired, sessaoExpirou, setToken } from './lib/auth';
+import { getToken, guardarDestino, isTokenExpired, sessaoExpirou, setToken } from './lib/auth';
 import { getMe } from './api/auth';
 
 // Mesma convenção de `api/auth.ts`: vazio em dev (o proxy do Vite cuida do
@@ -69,6 +69,28 @@ function CookieAuthCheck({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/**
+ * Sem token e dentro da Waid: vai direto ao handshake (C24 do
+ * plano-correcoes-2). Antes consultava `/auth/me` pelo cookie, que ali é de
+ * terceiros e falha, e só então `sessaoExpirou` recarregava a página inteira
+ * em `/embed-auth`. Agora é uma navegação do roteador, sem ida ao servidor.
+ *
+ * A trava de reentrada vale aqui também: se o handshake acabou de falhar e
+ * mandou de volta para cá, segue pelo caminho do cookie em vez de girar.
+ */
+function EntrarPelaWaid() {
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    // Efeito, e não render: `reservarReentradaPelaWaid` grava a marca da trava.
+    // Quem decidiu vir para cá já conferiu `podeReentrarPelaWaid`; se outra aba
+    // reservou no meio, o login por e-mail é a porta legítima.
+    guardarDestino(pathname + search);
+    navigate(reservarReentradaPelaWaid() ? '/embed-auth' : '/login', { replace: true });
+  }, [navigate, pathname, search]);
+  return <TelaDeEspera mensagem="Autenticando…" />;
+}
+
 function RequireAuth({ children }: { children: React.ReactNode }) {
   // O gate entra aqui, num lugar só, e vale para todas as rotas — antes este
   // app ignorava `onboarding_complete` por completo (o EmbedAuthPage mandava
@@ -104,6 +126,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   // reserva aqui — o backend lê o header antes do cookie, e no app nativo o
   // cookie da API é de terceiros.
   if (token) return <Reentrar />;
+  if (podeReentrarPelaWaid()) return <EntrarPelaWaid />;
   return <CookieAuthCheck>{conteudo}</CookieAuthCheck>;
 }
 
