@@ -278,6 +278,43 @@ async def test_specialty_com_falha_devolve_as_chaves_vazias(monkeypatch):
     assert resultado == {"specialty": None, "topic": None}
 
 
+# ── Verificador de clarificação ──────────────────────────────────────────────
+
+async def test_clarificacao_pede_json_estrito_com_o_prompt_de_sistema(monkeypatch):
+    from app.core.prompts import SYSTEM_PROMPT_CLARIFICATION
+    from app.services import orquestrador_shared
+
+    capturado: dict = {}
+    cliente = cliente_que_captura(
+        capturado, '{"sufficient": false, "questions": ["Qual a idade?"]}'
+    )
+    instalar_json(monkeypatch, cliente)
+
+    resultado = await orquestrador_shared.check_clarification("o que faço?")
+
+    corpo = capturado["corpo"]
+    afirmar_par_modelo_parametro(corpo)
+    assert corpo["temperature"] == 0
+    assert corpo["messages"][0] == {"role": "system", "content": SYSTEM_PROMPT_CLARIFICATION}
+    assert corpo["messages"][1]["role"] == "user"
+    assert corpo["response_format"]["json_schema"]["strict"] is True
+    assert resultado == {"sufficient": False, "questions": ["Qual a idade?"]}
+
+
+async def test_clarificacao_com_falha_assume_suficiente(monkeypatch):
+    """
+    Decisão antiga, mantida: assumir "insuficiente" bloquearia o médico com
+    perguntas que ninguém gerou.
+    """
+    from app.services import orquestrador_shared
+
+    instalar_json(monkeypatch, cliente_que_captura({}, "{}", status=500))
+
+    resultado = await orquestrador_shared.check_clarification("o que faço?")
+
+    assert resultado["sufficient"] is True
+
+
 # ── Extração de medicamentos ─────────────────────────────────────────────────
 
 def meds_json(*meds: dict) -> str:

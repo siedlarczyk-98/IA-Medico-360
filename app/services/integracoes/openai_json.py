@@ -46,13 +46,22 @@ async def chamar_json(
     max_tokens: int,
     timeout: float,
     temperatura: float = 0,
+    sistema: str | None = None,
 ) -> dict:
     """Devolve o objeto que o modelo gerou, já validado pela API contra `schema`.
 
     `schema` é um JSON Schema de objeto no modo estrito da OpenAI: toda
     propriedade em `required` e `additionalProperties: false`.
+
+    Não aplica DLP: os chamadores passam o prompt já sanitizado na entrada do
+    orquestrador, e o NER sobre nome comercial de fármaco estragaria a extração.
+    Quem monta texto novo com dado de paciente sanitiza antes (ver
+    `orquestrador_shared.check_clarification`).
     """
     settings = get_settings()
+    mensagens = [{"role": "user", "content": prompt}]
+    if sistema:
+        mensagens.insert(0, {"role": "system", "content": sistema})
 
     async def _chamar():
         return await get_client().post(
@@ -63,7 +72,7 @@ async def chamar_json(
             },
             json={
                 "model": modelo,
-                "messages": [{"role": "user", "content": prompt}],
+                "messages": mensagens,
                 "max_completion_tokens": max_tokens,
                 "temperature": temperatura,
                 "response_format": {

@@ -162,13 +162,48 @@ def test_nenhum_provider_e_instanciado_fora_do_registry():
 
 
 @pytest.mark.asyncio
-async def test_verificador_de_clarificacao_passa_pelo_dlp():
-    """O caminho concreto que estava aberto."""
-    from app.services import orquestrador_shared
+async def test_verificador_de_clarificacao_passa_pelo_dlp(monkeypatch):
+    """
+    O caminho concreto que estava aberto, verificado na requisição que SAI.
 
-    assert isinstance(
-        orquestrador_shared._clarification_provider, DlpEnforcingProvider
-    ), "o verificador de clarificação voltou a falar direto com o provedor"
+    O verificador recebe o histórico da conversa e a evolução da pasta, o texto
+    mais sensível do produto. Ele passava pelo `DlpEnforcingProvider`; com o
+    JSON estrito (C22) sai por `openai_json`, e a sanitização é explícita em
+    `check_clarification`. Este teste olha o corpo enviado, não o tipo do
+    objeto: vale para qualquer caminho que a chamada venha a tomar.
+    """
+    import json as _json
+
+    import httpx
+
+    from app.services import orquestrador_shared
+    from app.services.integracoes import openai_json
+
+    enviados = []
+
+    def responder(request):
+        enviados.append(_json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{
+            "message": {"content": '{"sufficient": true, "questions": []}'},
+            "finish_reason": "stop",
+        }]})
+
+    cliente = httpx.AsyncClient(transport=httpx.MockTransport(responder))
+    monkeypatch.setattr(openai_json, "get_client", lambda: cliente)
+
+    await orquestrador_shared.check_clarification(
+        "e agora, o que faço com ela?",
+        contexto=[{
+            "role": "user",
+            "content": "Jorge Almeida, CPF 123.456.789-00, 58 anos, dor torácica",
+        }],
+    )
+
+    assert len(enviados) == 1, "o verificador não chegou a chamar a OpenAI"
+    texto = _json.dumps(enviados[0], ensure_ascii=False)
+    assert "123.456.789-00" not in texto
+    assert "Jorge Almeida" not in texto
+    assert "dor torácica" in texto, "sanitizar não é apagar o conteúdo clínico"
 
 
 @pytest.mark.asyncio
