@@ -43,6 +43,9 @@ class ArtigoPubMed:
     # [{"descriptor": "Obesity", "major": True}, ...] — vazio é o caso COMUM em
     # item recém-publicado: a indexação MEDLINE atrasa semanas.
     mesh_terms: list[dict] = field(default_factory=list)
+    # `PublicationType` do PubMed ("Journal Article", "Editorial", "Letter"...).
+    # Vem já no item recém-publicado, ao contrário do MeSH.
+    tipos: list[str] = field(default_factory=list)
 
     @property
     def source_url(self) -> str:
@@ -155,9 +158,8 @@ def _parse_artigo(node: ElementTree.Element) -> ArtigoPubMed | None:
     title_el = article_el.find("ArticleTitle")
     title = "".join(title_el.itertext()).strip() if title_el is not None else "(sem título)"
 
-    # O abstract vem em partes rotuladas (BACKGROUND, METHODS, ...). Preservar os
-    # rótulos importa: é por eles que `is_editorial_or_secondary_piece` distingue
-    # artigo de pesquisa de peça editorial.
+    # O abstract vem em partes rotuladas (BACKGROUND, METHODS, ...) em quase
+    # todos os journals. Os rótulos ficam no texto: o redator lê melhor assim.
     partes = []
     for parte in article_el.findall(".//Abstract/AbstractText"):
         label = parte.get("Label")
@@ -186,6 +188,11 @@ def _parse_artigo(node: ElementTree.Element) -> ArtigoPubMed | None:
         doi=doi,
         published_date=_parse_data(article_el),
         mesh_terms=_parse_mesh(medline),
+        tipos=[
+            t.text.strip()
+            for t in article_el.findall("PublicationTypeList/PublicationType")
+            if t.text
+        ],
     )
 
 

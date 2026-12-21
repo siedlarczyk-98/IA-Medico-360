@@ -1,0 +1,487 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Registros reais do PubMed (efetch, 2026-12-21), sem referências, afiliações e MeSH. C14 do plano-correcoes-2. -->
+<PubmedArticleSet>
+  <PubmedArticle>
+    <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Automated">
+      <PMID Version="1">43173276</PMID>
+      <DateCompleted>
+        <Year>2026</Year>
+        <Month>12</Month>
+        <Day>17</Day>
+      </DateCompleted>
+      <DateRevised>
+        <Year>2026</Year>
+        <Month>12</Month>
+        <Day>17</Day>
+      </DateRevised>
+      <Article PubModel="Print-Electronic">
+        <Journal>
+          <ISSN IssnType="Electronic">1546-170X</ISSN>
+          <JournalIssue CitedMedium="Internet">
+            <Volume>32</Volume>
+            <Issue>12</Issue>
+            <PubDate>
+              <Year>2026</Year>
+              <Month>Dec</Month>
+            </PubDate>
+          </JournalIssue>
+          <Title>Nature medicine</Title>
+          <ISOAbbreviation>Nat Med</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Accuracy and clinical utility of near-point-of-care blood tests for predicting incident tuberculosis in exposed contacts in high-burden settings.</ArticleTitle>
+        <Pagination>
+          <StartPage>4618</StartPage>
+          <EndPage>4625</EndPage>
+          <MedlinePgn>4618-4625</MedlinePgn>
+        </Pagination>
+        <ELocationID EIdType="doi" ValidYN="Y">10.1038/s41591-026-04766-z</ELocationID>
+        <Abstract>
+          <AbstractText>Tuberculosis (TB) preventive treatment is a global priority. Identifying which exposed individuals are most likely to develop the disease remains challenging. Blood-based biomarkers could enable more targeted prevention, yet their predictive performance under programmatic conditions has been insufficiently established. Here we show the accuracy and clinical utility of three blood-based near-point-of-care tests among household contacts of people with bacteriologically confirmed tuberculosis in a prospective, multi-country cohort (ClinicalTrials.gov identifier: NCT04825327 ) observational study. Among 3,031 contacts without TB at enrollment, 66 developed incident TB during the 12-month follow-up. At the minimum World Health Organization (WHO) specificity threshold of 75% for prediction within 6 months, sensitivity was 61% (95% confidence interval 48-74) for Xpert MTB Host Response, 37% (25-51) for hemoglobin. C-reactive protein achieved 52% (38-65) at 71% specificity (69-72). No individual test met the WHO target product profile (TPP) criteria. However, combining the Xpert MTB Host Response and C-reactive protein in parallel increased sensitivity to 76% (62-87), with 59% specificity (58-61), yielding the greatest clinical benefit. This work suggests that single biomarkers are insufficient for TB risk prediction and supports the development of multi-marker and personalized risk prediction strategies for targeted TB prevention. ClinicalTrials.gov identifier: NCT04825327.</AbstractText>
+          <CopyrightInformation>© 2026. The Author(s).</CopyrightInformation>
+        </Abstract>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Abdulgader</LastName>
+            <ForeName>Shima M</ForeName>
+            <Initials>SM</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Chiwaya</LastName>
+            <ForeName>Arthur M</ForeName>
+            <Initials>AM</Initials>
+            <Identifier Source="ORCID">0000-0003-0357-9663</Identifier>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Nguenha</LastName>
+            <ForeName>Dinis</ForeName>
+            <Initials>D</Initials>
+          </Author>
+        </AuthorList>
+        <Language>eng</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+          <PublicationType UI="D064888">Observational Study</PublicationType>
+          <PublicationType UI="D016448">Multicenter Study</PublicationType>
+        </PublicationTypeList>
+        <ArticleDate DateType="Electronic">
+          <Year>2026</Year>
+          <Month>12</Month>
+          <Day>11</Day>
+        </ArticleDate>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>United States</Country>
+        <MedlineTA>Nat Med</MedlineTA>
+        <NlmUniqueID>9502015</NlmUniqueID>
+        <ISSNLinking>1078-8956</ISSNLinking>
+      </MedlineJournalInfo>
+      <CitationSubset>IM</CitationSubset>
+    </MedlineCitation>
+    <PubmedData>
+      <PublicationStatus>ppublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">43173276</ArticleId>
+        <ArticleId IdType="pmc">PMC13863460</ArticleId>
+        <ArticleId IdType="doi">10.1038/s41591-026-04766-z</ArticleId>
+        <ArticleId IdType="pii">10.1038/s41591-026-04766-z</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+  <PubmedArticle>
+    <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Automated">
+      <PMID Version="1">43167390</PMID>
+      <DateCompleted>
+        <Year>2026</Year>
+        <Month>12</Month>
+        <Day>17</Day>
+      </DateCompleted>
+      <DateRevised>
+        <Year>2026</Year>
+        <Month>12</Month>
+        <Day>19</Day>
+      </DateRevised>
+      <Article PubModel="Print-Electronic">
+        <Journal>
+          <ISSN IssnType="Electronic">1546-170X</ISSN>
+          <JournalIssue CitedMedium="Internet">
+            <Volume>32</Volume>
+            <Issue>12</Issue>
+            <PubDate>
+              <Year>2026</Year>
+              <Month>Dec</Month>
+            </PubDate>
+          </JournalIssue>
+          <Title>Nature medicine</Title>
+          <ISOAbbreviation>Nat Med</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>IL-1β-neutralizing antibody canakinumab for lung precancer interception: phase 2 Can-Prevent-Lung trial interim results.</ArticleTitle>
+        <Pagination>
+          <StartPage>4526</StartPage>
+          <EndPage>4538</EndPage>
+          <MedlinePgn>4526-4538</MedlinePgn>
+        </Pagination>
+        <ELocationID EIdType="doi" ValidYN="Y">10.1038/s41591-026-04780-1</ELocationID>
+        <Abstract>
+          <AbstractText>Although low-dose computed tomography screening reduces overall lung cancer-associated mortality, effective strategies for intercepting precancerous lung nodules before their progression into invasive disease remain lacking. To fill this gap, we performed multiomic profiling on a biobank of lung adenocarcinoma and its precursors. Profiling the local tissue microenvironment revealed that interleukin-1 (IL-1)-expressing phagocytes, predominantly alveolar macrophages, accumulate and signal to IL-1 receptor 1<sup>+</sup> (IL-1R1<sup>+</sup>) nonimmune cells with protumorigenic roles in precancers. These findings motivated a single-arm phase 2 trial, evaluating IL-1 blockade using the IL-1β-neutralizing antibody canakinumab in patients with persistent or progressive lung nodules. The primary endpoint of the trial was originally regression of nodules. Here we report a prespecified interim futility analysis and correlative studies of the first 15 patients. Canakinumab was well tolerated with no grade 3 or greater treatment-related adverse events. The most common adverse events were low-grade neutropenia. No patient achieved a partial response (PR, ≥30% reduction in target lesions). Of the 15 patients, 10 exhibited shrinkage of lung nodules, including 1 patient with a 26.3% reduction. Exploratory profiling of the blood identified pretreatment soluble factors of myeloid-driven inflammation, including other IL-1 family molecules, which associated with lung nodule growth trajectories after IL-1β blockade. Although the prespecified futility criterion of no PR was met, the favorable safety profile and preliminary clinical and biological signals prompted an amendment of the primary endpoint from nodule regression to nonprogression and the trial remains ongoing. These findings provide initial insights into IL-1R1 signaling as a potential target for lung precancer interception. ClinicalTrials.gov identifier: NCT04789681 .</AbstractText>
+          <CopyrightInformation>© 2026. The Author(s).</CopyrightInformation>
+        </Abstract>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y" EqualContrib="Y">
+            <LastName>Hu</LastName>
+            <ForeName>Xin</ForeName>
+            <Initials>X</Initials>
+          </Author>
+          <Author ValidYN="Y" EqualContrib="Y">
+            <LastName>Park</LastName>
+            <ForeName>Matthew D</ForeName>
+            <Initials>MD</Initials>
+            <Identifier Source="ORCID">0000-0003-3488-3262</Identifier>
+          </Author>
+          <Author ValidYN="Y" EqualContrib="Y">
+            <LastName>Montégut</LastName>
+            <ForeName>Léa</ForeName>
+            <Initials>L</Initials>
+            <Identifier Source="ORCID">0000-0003-4778-4757</Identifier>
+          </Author>
+        </AuthorList>
+        <Language>eng</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+          <PublicationType UI="D017427">Clinical Trial, Phase II</PublicationType>
+        </PublicationTypeList>
+        <ArticleDate DateType="Electronic">
+          <Year>2026</Year>
+          <Month>12</Month>
+          <Day>10</Day>
+        </ArticleDate>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>United States</Country>
+        <MedlineTA>Nat Med</MedlineTA>
+        <NlmUniqueID>9502015</NlmUniqueID>
+        <ISSNLinking>1078-8956</ISSNLinking>
+      </MedlineJournalInfo>
+      <CitationSubset>IM</CitationSubset>
+    </MedlineCitation>
+    <PubmedData>
+      <PublicationStatus>ppublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">43167390</ArticleId>
+        <ArticleId IdType="pmc">PMC13863479</ArticleId>
+        <ArticleId IdType="doi">10.1038/s41591-026-04780-1</ArticleId>
+        <ArticleId IdType="pii">10.1038/s41591-026-04780-1</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+  <PubmedArticle>
+    <MedlineCitation Status="In-Process" Owner="NLM">
+      <PMID Version="1">43132506</PMID>
+      <DateRevised>
+        <Year>2026</Year>
+        <Month>12</Month>
+        <Day>08</Day>
+      </DateRevised>
+      <Article PubModel="Electronic">
+        <Journal>
+          <ISSN IssnType="Electronic">1756-1833</ISSN>
+          <JournalIssue CitedMedium="Internet">
+            <Volume>395</Volume>
+            <PubDate>
+              <Year>2026</Year>
+              <Month>Dec</Month>
+              <Day>03</Day>
+            </PubDate>
+          </JournalIssue>
+          <Title>BMJ (Clinical research ed.)</Title>
+          <ISOAbbreviation>BMJ</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Co-designing digital technology to optimise access to care and minimise burden for people with multimorbidity.</ArticleTitle>
+        <Pagination>
+          <StartPage>e101378</StartPage>
+          <MedlinePgn>e101378</MedlinePgn>
+        </Pagination>
+        <ELocationID EIdType="pii" ValidYN="Y">e101378</ELocationID>
+        <ELocationID EIdType="doi" ValidYN="Y">10.1136/bmj-2026-101378</ELocationID>
+        <Abstract>
+          <AbstractText>
+            <b>Simon Fraser and colleagues</b> argue that digital technologies could enable equitable access to appropriate care that improves continuity but also risk increasing the burden on patients with multimorbidity if not carefully designed</AbstractText>
+        </Abstract>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Fraser</LastName>
+            <ForeName>Simon D S</ForeName>
+            <Initials>SDS</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Holland</LastName>
+            <ForeName>Emilia</ForeName>
+            <Initials>E</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Alwan</LastName>
+            <ForeName>Nisreen A</ForeName>
+            <Initials>NA</Initials>
+          </Author>
+        </AuthorList>
+        <Language>eng</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+        </PublicationTypeList>
+        <ArticleDate DateType="Electronic">
+          <Year>2026</Year>
+          <Month>12</Month>
+          <Day>03</Day>
+        </ArticleDate>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>England</Country>
+        <MedlineTA>BMJ</MedlineTA>
+        <NlmUniqueID>8900488</NlmUniqueID>
+        <ISSNLinking>0959-8138</ISSNLinking>
+      </MedlineJournalInfo>
+      <CitationSubset>IM</CitationSubset>
+    </MedlineCitation>
+    <PubmedData>
+      <PublicationStatus>epublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">43132506</ArticleId>
+        <ArticleId IdType="pmc">PMC13827164</ArticleId>
+        <ArticleId IdType="doi">10.1136/bmj-2026-101378</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+  <PubmedArticle>
+    <MedlineCitation Status="In-Process" Owner="NLM">
+      <PMID Version="1">43132504</PMID>
+      <DateRevised>
+        <Year>2026</Year>
+        <Month>12</Month>
+        <Day>04</Day>
+      </DateRevised>
+      <Article PubModel="Electronic">
+        <Journal>
+          <ISSN IssnType="Electronic">1756-1833</ISSN>
+          <JournalIssue CitedMedium="Internet">
+            <Volume>395</Volume>
+            <PubDate>
+              <Year>2026</Year>
+              <Month>Dec</Month>
+              <Day>03</Day>
+            </PubDate>
+          </JournalIssue>
+          <Title>BMJ (Clinical research ed.)</Title>
+          <ISOAbbreviation>BMJ</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Integrated, seamless digital care to support patients is still a long way off.</ArticleTitle>
+        <Pagination>
+          <StartPage>e101318</StartPage>
+          <MedlinePgn>e101318</MedlinePgn>
+        </Pagination>
+        <ELocationID EIdType="pii" ValidYN="Y">e101318</ELocationID>
+        <ELocationID EIdType="doi" ValidYN="Y">10.1136/bmj-2026-101318</ELocationID>
+        <Abstract>
+          <AbstractText>Digital technology for patients with multimorbidity could help provide consistent information to inform care—but only if data are detailed, complete, and correct, write <b>Ceinwen Giles</b> and <b>Clare Dawson</b>
+          </AbstractText>
+        </Abstract>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Giles</LastName>
+            <ForeName>Ceinwen</ForeName>
+            <Initials>C</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Dawson</LastName>
+            <ForeName>Clare</ForeName>
+            <Initials>C</Initials>
+          </Author>
+        </AuthorList>
+        <Language>eng</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D016421">Editorial</PublicationType>
+        </PublicationTypeList>
+        <ArticleDate DateType="Electronic">
+          <Year>2026</Year>
+          <Month>12</Month>
+          <Day>03</Day>
+        </ArticleDate>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>England</Country>
+        <MedlineTA>BMJ</MedlineTA>
+        <NlmUniqueID>8900488</NlmUniqueID>
+        <ISSNLinking>0959-8138</ISSNLinking>
+      </MedlineJournalInfo>
+      <CitationSubset>IM</CitationSubset>
+    </MedlineCitation>
+    <PubmedData>
+      <PublicationStatus>epublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">43132504</ArticleId>
+        <ArticleId IdType="pmc">PMC13827180</ArticleId>
+        <ArticleId IdType="doi">10.1136/bmj-2026-101318</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+  <PubmedArticle>
+    <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Curated">
+      <PMID Version="1">43126528</PMID>
+      <DateCompleted>
+        <Year>2026</Year>
+        <Month>12</Month>
+        <Day>02</Day>
+      </DateCompleted>
+      <DateRevised>
+        <Year>2026</Year>
+        <Month>12</Month>
+        <Day>04</Day>
+      </DateRevised>
+      <Article PubModel="Electronic">
+        <Journal>
+          <ISSN IssnType="Electronic">1756-1833</ISSN>
+          <JournalIssue CitedMedium="Internet">
+            <Volume>395</Volume>
+            <PubDate>
+              <Year>2026</Year>
+              <Month>Dec</Month>
+              <Day>02</Day>
+            </PubDate>
+          </JournalIssue>
+          <Title>BMJ (Clinical research ed.)</Title>
+          <ISOAbbreviation>BMJ</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Effect of long term exercise on arrhythmia burden in patients with non-permanent atrial fibrillation (NEXAF): randomised controlled trial.</ArticleTitle>
+        <Pagination>
+          <StartPage>e091648</StartPage>
+          <MedlinePgn>e091648</MedlinePgn>
+        </Pagination>
+        <ELocationID EIdType="doi" ValidYN="Y">10.1136/bmj-2026-091648</ELocationID>
+        <Abstract>
+          <AbstractText Label="OBJECTIVE" NlmCategory="OBJECTIVE">To evaluate the effect of a long term exercise intervention (combined supervised and e-health based) on atrial fibrillation burden and quality of life in patients with non-permanent atrial fibrillation.</AbstractText>
+          <AbstractText Label="DESIGN" NlmCategory="METHODS">Multicentre randomised controlled trial.</AbstractText>
+          <AbstractText Label="SETTING" NlmCategory="METHODS">University hospitals and local hospitals in Norway.</AbstractText>
+          <AbstractText Label="PARTICIPANTS" NlmCategory="METHODS">Patients aged 18-80 years with paroxysmal or persistent atrial fibrillation who reported fewer than 150 minutes of moderate intensity physical activity or fewer than 75 minutes of vigorous intensity physical activity over the past three months.</AbstractText>
+          <AbstractText Label="INTERVENTION" NlmCategory="METHODS">Patients were randomised to either an exercise intervention (comprising supervised and e-health based exercises) in addition to usual care for 12 months, or to usual care alone.</AbstractText>
+          <AbstractText Label="MAIN OUTCOME MEASURES" NlmCategory="METHODS">Primary endpoints were total atrial fibrillation burden (percentage time in atrial fibrillation using insertable cardiac monitors) and the overall score of the atrial fibrillation effect on quality of life (AFEQT) questionnaire at 12 months.</AbstractText>
+          <AbstractText Label="RESULTS" NlmCategory="RESULTS">295 patients were randomised to exercise (n=147) or usual care (n=148). At 12 month follow-up, the exercise group had improved their peak oxygen uptake compared to the usual care group (2.1 (95% confidence interval (CI) 1.2 to 2.9) mL/kg/min, P&lt;0.001) suggesting a significant cardiovascular response to the intervention. During the 12 month intervention, the exercise group had a total mean atrial fibrillation burden of 3.9% (median 0.22%) compared to 7.1% (median 0.52%) in the usual care group (adjusted mean difference 3.4 percentage points, 95% CI 0.6 to 6.2, P=0.016). The overall AFEQT score improved in both groups from baseline to 12 months, with no significant difference between groups (adjusted mean difference 1.2 points, 95% CI -1.8 to 4.2, P=0.43).</AbstractText>
+          <AbstractText Label="CONCLUSIONS" NlmCategory="CONCLUSIONS">In patients with non-permanent atrial fibrillation, a long term exercise intervention resulted in a reduction in total atrial fibrillation burden over one year, with no additional benefit on patient reported quality of life, compared with usual care alone.</AbstractText>
+          <AbstractText Label="TRIAL REGISTRATION" NlmCategory="BACKGROUND">ClinicalTrials.gov NCT05164718.</AbstractText>
+          <CopyrightInformation>© Author(s) (or their employer(s)) 2019. Re-use permitted under CC BY. No commercial re-use. See rights and permissions. Published by BMJ.</CopyrightInformation>
+        </Abstract>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Nes</LastName>
+            <ForeName>Bjarne M</ForeName>
+            <Initials>BM</Initials>
+            <Identifier Source="ORCID">0000-0002-9958-8179</Identifier>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Sellevold</LastName>
+            <ForeName>Andreas B</ForeName>
+            <Initials>AB</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Letnes</LastName>
+            <ForeName>Jon Magne</ForeName>
+            <Initials>JM</Initials>
+          </Author>
+        </AuthorList>
+        <Language>eng</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+          <PublicationType UI="D016449">Randomized Controlled Trial</PublicationType>
+          <PublicationType UI="D016448">Multicenter Study</PublicationType>
+        </PublicationTypeList>
+        <ArticleDate DateType="Electronic">
+          <Year>2026</Year>
+          <Month>12</Month>
+          <Day>02</Day>
+        </ArticleDate>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>England</Country>
+        <MedlineTA>BMJ</MedlineTA>
+        <NlmUniqueID>8900488</NlmUniqueID>
+        <ISSNLinking>0959-8138</ISSNLinking>
+      </MedlineJournalInfo>
+      <CitationSubset>IM</CitationSubset>
+    </MedlineCitation>
+    <PubmedData>
+      <PublicationStatus>epublish</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">43126528</ArticleId>
+        <ArticleId IdType="doi">10.1136/bmj-2026-091648</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+  <PubmedArticle>
+    <MedlineCitation Status="Publisher" Owner="NLM">
+      <PMID Version="1">43171089</PMID>
+      <DateRevised>
+        <Year>2026</Year>
+        <Month>12</Month>
+        <Day>15</Day>
+      </DateRevised>
+      <Article PubModel="Print-Electronic">
+        <Journal>
+          <ISSN IssnType="Electronic">1538-3598</ISSN>
+          <JournalIssue CitedMedium="Internet">
+            <PubDate>
+              <Year>2026</Year>
+              <Month>Dec</Month>
+              <Day>11</Day>
+            </PubDate>
+          </JournalIssue>
+          <Title>JAMA</Title>
+          <ISOAbbreviation>JAMA</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Research of the Year 2026.</ArticleTitle>
+        <ELocationID EIdType="doi" ValidYN="Y">10.1001/jama.2026.22545</ELocationID>
+        <AuthorList CompleteYN="Y">
+          <Author ValidYN="Y">
+            <LastName>Abbasi</LastName>
+            <ForeName>Jennifer</ForeName>
+            <Initials>J</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Anderer</LastName>
+            <ForeName>Samantha</ForeName>
+            <Initials>S</Initials>
+          </Author>
+          <Author ValidYN="Y">
+            <LastName>Rubin</LastName>
+            <ForeName>Rita</ForeName>
+            <Initials>R</Initials>
+          </Author>
+        </AuthorList>
+        <Language>eng</Language>
+        <PublicationTypeList>
+          <PublicationType UI="D016433">News</PublicationType>
+          <PublicationType UI="D016420">Comment</PublicationType>
+        </PublicationTypeList>
+        <ArticleDate DateType="Electronic">
+          <Year>2026</Year>
+          <Month>12</Month>
+          <Day>11</Day>
+        </ArticleDate>
+      </Article>
+      <MedlineJournalInfo>
+        <Country>United States</Country>
+        <MedlineTA>JAMA</MedlineTA>
+        <NlmUniqueID>7501160</NlmUniqueID>
+        <ISSNLinking>0098-7484</ISSNLinking>
+      </MedlineJournalInfo>
+      <CitationSubset>IM</CitationSubset>
+      <OtherAbstract Type="plain-language-summary" Language="eng">
+        <AbstractText>This Medical News article is an editor’s choice selection of the most noteworthy research articles published in JAMA over the past year.</AbstractText>
+      </OtherAbstract>
+    </MedlineCitation>
+    <PubmedData>
+      <PublicationStatus>aheadofprint</PublicationStatus>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">43171089</ArticleId>
+        <ArticleId IdType="doi">10.1001/jama.2026.22545</ArticleId>
+        <ArticleId IdType="pii">2858218</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+</PubmedArticleSet>
