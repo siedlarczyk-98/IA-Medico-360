@@ -49,10 +49,15 @@ class ArtigoPubMed:
         return f"https://pubmed.ncbi.nlm.nih.gov/{self.pmid}/"
 
 
+def termo_de_busca(issn: str, desde: str, ate: str) -> str:
+    """Consulta do esearch: o journal pelo ISSN, só com abstract, na janela de entrada."""
+    return f'"{issn}"[Journal] AND hasabstract AND ("{desde}"[EDAT] : "{ate}"[EDAT])'
+
+
 async def buscar_artigos_por_issn(
     issn: str,
     dias_atras: int = 10,
-    max_resultados: int = 40,
+    max_resultados: int = 200,
     timeout: int = 20,
 ) -> list[ArtigoPubMed]:
     """
@@ -62,9 +67,16 @@ async def buscar_artigos_por_issn(
     uma janela mais larga com deduplicação por (source, external_id) no banco é
     mais segura que perder uma semana inteira.
 
-    `max_resultados=40` e não 15: a NEJM intercala muito conteúdo sem abstract
-    nas posições mais recentes (cartas, réplicas, perspectivas), o que empurra os
-    artigos de pesquisa para fora de um teto baixo antes mesmo do filtro.
+    A BUSCA (C13 do plano-correcoes-2). Era `"<issn>"[ISSN]` com `[PDAT]`,
+    `sort="pub+date"` e teto 40, e perdia artigos:
+      - a janela do Lancet tinha 70 registros e a do JAMA 84 — o teto cortava;
+      - `sort="pub+date"` não é um valor que a NCBI aceita: era ignorado, e o
+        corte caía em ordem arbitrária;
+      - `[ISSN]` não é campo de busca e virava `[All Fields]`;
+      - `[PDAT]` (data de publicação) devolve menos que `[EDAT]` (entrada no
+        PubMed), e o que importa para "saiu esta semana" é a entrada.
+    Agora: `[Journal]`, só com abstract (o resto o coletor descartaria), janela
+    por `[EDAT]`, teto 200 sem ordenação, e aviso no log se a janela passar dele.
 
     Levanta `httpx.HTTPError` se a NCBI falhar — quem chama decide o que fazer.
     Ver `news_collector_service.coletar_para_journal`, que trata como coleta zero.
@@ -76,16 +88,22 @@ async def buscar_artigos_por_issn(
 
     search_params = eutils_params(
         db="pubmed",
-        term=f'"{issn}"[ISSN] AND ("{desde}"[PDAT] : "{ate}"[PDAT])',
+        term=termo_de_busca(issn, desde, ate),
         retmode="json",
         retmax=str(max_resultados),
-        sort="pub+date",
     )
 
     await vez_no_pubmed()  # mesma cota da NCBI, mesmo IP: uma fila só
     resp = await client.get(f"{EUTILS_BASE}/esearch.fcgi", params=search_params, timeout=timeout)
     resp.raise_for_status()
-    pmids = resp.json().get("esearchresult", {}).get("idlist", [])
+    resultado = resp.json().get("esearchresult", {})
+    pmids = resultado.get("idlist", [])
+    total = int(resultado.get("count") or 0)
+    if total > max_resultados:
+        logger.warning(
+            "PubMed: ISSN %s tem %d artigos na janela e o teto é %d; os excedentes ficam de fora",
+            issn, total, max_resultados,
+        )
 
     if not pmids:
         logger.info("PubMed: nenhum PMID para ISSN %s nos últimos %d dias", issn, dias_atras)
