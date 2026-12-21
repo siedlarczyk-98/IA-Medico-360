@@ -13,6 +13,7 @@
  * spinner ficaria invisível lá.
  */
 
+import { FONTE } from '../onboarding/estilos';
 import type { FaseIdentidade } from './identidade';
 
 /** O que dizer enquanto o handshake com a Waid acontece. */
@@ -31,6 +32,9 @@ export function TelaDeEspera({ mensagem }: { mensagem: string }) {
         alignItems: 'center',
         justifyContent: 'center',
         background: 'var(--fill2, #f5f7f6)',
+        // Fonte própria: o Radar não define fonte no body, e a tela herdava a
+        // serifada padrão do navegador.
+        fontFamily: FONTE,
       }}
     >
       <div style={{ textAlign: 'center' }}>
