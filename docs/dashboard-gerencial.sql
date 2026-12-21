@@ -235,26 +235,12 @@ ORDER BY usou_ia DESC, abriu_ia DESC, ultimo_uso_em DESC NULLS LAST, entrou_em D
 
 -- name: rca_interacoes_kortex_60d
 -- card: 14818
--- Aba Numeros RCA. Interacoes com o Kortex nos ultimos 60 dias completos (sem hoje), so de quem
--- esta em gerencial.acesso: pergunta a IA, calculadora e noticia favoritada.
-WITH reais AS (
-    SELECT DISTINCT usuario_ref
-    FROM gerencial.acesso
-    WHERE usuario_ref IS NOT NULL
-),
-eventos AS (
-    SELECT 'Perguntas à IA' AS tipo, usuario_ref, dia FROM gerencial.perguntas
-    UNION ALL
-    SELECT 'Calculadoras', usuario_ref, dia FROM gerencial.calculadoras
-    UNION ALL
-    SELECT 'Notícias favoritadas', usuario_ref, dia FROM gerencial.noticias_favoritos
-),
-eventos_reais AS (
-    SELECT e.tipo
-    FROM eventos e
-    JOIN reais r USING (usuario_ref)
-    WHERE e.dia >= current_date - 60
-      AND e.dia < current_date
-)
+-- Aba Numeros RCA. Interacoes com o Kortex nos ultimos 60 dias ate ontem, so dos usuarios
+-- (conta): pergunta, calculadora e noticia favoritada. Esclarecimento nao entra, porque a
+-- pergunta completa ja conta (Q2); antes do C26 contava, e dava 168 em vez de 163.
 SELECT count(*) AS interacoes_kortex
-FROM eventos_reais;
+FROM gerencial.uso
+WHERE conta
+  AND tipo IN ('pergunta', 'calculadora', 'noticia_favoritada')
+  AND dia >= current_date - 60
+  AND dia < current_date;

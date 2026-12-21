@@ -81,15 +81,16 @@ ORDER BY `Profissão`, `Especialidade`, `Nome`;
 -- name: rca_clientes_por_cliente
 -- card: 14884
 -- Clientes B2B e quantos usuarios reais cada um tem. Cliente = tenant proprio na Waid ou grupos
--- com o nome do cliente. Pfizer soma os tenants Pfizer, ST-ATTRs e Pfizer - Forca de Vendas
--- (o 18, Pfizer - IOA, foi apagado da Waid). ShUa e da AstraZeneca.
+-- com o nome do cliente. Pfizer soma os tenants Pfizer, ST-ATTRs, Pfizer - Forca de Vendas e
+-- ST-ATTRs Espanhol (24, desde 2026-12-21: +6 usuarios). O 18, Pfizer - IOA, foi apagado da
+-- Waid. ShUa e da AstraZeneca. Mesma lista de andares de app/medicina/canal.py.
 WITH clientes AS (
     SELECT cliente FROM UNNEST(['Pfizer', 'AstraZeneca', 'SBC', 'Lilly', 'Novartis', 'Boston']) AS cliente
 ),
 grupos_cliente AS (
     SELECT group_id,
         CASE
-            WHEN tenant_id IN (8, 10, 17, 18) OR REGEXP_CONTAINS(name, r'(?i)pfizer|pzfizer') THEN 'Pfizer'
+            WHEN tenant_id IN (8, 10, 17, 18, 24) OR REGEXP_CONTAINS(name, r'(?i)pfizer|pzfizer') THEN 'Pfizer'
             WHEN tenant_id = 16 OR REGEXP_CONTAINS(name, r'^\[AZ\]|(?i)shua') THEN 'AstraZeneca'
             WHEN tenant_id = 19 OR REGEXP_CONTAINS(name, r'(?i)lilly') THEN 'Lilly'
             WHEN tenant_id = 20 THEN 'Novartis'
@@ -135,7 +136,7 @@ SELECT COUNT(*) AS clientes_b2b, COUNTIF(`Usuários` > 0) AS clientes_com_usuari
 -- name: rca_cursos
 -- card: 14820
 -- Cursos do Medico 360 na Waid desde o lancamento: abertos (matriculas) e concluidos, so de
--- usuarios reais. E a base dos cards 14851 e 14821.
+-- usuarios reais. E a base dos cards 14851 e 14821 e fica no fim da aba.
 WITH grupos_m360 AS (
     SELECT group_id
     FROM waid.groups
