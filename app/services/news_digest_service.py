@@ -24,7 +24,7 @@ REGRAS QUE NÃO SÃO NEGOCIÁVEIS
 import logging
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -87,6 +87,12 @@ async def _artigos_do_usuario(
     """
     settings = get_settings()
 
+    # O que já saiu num digest anterior não sai de novo. A janela do diário é de
+    # 2 dias (folga para cobrir uma rodada perdida), então sem isto o artigo de
+    # terça saía na quarta e na quinta. Um dia a mais de folga cobre artigo
+    # visível no limite da janela.
+    ja_enviados = await _artigos_ja_enviados(db, user_id, desde - timedelta(days=1))
+
     meus_temas = select(UserTopic.topic_id).where(UserTopic.user_id == user_id).scalar_subquery()
 
     stmt = (
@@ -97,6 +103,7 @@ async def _artigos_do_usuario(
             Article.visible_at >= desde,
             ArticleTopic.topic_id.in_(meus_temas),
             ArticleTopic.score >= settings.news_digest_score_minimo,
+            *([Article.id.notin_(ja_enviados)] if ja_enviados else []),
         )
         .group_by(Article.id)
         .order_by(func.max(ArticleTopic.score).desc(), Article.visible_at.desc())
@@ -108,13 +115,36 @@ async def _artigos_do_usuario(
 
     termos = [k.termo for k in await news_keyword_service.listar(db, user_id)]
     if termos:
-        vistos = {a.id for a, _ in achados}
+        vistos = {a.id for a, _ in achados} | ja_enviados
         por_palavra = await news_keyword_service.artigos_por_palavras(
             db, termos, desde, limite=MAX_ARTIGOS_POR_DIGEST, excluir_ids=vistos
         )
         achados += [(a, palavras[0]) for a, palavras in por_palavra]
 
     return achados[:MAX_ARTIGOS_POR_DIGEST]
+
+
+async def _artigos_ja_enviados(db: AsyncSession, user_id, desde: datetime) -> set:
+    """Ids dos artigos que este usuário já recebeu em digest desde `desde`."""
+    listas = await db.scalars(
+        select(DigestSend.article_ids).where(
+            DigestSend.user_id == user_id, DigestSend.data_ref >= desde
+        )
+    )
+    return {artigo_id for lista in listas for artigo_id in (lista or [])}
+
+
+async def _desfazer_registro(db: AsyncSession, user_id, data_ref: datetime) -> None:
+    try:
+        await db.execute(
+            delete(DigestSend).where(DigestSend.user_id == user_id, DigestSend.data_ref == data_ref)
+        )
+        await db.commit()
+    except Exception:  # noqa: BLE001
+        # Falhar aqui só mantém o comportamento antigo (os artigos ficam como
+        # enviados). Não pode derrubar a rodada dos outros médicos.
+        await db.rollback()
+        logger.exception("Não consegui desfazer o registro de digest de user_id=%s", user_id)
 
 
 async def enviar_digests(db: AsyncSession, agora: datetime | None = None) -> dict:
@@ -209,6 +239,10 @@ async def enviar_digests(db: AsyncSession, agora: datetime | None = None) -> dic
         except Exception:  # noqa: BLE001
             logger.exception("Falha ao enviar digest para user_id=%s", user_id)
             falhas += 1
+            # O registro não pode "queimar" os artigos: como o digest seguinte
+            # exclui o que já foi enviado, eles nunca chegariam. Apagado, a
+            # folga da janela leva os mesmos artigos na próxima rodada.
+            await _desfazer_registro(db, user_id, data_ref)
 
     resumo = {
         "enviados": enviados,
