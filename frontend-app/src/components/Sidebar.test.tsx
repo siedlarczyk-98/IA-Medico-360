@@ -422,3 +422,25 @@ describe('explicação do limite semanal', () => {
     expect(screen.queryByText(EXPLICACAO)).not.toBeInTheDocument();
   });
 });
+
+describe('lista de conversas carregando (C24 do plano-correcoes-2)', () => {
+  it('mostra o esqueleto, e não "Nenhuma consulta anterior", enquanto a lista não chega', async () => {
+    const { listConversations } = await import('../api/conversations');
+    vi.mocked(listConversations).mockReturnValueOnce(new Promise(() => {}));
+    localStorage.setItem(SIDEBAR_PINNED_KEY, '1');
+
+    renderSidebar();
+
+    expect(screen.getByLabelText('Carregando conversas')).toBeInTheDocument();
+    expect(screen.queryByText('Nenhuma consulta anterior')).not.toBeInTheDocument();
+  });
+
+  it('lista vazia de verdade continua dizendo que não há consultas', async () => {
+    localStorage.setItem(SIDEBAR_PINNED_KEY, '1');
+
+    renderSidebar();
+
+    expect(await screen.findByText('Nenhuma consulta anterior')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Carregando conversas')).not.toBeInTheDocument();
+  });
+});

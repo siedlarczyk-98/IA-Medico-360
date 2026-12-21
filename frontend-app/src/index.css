@@ -79,3 +79,14 @@ textarea { font-family: inherit; }
   background: var(--fill);
   color: var(--ink);
 }
+
+/* Esqueleto da lista de conversas na barra lateral do desktop, enquanto ela
+   carrega (C24 do plano-correcoes-2). Mesmo brilho do `.mv-sk` do celular. */
+.sb-sk-linha { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.sb-sk {
+  border-radius: var(--raio-1, 6px);
+  background: linear-gradient(90deg, var(--fill) 0%, var(--fill2) 50%, var(--fill) 100%);
+  background-size: 200% 100%;
+  animation: sb-brilho 1.4s infinite linear;
+}
+@keyframes sb-brilho { from { background-position: 200% 0; } to { background-position: -200% 0; } }
