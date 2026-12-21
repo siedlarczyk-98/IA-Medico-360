@@ -4,6 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Contabilidade Médico 360 — sua PJ e seu consultório sem dor de cabeça</title>
+    <!-- Abre a conexão com a API (DNS, TLS) enquanto o bundle ainda chega
+         (C23). O endereço vem do VITE_API_URL, trocado pelo Vite no build. -->
+    <link rel="preconnect" href="%VITE_API_URL%" crossorigin />
     <meta
       name="description"
       content="Contabilidade feita para médicos: abertura de PJ, impostos, guias e planejamento tributário dentro do Médico 360. Entre na lista de acesso antecipado."

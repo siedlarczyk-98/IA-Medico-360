@@ -35,6 +35,16 @@ describe.each(APPS)('%s/index.html', (app) => {
     expect(html(app)).not.toContain('fonts.googleapis.com');
   });
 
+  it('abre a conexão com a API antes do JavaScript pedir', () => {
+    const doc = new DOMParser().parseFromString(html(app), 'text/html');
+    const link = doc.querySelector('link[rel="preconnect"][href="%VITE_API_URL%"]');
+    expect(link).not.toBeNull();
+    // A conexão só é reaproveitada se o modo de credenciais bater com o das
+    // chamadas: as calculadoras mandam cookie (`credentials: 'include'`).
+    const modo = app === 'calculadoras-app' ? 'use-credentials' : '';
+    expect(link?.getAttribute('crossorigin')).toBe(modo);
+  });
+
   it('traz a fonte no bundle', () => {
     const main = readFileSync(resolve(__dirname, '../../..', app, 'src/main.tsx'), 'utf-8');
     expect(main).toContain("import '@fontsource-variable/plus-jakarta-sans'");

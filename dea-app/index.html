@@ -9,6 +9,9 @@
     />
     <meta name="theme-color" content="#014751" />
     <title>DEA e Metrônomo RCP — Médico 360</title>
+    <!-- Abre a conexão com a API (DNS, TLS) enquanto o bundle ainda chega
+         (C23). O endereço vem do VITE_API_URL, trocado pelo Vite no build. -->
+    <link rel="preconnect" href="%VITE_API_URL%" crossorigin />
     <!-- Primeiro desenho sem JavaScript (C23 do plano-correcoes-2). Dentro da
          Waid o iframe ficava branco até o bundle chegar; isto aparece assim que
          o HTML chega e o React o substitui ao montar. Mesmo desenho da
