@@ -126,8 +126,10 @@ as views, o que permite contar usuários distintos e montar coortes.
   *LP do Médico 360* (`[CFM]`/`[ONBOARDING]`, sem andar de farmacêutica);
   *Usuário Immerso* (`[CFM]`/`[ONBOARDING]` **e** acesso a um andar de farmacêutica —
   a consulta ao CRM roda também no cadastro dos programas das farmacêuticas). Os andares
-  de farmacêutica estão em `ANDARES_FARMACEUTICA` (`app/medicina/canal.py`); andar novo
-  precisa entrar lá. O canal também é gravado em `users.canal_entrada`.
+  de farmacêutica estão em `ANDARES_FARMACEUTICA` (`app/medicina/canal.py`) e os que não
+  são, em `ANDARES_QUE_NAO_SAO_FARMACEUTICA`. Andar novo precisa entrar numa das duas: a
+  cópia diária loga em WARNING e alarma (`membros_waid.andar_desconhecido`) enquanto ele
+  estiver fora. O canal também é gravado em `users.canal_entrada`.
 - **Membro e conta são ligados** pelo id da Waid ou, para conta criada por login direto,
   pelo e-mail.
 - **A cópia diária** usa `GET /reports/groups` (grupos, andares e contagem) e

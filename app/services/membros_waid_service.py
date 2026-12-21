@@ -76,6 +76,28 @@ def _libera_andar_de_farmaceutica(grupo: dict) -> bool:
     return isinstance(andares, list) and any(canal.e_andar_de_farmaceutica(a) for a in andares)
 
 
+def _avisar_andares_desconhecidos(relatorio) -> None:
+    """Andar novo na Waid pede uma decisão: é de farmacêutica ou não?
+
+    Não para a rodada. Enquanto ninguém decide, quem está só nele conta como
+    "LP do Médico 360", e é isso que o alarme existe para não deixar passar
+    calado (C25 do plano-correcoes-2).
+    """
+    novos = canal.andares_desconhecidos(relatorio)
+    if not novos:
+        return
+    nomes = ", ".join(f"{a.get('name') or '?'} ({a.get('uuid')})" for a in novos)
+    logger.warning(
+        "Andar da Waid fora das listas de app/medicina/canal.py: %s. "
+        "Decidir se é de farmacêutica e incluir numa das duas.", nomes,
+    )
+    alarmar(
+        tag="membros_waid.andar_desconhecido",
+        mensagem="Andar da Waid sem classificação (farmacêutica ou não)",
+        contexto={"andares": novos},
+    )
+
+
 async def coletar() -> dict[str, dict]:
     """Baixa quem conta como usuário. Uma entrada por `waid_uuid`."""
     relatorio = await curseduca_service.listar_relatorio_de_grupos()
@@ -85,6 +107,7 @@ async def coletar() -> dict[str, dict]:
     }
     if not que_contam:
         raise NenhumGrupoEncontrado("Nenhum grupo [Cursos Active], [CFM] ou [ONBOARDING] na Waid")
+    _avisar_andares_desconhecidos(relatorio)
     de_farmaceutica = [
         g["id"] for g in relatorio
         if g.get("id") is not None and _libera_andar_de_farmaceutica(g) and not _vazio(g)

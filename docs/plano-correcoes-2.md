@@ -529,6 +529,11 @@ numa lista explícita de "não é"), para a próxima área nova não passar cala
 sincronização, o funil por canal muda de "LP" para "Immerso" na contagem
 esperada.
 
+> **Feito (2026-12-21, branch `fase-3-numeros`).** Áreas conferidas com
+> `list_member_areas`: a IOA saiu (o uuid não existe mais). "Construção - Waid",
+> andar de teste da equipe, entrou na lista de "não é". Falta a conferência do
+> funil depois da primeira sincronização em produção.
+
 ### C26 — Cards do Metabase corrigidos · P · Ruben (com o SQL da auditoria)
 
 - 13869 (custo por pessoa): numerador e denominador da mesma população.
