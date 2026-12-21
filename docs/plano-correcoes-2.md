@@ -353,7 +353,7 @@ caracteres).
 **Verificar.** Teste com os casos medidos como fixtures: o ensaio passa, o
 satírico e o teaser de 228 caracteres não.
 
-**Estado:** feito, menos o satírico. `PublicationType` + piso de 800 caracteres. Medido num mês dos cinco journals: Nature Medicine 6 → 13 de 13, BMJ 9 → 7 (saem os teasers), Lancet/JAMA/NEJM sem perda (+4 revisões). Os satíricos de Natal do BMJ vêm como "Journal Article" e "Randomized Controlled Trial", com abstract estruturado de ~2.000 caracteres: nada no registro do PubMed os distingue. Pendente de decisão (Q).
+**Estado:** feito, menos o satírico. `PublicationType` + piso de 800 caracteres. Medido num mês dos cinco journals: Nature Medicine 6 → 13 de 13, BMJ 9 → 7 (saem os teasers), Lancet/JAMA/NEJM sem perda (+4 revisões). Os satíricos de Natal do BMJ vêm como "Journal Article" e "Randomized Controlled Trial", com abstract estruturado de ~2.000 caracteres: nada no registro do PubMed os distingue. Decisão do Ruben em 2026-12-21: deixar passar (uns 5 por ano, só em dezembro, e alguns são estudos reais).
 
 ### C15 — Falha do classificador não vira "sem tema" · P · código
 
