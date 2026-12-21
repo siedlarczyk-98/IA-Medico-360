@@ -40,7 +40,7 @@ def test_cada_card_aparece_uma_vez_so():
     assert set(BLOCOS) - set(cards(TEXTO)) == {"kpi_contas"}
 
 
-# SQL salvo no card 13861 em 2026-12-21: comentários que o arquivo não tem.
+# SQL salvo no card 13861 até 2026-12-21, com os comentários que o card costuma ter.
 _CARD_13861 = """-- "Usou" = pergunta ao assistente, calculadora (PREVENT inclusive) ou notícia favoritada.
 -- Só conta quem conta como usuário (gerencial.usuarios: grupo [Cursos Active], [CFM] ou [ONBOARDING]).
 WITH a AS (
@@ -56,13 +56,19 @@ WHERE dia > current_date - 14
 GROUP BY 1 ORDER BY 1"""
 
 
+# O mesmo SQL como o arquivo o guardava: sem comentários, outra quebra de linha.
+_ARQUIVO_13861 = " ".join(
+    linha for linha in _CARD_13861.splitlines() if not linha.lstrip().startswith("--")
+)
+
+
 def test_comentario_e_espaco_nao_sao_deriva():
-    assert diferenca(BLOCOS["kpi_ativos_7d"], _CARD_13861) == ""
+    assert diferenca(_ARQUIVO_13861, _CARD_13861) == ""
 
 
 def test_mudanca_de_verdade_aparece_no_diff():
     editado = _CARD_13861.replace("current_date - 14", "current_date - 30")
-    diff = diferenca(BLOCOS["kpi_ativos_7d"], editado)
+    diff = diferenca(_ARQUIVO_13861, editado)
     assert any(linha.startswith("+") and "current_date - 30" in linha for linha in diff.splitlines())
 
 

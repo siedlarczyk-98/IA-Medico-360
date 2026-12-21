@@ -13,29 +13,30 @@
 
 -- name: kpi_ativos_7d
 -- card: 13861
-WITH a AS (
-    SELECT usuario_ref, dia FROM gerencial.perguntas
-    UNION ALL SELECT usuario_ref, dia FROM gerencial.calculadoras
-    UNION ALL SELECT usuario_ref, dia FROM gerencial.noticias_favoritos
-)
-SELECT CASE WHEN dia > current_date - 7 THEN current_date - 6 ELSE current_date - 13 END AS inicio_periodo,
+-- Ativo (Q2, 2026-12-21): pergunta de verdade ou calculadora (PREVENT inclusive).
+-- So usuarios do Medico 360 (`conta`). 7 dias fechados (ate ontem) vs. os 7 anteriores.
+SELECT CASE WHEN dia >= current_date - 7 THEN current_date - 7 ELSE current_date - 14 END AS inicio_periodo,
        count(DISTINCT usuario_ref) AS usuarios_ativos
-FROM a WHERE dia > current_date - 14
-  AND usuario_ref IN (SELECT usuario_ref FROM gerencial.usuarios)  -- so quem conta (019)
+FROM gerencial.uso
+WHERE conta AND vale_para_ativo AND dia >= current_date - 14 AND dia < current_date
 GROUP BY 1 ORDER BY 1;
 
 -- name: kpi_perguntas_7d
 -- card: 13862
-SELECT CASE WHEN dia > current_date - 7 THEN current_date - 6 ELSE current_date - 13 END AS inicio_periodo,
+-- Perguntas de verdade (sem saudacao, fora do tema e pedido de esclarecimento) dos usuarios.
+SELECT CASE WHEN dia >= current_date - 7 THEN current_date - 7 ELSE current_date - 14 END AS inicio_periodo,
        count(*) AS perguntas
-FROM gerencial.perguntas WHERE dia > current_date - 14
+FROM gerencial.uso
+WHERE conta AND tipo = 'pergunta' AND dia >= current_date - 14 AND dia < current_date
 GROUP BY 1 ORDER BY 1;
 
 -- name: kpi_custo_7d
 -- card: 13863
-SELECT CASE WHEN dia > current_date - 7 THEN current_date - 6 ELSE current_date - 13 END AS inicio_periodo,
+-- Custo de TODAS as contas, equipe inclusive: e o que a fatura cobra (Q1).
+SELECT CASE WHEN dia >= current_date - 7 THEN current_date - 7 ELSE current_date - 14 END AS inicio_periodo,
        round(sum(custo_usd), 2) AS custo_usd
-FROM gerencial.perguntas WHERE dia > current_date - 14
+FROM gerencial.uso
+WHERE custo_usd IS NOT NULL AND dia >= current_date - 14 AND dia < current_date
 GROUP BY 1 ORDER BY 1;
 
 -- name: kpi_contas
@@ -82,15 +83,10 @@ FROM gerencial.acesso GROUP BY 1 ORDER BY 2 DESC;
 
 -- name: semanal_ativos
 -- card: 13865
-WITH a AS (
-    SELECT usuario_ref, dia FROM gerencial.perguntas
-    UNION ALL SELECT usuario_ref, dia FROM gerencial.calculadoras
-    UNION ALL SELECT usuario_ref, dia FROM gerencial.noticias_favoritos
-)
-        SELECT date_trunc('week', dia)::date AS semana, count(DISTINCT usuario_ref) AS usuarios_ativos
-        FROM a WHERE dia < date_trunc('week', current_date)
-          AND usuario_ref IN (SELECT usuario_ref FROM gerencial.usuarios)  -- so quem conta (019)
-        GROUP BY 1 ORDER BY 1;
+SELECT date_trunc('week', dia)::date AS semana, count(DISTINCT usuario_ref) AS usuarios_ativos
+FROM gerencial.uso
+WHERE conta AND vale_para_ativo AND dia < date_trunc('week', current_date)
+GROUP BY 1 ORDER BY 1;
 
 -- name: semanal_contas_novas
 -- card: 13866
@@ -121,20 +117,17 @@ GROUP BY 1, 2 ORDER BY 1, 2;
 
 -- name: semanal_custo
 -- card: 13869
-WITH c AS (
-          SELECT date_trunc('week', dia)::date AS semana, sum(custo_usd) AS custo
-          FROM gerencial.perguntas WHERE dia < date_trunc('week', current_date) GROUP BY 1),
-        a AS (
-          SELECT date_trunc('week', dia)::date AS semana, count(DISTINCT usuario_ref) AS ativos
-          FROM (
-    SELECT usuario_ref, dia FROM gerencial.perguntas
-    UNION ALL SELECT usuario_ref, dia FROM gerencial.calculadoras
-    UNION ALL SELECT usuario_ref, dia FROM gerencial.noticias_favoritos
-) x WHERE usuario_ref IN (SELECT usuario_ref FROM gerencial.usuarios)  -- so quem conta (019)
-        GROUP BY 1)
-        SELECT c.semana, round(c.custo, 2) AS custo_usd,
-               round(c.custo / NULLIF(a.ativos, 0), 3) AS custo_por_ativo_usd
-        FROM c LEFT JOIN a USING (semana) ORDER BY 1;
+-- Barras: custo de todas as contas e custo dos usuarios (Q1). Linha: custo dos usuarios
+-- dividido pelos usuarios ativos: numerador e denominador da mesma populacao.
+SELECT date_trunc('week', dia)::date AS semana,
+       round(sum(custo_usd), 2) AS custo_usd,
+       round(sum(custo_usd) FILTER (WHERE conta), 2) AS custo_usuarios_usd,
+       round(sum(custo_usd) FILTER (WHERE conta)
+             / NULLIF(count(DISTINCT usuario_ref) FILTER (WHERE conta AND vale_para_ativo), 0), 3)
+           AS custo_por_ativo_usd
+FROM gerencial.uso
+WHERE dia < date_trunc('week', current_date)
+GROUP BY 1 ORDER BY 1;
 
 -- name: semanal_tempo_resposta
 -- card: 13870
