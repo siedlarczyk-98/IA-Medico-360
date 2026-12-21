@@ -353,6 +353,8 @@ caracteres).
 **Verificar.** Teste com os casos medidos como fixtures: o ensaio passa, o
 satírico e o teaser de 228 caracteres não.
 
+**Estado:** feito, menos o satírico. `PublicationType` + piso de 800 caracteres. Medido num mês dos cinco journals: Nature Medicine 6 → 13 de 13, BMJ 9 → 7 (saem os teasers), Lancet/JAMA/NEJM sem perda (+4 revisões). Os satíricos de Natal do BMJ vêm como "Journal Article" e "Randomized Controlled Trial", com abstract estruturado de ~2.000 caracteres: nada no registro do PubMed os distingue. Pendente de decisão (Q).
+
 ### C15 — Falha do classificador não vira "sem tema" · P · código
 
 **Problema.** `news_tagger_service.py:123-125` devolve `[]` em erro e `:238`
@@ -378,6 +380,8 @@ para a capa. "Carregar mais" para além de 30.
 **Verificar.** `tests/test_news_feed_ordem.py` ganha o caso de mais de 30 itens
 de score alto no mês.
 
+**Estado:** feito. Seleção por `visible_at desc`, lista cortada no limite depois de juntar os blocos, "Carregar mais" de 30 em 30 (teto da rota 300). A capa sai só da primeira página.
+
 ### C17 — Texto e rótulos do artigo · P · código
 
 - `html.unescape` no resumo do card (`endpoints/news.py:67-80`): hoje aparece
@@ -392,6 +396,8 @@ de score alto no mês.
 
 **Não fazer.** Renomear schema `news`, rotas `/news`, variáveis `NEWS_*` ou a
 pasta `noticias-app`.
+
+**Estado:** feito, sem o aviso "Resumo gerado por IA" (decisão do Ruben em 2026-12-21). Modal com autores e DOI; a data já aparecia.
 
 ### Kortex (orquestrador)
 
