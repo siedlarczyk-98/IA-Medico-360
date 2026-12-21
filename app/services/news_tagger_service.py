@@ -22,20 +22,17 @@ Mesmo padrão de `app/services/specialty_detector.py`: modelo barato,
 temperatura 0, resposta validada contra lista fechada.
 """
 
-import json
 import logging
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
-from app.core.http_client import get_client
 from app.models.news import Article, ArticleStatus, ArticleTopic, Topic
+from app.services.integracoes.openai_json import FalhaJSON, chamar_json
 
 logger = logging.getLogger(__name__)
 
 MODELO = "gpt-5.4-nano"
-OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 
 # Reforço aplicado ao score quando um descritor MeSH marcado como tópico
 # PRINCIPAL do artigo bate com o tema. Modesto de propósito: MeSH corrobora, não
@@ -75,6 +72,29 @@ ABSTRACT:
 {abstract}"""
 
 
+def _schema(temas: dict[str, str]) -> dict:
+    """JSON estrito (C22): o `enum` impõe os slugs da taxonomia."""
+    return {
+        "type": "object",
+        "properties": {
+            "temas": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "slug": {"type": "string", "enum": list(temas)},
+                        "score": {"type": "number"},
+                    },
+                    "required": ["slug", "score"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+        "required": ["temas"],
+        "additionalProperties": False,
+    }
+
+
 async def _classificar(
     titulo: str, abstract: str, mesh: list[dict] | None, temas: dict[str, str]
 ) -> list[dict] | None:
@@ -87,7 +107,6 @@ async def _classificar(
     de rede seguia para `tagged` sem tema, invisível no feed para sempre. Não
     levantar continua deliberado: uma exceção aqui derrubaria o lote inteiro.
     """
-    settings = get_settings()
 
     # "identificador = nome", que é o formato que o texto do prompt descreve.
     # Era montada com dois-pontos, e o prompt falava em "sinal de igual".
@@ -111,26 +130,16 @@ async def _classificar(
     )
 
     try:
-        client = get_client()
-        resp = await client.post(
-            OPENAI_URL,
-            headers={
-                "Authorization": f"Bearer {settings.openai_api_key}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": MODELO,
-                "messages": [{"role": "user", "content": prompt}],
-                "max_completion_tokens": 300,
-                "temperature": 0,
-            },
+        dados = await chamar_json(
+            nome="tagger",
+            modelo=MODELO,
+            prompt=prompt,
+            schema=_schema(temas),
+            max_tokens=300,
             timeout=30,
         )
-        resp.raise_for_status()
-        bruto = resp.json()["choices"][0]["message"]["content"].strip()
-        bruto = bruto.replace("```json", "").replace("```", "").strip()
-        itens = json.loads(bruto).get("temas", [])
-    except Exception as exc:  # noqa: BLE001
+        itens = dados["temas"]
+    except FalhaJSON as exc:
         logger.warning("Tagger falhou ao classificar %r: %s", titulo[:80], exc)
         return None
 
