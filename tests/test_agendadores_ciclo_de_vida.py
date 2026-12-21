@@ -29,6 +29,9 @@ def lacos_inertes(monkeypatch):
         monkeypatch.setattr(modulo, "_laco", _espera)
     # Carregar o modelo de NER leva segundos e não é o assunto.
     monkeypatch.setattr(main.ner, "warmup", lambda: True)
+    # A suíte roda com APP_ENV=development, onde os agendadores ficam desligados
+    # por padrão (C2). Estes testes são sobre o ciclo de vida deles: liga.
+    monkeypatch.setattr(main.settings, "agendadores_ativos", True)
 
 
 def _agendadores_vivos() -> set[str]:
@@ -72,3 +75,38 @@ async def test_agendador_que_morre_nao_impede_o_encerramento(monkeypatch):
         await asyncio.sleep(0.01)
 
     assert _agendadores_vivos() == set()
+
+
+# --- C2: agendadores só no ambiente certo ---
+
+
+async def test_fora_de_producao_os_agendadores_nao_sobem(monkeypatch):
+    """Um uvicorn local com o `.env` no banco de produção não pode disputar a
+    liderança nem rodar expurgo e digest da máquina de desenvolvimento."""
+    monkeypatch.setattr(main.settings, "agendadores_ativos", None)
+    monkeypatch.setattr(main.settings, "app_env", "development")
+
+    async with main.app.router.lifespan_context(main.app):
+        await asyncio.sleep(0)
+        assert _agendadores_vivos() == set()
+
+
+async def test_em_producao_os_agendadores_sobem_sem_flag(monkeypatch):
+    monkeypatch.setattr(main.settings, "agendadores_ativos", None)
+    monkeypatch.setattr(main.settings, "app_env", "production")
+
+    async with main.app.router.lifespan_context(main.app):
+        await asyncio.sleep(0)
+        assert _agendadores_vivos() == ESPERADOS
+
+
+def test_flag_explicita_vence_o_ambiente(monkeypatch):
+    monkeypatch.setattr(main.settings, "app_env", "production")
+    monkeypatch.setattr(main.settings, "agendadores_ativos", False)
+    assert main.settings.agendadores_ligados is False
+
+
+def test_o_lock_da_lideranca_leva_o_ambiente():
+    from app.core import lider
+
+    assert lider.PREFIXO == f"medico360:{main.settings.app_env}:agendador:"

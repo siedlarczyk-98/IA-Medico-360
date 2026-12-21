@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     # Agora falta de APP_ENV derruba o startup com mensagem clara.
     app_env: Literal["development", "staging", "production"]
     app_debug: bool = False
+    # Agendadores (expurgo, vigilância, notícias, cópia da Waid) só sobem em
+    # produção. Um `uvicorn` local com o `.env` apontando para o banco de produção
+    # disputava a liderança e podia rodar expurgo e digest da máquina de
+    # desenvolvimento. `true`/`false` aqui força, para testar fora de produção.
+    agendadores_ativos: bool | None = None
     log_level: str = "INFO"
 
     # --- Database ---
@@ -294,6 +299,12 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"
+
+    @property
+    def agendadores_ligados(self) -> bool:
+        if self.agendadores_ativos is not None:
+            return self.agendadores_ativos
+        return self.is_production
 
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> "Settings":

@@ -103,14 +103,25 @@ async def lifespan(app: FastAPI):
         await vigilancia_agendada.parar(agendadores.pop("vigilancia", None))
         await expurgo_agendado.parar(agendadores.pop("expurgo", None))
 
-    lideranca = Lideranca("agendadores", ao_assumir=subir_agendadores, ao_perder=derrubar_agendadores)
-    await lideranca.iniciar()
+    lideranca: Lideranca | None = None
+    if settings.agendadores_ligados:
+        lideranca = Lideranca(
+            "agendadores", ao_assumir=subir_agendadores, ao_perder=derrubar_agendadores
+        )
+        await lideranca.iniciar()
+    else:
+        logger.info(
+            "Agendadores desligados neste ambiente (APP_ENV=%s); "
+            "AGENDADORES_ATIVOS=true liga fora de produção",
+            settings.app_env,
+        )
     try:
         yield
     finally:
         # Shutdown — `finally` para o lock ser devolvido mesmo se algo acima do
         # yield levantar: lock preso é o deploy seguinte esperando um intervalo.
-        await lideranca.parar()
+        if lideranca is not None:
+            await lideranca.parar()
         await http_client.shutdown()
         logger.info("Médico 360 encerrando")
 
