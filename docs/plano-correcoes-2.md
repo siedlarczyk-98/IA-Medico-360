@@ -84,13 +84,13 @@ produção fora da pasta do projeto, para uso consciente em scripts de leitura.
 
 Anotar o valor real de cada item; vários estão pendentes desde setembro.
 
-- [ ] `NOTICIAS_URL`, `FRONTEND_URL`, `CALCULADORAS_URL`, `DEA_URL` (nenhuma em localhost)
-- [ ] `REDIS_URL` definida no serviço do backend
-- [ ] `SENTRY_DSN` definida
+- [x] `NOTICIAS_URL`, `FRONTEND_URL`, `CALCULADORAS_URL` fora de localhost (boot de 2026-12-21 sem "Configuração perigosa"); `DEA_URL` só é conferida com `DEA_ENABLED=true`
+- [x] `REDIS_URL` definida no serviço do backend (fora de localhost; `/health/ready` com redis ok)
+- [x] `SENTRY_DSN` definida (log: "Sentry ativo")
 - [ ] `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=90`
 - [ ] Healthcheck apontando para `/health/ready`
 - [ ] "Wait for CI" ligado
-- [ ] Revisão atual do banco: `SELECT version_num FROM alembic_version` (esperado `021_interno_atividade`)
+- [x] Revisão atual do banco no head `021_interno_atividade` (`/health/ready` com `schema` ok em 2026-12-21)
 - [ ] Serviços do repositório antigo `medico360-news` (worker e API): desligados? Se estiverem ligados, coletam em dobro no mesmo banco
 - [ ] Limite de memória do serviço do backend (define a urgência de C1)
 
@@ -254,6 +254,11 @@ Depois disso, mover e cifrar ou apagar `backups/` local.
 
 **Portão da Fase 1:** C1–C7 com teste, suíte verde, deploy feito e `/health`
 mostrando o commit. C8 pode fechar em paralelo com a Fase 2.
+
+**Estado do portão (2026-12-21): fechado.** PR #5 no ar (`/health` com `commit`
+`fda8111`); `/health/ready` 200 com postgres, redis e schema ok; no boot, um
+worker virou líder com os quatro agendadores e o outro ficou em espera; nenhum
+alarme de configuração perigosa.
 
 ---
 
