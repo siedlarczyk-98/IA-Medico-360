@@ -34,7 +34,7 @@ from app.models.models import (
     Interaction,
     InteractionResponse,
 )
-from app.services import resposta_truncada
+from app.services import custo_ia, resposta_truncada
 from app.services.integracoes.ai_providers import get_provider_by_type
 from app.services.orquestrador_modes import (
     EFFORT_MAX_TOKENS,
@@ -56,7 +56,7 @@ from app.services.orquestrador_shared import (
     registrar_hit_de_cache,
     resolve_clarification_prompt,
 )
-from app.services.pricing import calcular_custo_ferramentas, calculate_cost, get_model_pricing
+from app.services.pricing import calcular_custo_ferramentas, get_model_pricing
 from app.services.response_metadata import build_response_metadata
 from app.services.semantic_cache_service import get_cached_response, store_response
 from app.services.triage_service import is_off_topic_greeting
@@ -314,6 +314,7 @@ class OrquestradorStreamService:
                     is_fallback = bool(resposta.get("is_fallback"))
                     tokens_in = resposta.get("tokens_in")
                     tokens_out = resposta.get("tokens_out")
+                    cache_leitura = cache_escrita = None
                     perplexity_citations = None
                     tool_usage = resposta.get("tool_usage")
                     truncada = False
@@ -348,6 +349,8 @@ class OrquestradorStreamService:
                     full_text = ""
                     tokens_in: int | None = None
                     tokens_out: int | None = None
+                    cache_leitura: int | None = None
+                    cache_escrita: int | None = None
                     perplexity_citations: list[Citacao] | None = None
                     # Consumo de ferramentas integradas (Data Ocean), que só chega
                     # no token final do stream.
@@ -371,6 +374,8 @@ class OrquestradorStreamService:
                             if token.done:
                                 tokens_in = token.tokens_in
                                 tokens_out = token.tokens_out
+                                cache_leitura = token.cache_leitura
+                                cache_escrita = token.cache_escrita
                                 perplexity_citations = token.citations
                                 tool_usage = token.tool_usage
                                 truncada = token.truncado
@@ -406,6 +411,8 @@ class OrquestradorStreamService:
                         full_text = fallback_result.get("text", "")
                         tokens_in = fallback_result.get("tokens_in")
                         tokens_out = fallback_result.get("tokens_out")
+                        cache_leitura = fallback_result.get("cache_leitura")
+                        cache_escrita = fallback_result.get("cache_escrita")
                         model_id = fallback_result.get("model_id", model_id)
                         truncada = bool(fallback_result.get("truncada"))
                         yield _sse("token", {"text": full_text})
@@ -415,10 +422,16 @@ class OrquestradorStreamService:
 
                 cost = Decimal("0")
                 if model_id and model_id != "pharmadb":
-                    cost = await calculate_cost(db, model_id, tokens_in, tokens_out)
                     # Ferramentas integradas (Data Ocean) cobram por GB, busca
-                    # e minuto — grandezas que `calculate_cost` não vê.
-                    cost += calcular_custo_ferramentas(tool_usage)
+                    # e minuto — grandezas que `calculate_cost` não vê. A linha
+                    # em `custos_ia` entra no commit de durabilidade, abaixo.
+                    cost = await custo_ia.registrar(
+                        db, origem=custo_ia.RESPOSTA, modelo=model_id,
+                        tokens_in=tokens_in, tokens_out=tokens_out,
+                        cache_leitura=cache_leitura, cache_escrita=cache_escrita,
+                        adicional_usd=calcular_custo_ferramentas(tool_usage),
+                        user_id=self.user_id,
+                    )
 
                 # O custo REAL vai para o trace aqui, e nao no provider: quando
                 # ele retorna, este numero ainda nao existe. Sem isto o Phoenix
@@ -717,6 +730,8 @@ class OrquestradorStreamService:
                     "model_id": fallback_model,
                     "tokens_in": response.tokens_in,
                     "tokens_out": response.tokens_out,
+                    "cache_leitura": response.cache_leitura,
+                    "cache_escrita": response.cache_escrita,
                     "truncada": response.truncado,
                 }
             except Exception as e:

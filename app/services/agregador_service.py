@@ -26,10 +26,11 @@ from app.schemas.agregador import (
     PubmedValidationResult,
     VerifiedCitationOut,
 )
+from app.services import custo_ia
 from app.services.integracoes.pubmed_service import validate_with_pubmed
 from app.services.medication_extractor import extract_from_interaction
 from app.services.orquestrador_shared import make_title
-from app.services.pricing import Pricing, calculate_cost, get_model_pricing
+from app.services.pricing import Pricing, get_model_pricing
 from app.services.specialty_detector import detect_specialty_and_topic
 from app.services.usage_service import add_interaction_audit, record_cost
 
@@ -90,10 +91,17 @@ class AgregadorService:
                 )
             else:
                 citations = normalizar_citacoes(data.get("citations"))
-                cost = await calculate_cost(
-                    self.db, model_id, data.get("tokens_in"), data.get("tokens_out")
+                cost = await custo_ia.registrar(
+                    self.db,
+                    origem=custo_ia.RESPOSTA_AGREGADOR,
+                    modelo=model_id,
+                    tokens_in=data.get("tokens_in"),
+                    tokens_out=data.get("tokens_out"),
+                    cache_leitura=data.get("cache_leitura"),
+                    cache_escrita=data.get("cache_escrita"),
+                    adicional_usd=Decimal(str(data.get("search_cost_usd", 0.0))),
+                    user_id=self.user_id,
                 )
-                cost += Decimal(str(data.get("search_cost_usd", 0.0)))
                 total_cost += cost
                 # DLP NA RESPOSTA DO MODELO, antes de gravar. Só o `query()` — a rota
                 # que ninguém chamava — fazia isto; este caminho, o que está em uso,

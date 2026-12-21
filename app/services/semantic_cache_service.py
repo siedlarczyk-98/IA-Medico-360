@@ -24,9 +24,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import circuit_breaker
 from app.core.config import get_settings
 from app.core.http_client import get_client
-from app.services import cache_service
+from app.services import cache_service, custo_ia
 
 logger = logging.getLogger(__name__)
+
+# Normaliza a pergunta antes de procurar no cache. Nome num lugar só: o custo
+# em `custos_ia` precisa do mesmo id que vai no payload.
+MODELO_NORMALIZACAO = "gpt-5.4-nano"
 settings = get_settings()
 
 SIMILARITY_THRESHOLD = 0.88
@@ -73,7 +77,7 @@ async def _normalize_prompt(
             },
             timeout=10,
             json={
-                "model": "gpt-5.4-nano",
+                "model": MODELO_NORMALIZACAO,
                 # `max_completion_tokens`, não `max_tokens`: a família gpt-5 recusa
                 # o parâmetro antigo com HTTP 400. Como o erro era engolido pelo
                 # `except` de `get_cached_response`, a normalização falhava em TODA
@@ -111,7 +115,13 @@ async def _normalize_prompt(
 
     resp = await circuit_breaker.openai_auxiliares.chama(_chamar)
     resp.raise_for_status()
-    content = resp.json()["choices"][0]["message"]["content"] or "{}"
+    corpo = resp.json()
+    uso = corpo.get("usage") or {}
+    await custo_ia.registrar_avulso(
+        origem=custo_ia.CACHE_SEMANTICO, modelo=MODELO_NORMALIZACAO,
+        tokens_in=uso.get("prompt_tokens"), tokens_out=uso.get("completion_tokens"),
+    )
+    content = corpo["choices"][0]["message"]["content"] or "{}"
     try:
         data = json.loads(content)
         return bool(data.get("cacheable", False)), data.get("normalized_prompt", prompt)

@@ -16,9 +16,9 @@ Aqui:
     `FalhaJSON`. Quem chama decide o que dizer ao médico, mas não pode mais
     confundir falha com resposta vazia.
 
-O custo destas chamadas ainda não entra no medidor do usuário: nenhuma chamada
-auxiliar registra hoje, porque elas não recebem o usuário. Os tokens vão para
-o log de depuração.
+O custo de toda chamada vai para `custos_ia` (C28), pela origem `nome`, mesmo
+quando a resposta não serve (recusa, corte): a OpenAI cobra igual. Não entra
+no medidor semanal do médico, porque estas chamadas não recebem o usuário.
 """
 
 import json
@@ -27,6 +27,7 @@ import logging
 from app.core import circuit_breaker
 from app.core.config import get_settings
 from app.core.http_client import get_client
+from app.services import custo_ia
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +88,11 @@ async def chamar_json(
         resp = await circuit_breaker.openai_auxiliares.chama(_chamar)
         resp.raise_for_status()
         data = resp.json()
+        uso = data.get("usage") or {}
+        await custo_ia.registrar_avulso(
+            origem=nome, modelo=modelo,
+            tokens_in=uso.get("prompt_tokens"), tokens_out=uso.get("completion_tokens"),
+        )
         escolha = data["choices"][0]
         if escolha.get("finish_reason") == "length":
             raise FalhaJSON(f"{nome}: resposta cortada em {max_tokens} tokens")
@@ -101,7 +107,6 @@ async def chamar_json(
 
     if not isinstance(resultado, dict):
         raise FalhaJSON(f"{nome}: esperava objeto, veio {type(resultado).__name__}")
-    uso = data.get("usage") or {}
     logger.debug(
         "chamar_json %s: %s tokens de entrada, %s de saída",
         nome, uso.get("prompt_tokens"), uso.get("completion_tokens"),

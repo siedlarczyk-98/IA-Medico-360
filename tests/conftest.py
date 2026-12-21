@@ -604,6 +604,16 @@ def estado_de_processo_limpo():
     limiter.reset()
 
 
+@pytest.fixture(autouse=True)
+def registro_avulso_de_custo_desligado(monkeypatch):
+    """`custo_ia.registrar_avulso` abre sessão própria no engine da app, fora da
+    transação do teste: a linha sobraria para os testes seguintes. Desligado por
+    padrão; quem testa o registro liga com `fabrica_de_sessao`."""
+    from app.services import custo_ia
+
+    monkeypatch.setattr(custo_ia, "_fabrica", None)
+
+
 def pytest_configure(config):
     config.addinivalue_line(
         "markers", "rede_real: permite que o teste faça chamadas HTTP externas de verdade"

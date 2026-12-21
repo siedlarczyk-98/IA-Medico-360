@@ -79,6 +79,7 @@ as views, o que permite contar usuários distintos e montar coortes.
 | `usuarios_lista` | pessoa com acesso | **nominal**: as colunas de `acesso` mais nome, e-mail, situação, especialidade, UF, contagens de uso e grupos da Waid |
 | `uso` | evento de uso | perguntas, ativos e custo ao longo do tempo (022). **Todo mundo**, equipe inclusive: filtre por `conta` (usuários do Médico 360) ou não filtre (todos). Quem perdeu o acesso continua nos períodos em que usou. `tipo`: `pergunta`, `fora_do_tema` (saudação inclusive), `esclarecimento` (a IA pediu detalhes; a pergunta completa vem em outra linha), `calculadora`, `noticia_favoritada`. `vale_para_ativo` marca pergunta e calculadora |
 | `sincronizacao` | uma linha | idade da cópia diária da Waid: última rodada, horas desde ela, quantos com acesso |
+| `custo_ia` | chamada a modelo que custou | **todo** o gasto com IA, como na fatura (023, Q4): `origem` diz de onde veio (`resposta`, `resposta_agregador`, `triagem`, `clarificacao`, `especialidade`, `citacoes`, `extracao_medicamentos`, `tagger`, `redator_noticias`, `cache_semantico`, `descricao_imagem`, `extracao_calculadora`, `limpeza_bula`...). Antes do registro existir (`historico = true`) só a resposta final tinha custo, então os meses antigos ficam abaixo da fatura. `usuario_ref` nulo: chamada sem médico (agendador e chamadas auxiliares, que não recebem o usuário). Para separar os usuários do Médico 360, cruze com `uso` (`usuario_ref IN (SELECT usuario_ref FROM gerencial.uso WHERE conta)`) |
 
 ## Painéis sugeridos para a diretoria
 

@@ -80,6 +80,8 @@ DESTINO_DOS_DADOS: dict[str, tuple[str, str | None, str]] = {
     "user_weekly_usage": (APAGA, "uso_semanal", ""),
     "consent_logs": (ANONIMIZA, "consentimentos", "decisão de 2026-09-21: a prova do consentimento sobrevive"),
     "audit_logs": (ANONIMIZA, None, "trilha de segurança interna; não é dado fornecido pelo titular"),
+    # O banco zera `user_id` sozinho (ON DELETE SET NULL): o gasto continua na conta da empresa.
+    "custos_ia": (DESVINCULA, None, "gasto com modelo, só tokens e dólar; não é dado fornecido pelo titular"),
     "invite_tokens": (
         DESVINCULA, None,
         "convite criado pelo titular para terceiro; o endereçado a ele é apagado pelo e-mail",

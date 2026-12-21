@@ -458,6 +458,37 @@ class ModelPricing(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class CustoIA(Base):
+    """Uma linha por chamada a modelo que custou, de qualquer origem (C28).
+
+    `interactions.token_cost_usd` segue sendo o custo da RESPOSTA, que o
+    medidor semanal e o histórico usam. Esta tabela é o gasto inteiro, como na
+    fatura: triagem, esclarecimento, extrações, tagger, redator, cache
+    semântico e os tokens de cache da Anthropic. Ver `app/services/custo_ia.py`.
+
+    `user_id` nulo: chamada sem médico (agendador) ou auxiliar, que não recebe
+    o usuário. Quem apaga a conta deixa a linha, sem dono: é gasto, não dado
+    pessoal.
+    """
+
+    __tablename__ = "custos_ia"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    origem: Mapped[str] = mapped_column(String(60), nullable=False)
+    modelo: Mapped[str] = mapped_column(String(100), nullable=False)
+    tokens_in: Mapped[int | None] = mapped_column(Integer)
+    tokens_out: Mapped[int | None] = mapped_column(Integer)
+    cache_leitura: Mapped[int | None] = mapped_column(Integer)
+    cache_escrita: Mapped[int | None] = mapped_column(Integer)
+    custo_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), nullable=False)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    __table_args__ = (Index("ix_custos_ia_criado_em", "criado_em"),)
+
+
 # ── Semantic Cache ────────────────────────────────────────────
 
 class SemanticCache(Base):

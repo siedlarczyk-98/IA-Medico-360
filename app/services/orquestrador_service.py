@@ -27,7 +27,7 @@ from app.models.models import (
     ModelPricing,
     PharmaAlert,
 )
-from app.services import resposta_truncada
+from app.services import custo_ia, resposta_truncada
 from app.services.integracoes.ai_providers import get_provider_by_type
 from app.services.orquestrador_modes import (
     FALLBACK_MODELS,
@@ -47,7 +47,7 @@ from app.services.orquestrador_shared import (
     registrar_hit_de_cache,
     resolve_clarification_prompt,
 )
-from app.services.pricing import calcular_custo_ferramentas, calculate_cost
+from app.services.pricing import calcular_custo_ferramentas
 from app.services.response_metadata import build_response_metadata
 from app.services.semantic_cache_service import get_cached_response, store_response
 from app.services.triage_service import is_off_topic_greeting
@@ -360,17 +360,21 @@ class OrquestradorService:
             # 6. Salvar resposta
             cost = Decimal("0")
             if agent_response.get("model_id") and agent_response.get("model_id") != "pharmadb":
-                cost = await calculate_cost(
-                    self.db,
-                    agent_response["model_id"],
-                    agent_response.get("tokens_in"),
-                    agent_response.get("tokens_out"),
-                )
                 # Ferramentas integradas (Data Ocean) cobram por GB, busca e
                 # minuto de execução — grandezas que `calculate_cost` não vê.
                 # Os preços estão em `PRECOS_FERRAMENTAS_BRL` e a conversão usa
                 # um câmbio FIXO, que é um gap conhecido: ver `BRL_POR_USD`.
-                cost += calcular_custo_ferramentas(agent_response.get("tool_usage"))
+                cost = await custo_ia.registrar(
+                    self.db,
+                    origem=custo_ia.RESPOSTA,
+                    modelo=agent_response["model_id"],
+                    tokens_in=agent_response.get("tokens_in"),
+                    tokens_out=agent_response.get("tokens_out"),
+                    cache_leitura=agent_response.get("cache_leitura"),
+                    cache_escrita=agent_response.get("cache_escrita"),
+                    adicional_usd=calcular_custo_ferramentas(agent_response.get("tool_usage")),
+                    user_id=self.user_id,
+                )
 
             # O custo REAL vai para o trace aqui, e não no provider: quando ele
             # retorna, este número ainda não existe. Sem isto o Phoenix estimava
@@ -575,6 +579,8 @@ class OrquestradorService:
                 "model_id": model_id,
                 "tokens_in": response.tokens_in,
                 "tokens_out": response.tokens_out,
+                "cache_leitura": response.cache_leitura,
+                "cache_escrita": response.cache_escrita,
                 "is_fallback": False,
                 # Consumo de ferramentas integradas (Data Ocean). Vai para
                 # `extra_metadata` — ver `build_response_metadata`.
@@ -637,6 +643,8 @@ class OrquestradorService:
                     "model_id": fallback_model,
                     "tokens_in": response.tokens_in,
                     "tokens_out": response.tokens_out,
+                    "cache_leitura": response.cache_leitura,
+                    "cache_escrita": response.cache_escrita,
                     "is_fallback": True,
                 }
             except Exception as e:

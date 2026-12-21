@@ -18,7 +18,7 @@ from app.core.http_client import get_client
 from app.middleware.dlp import sanitize_prompt_async
 from app.models.calculators import CalculatorField
 from app.models.models import AuditLog
-from app.services.pricing import calculate_cost
+from app.services import custo_ia
 from app.services.usage_service import record_cost
 
 settings = get_settings()
@@ -146,11 +146,13 @@ async def extract_calculator_inputs(
         # O `usage` vinha na resposta e era descartado — era por isso que este
         # caminho não aparecia em contabilidade nenhuma.
         uso = data.get("usage") or {}
-        custo = await calculate_cost(
+        custo = await custo_ia.registrar(
             db,
-            MODELO_EXTRACAO,
-            uso.get("prompt_tokens"),
-            uso.get("completion_tokens"),
+            origem=custo_ia.EXTRACAO_CALCULADORA,
+            modelo=MODELO_EXTRACAO,
+            tokens_in=uso.get("prompt_tokens"),
+            tokens_out=uso.get("completion_tokens"),
+            user_id=user_id,
         )
 
         content = data["choices"][0]["message"]["content"].strip()
