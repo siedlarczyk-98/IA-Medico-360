@@ -10,7 +10,7 @@
  * importa: o feed é personalizado, e aceitar um e-mail cru como identidade
  * permitiria a qualquer um ler e alterar os temas de outra pessoa.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Conteudo } from './Rotas';
 import { buscarMeusTemas } from './api/news';
 import { OnboardingGate } from '@shared/onboarding/OnboardingGate';
@@ -23,6 +23,7 @@ import {
   clearToken,
   descartarSessaoDesteNavegador,
   getToken,
+  getTokenPayload,
   isTokenExpired,
   sessaoExpirou,
   setToken,
@@ -54,6 +55,15 @@ type Estado =
  * Usar `useLocation` aqui exigiria mover o handshake para dentro do roteador,
  * e aí `/artigo/:id` viraria uma rota alcançável sem sessão.
  */
+/** Dono do token, sem depender do que está guardado. */
+function donoDe(token: string): string | null {
+  try {
+    return (JSON.parse(atob(token.split('.')[1])) as { sub?: string }).sub ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function temEntradaDireta(): boolean {
   const caminho = window.location.pathname;
   return caminho.startsWith('/artigo/') || caminho === '/preferencias';
@@ -61,6 +71,13 @@ function temEntradaDireta(): boolean {
 
 export default function App() {
   const [estado, setEstado] = useState<Estado>({ fase: 'carregando' });
+
+  // Já entrou com a sessão guardada, sem esperar o handshake (C24). A partir
+  // daí a Waid só confirma em segundo plano: não decide mais a tela.
+  const entrouSemEsperar = useRef(false);
+  // Muda quando a sessão guardada é recusada, para o efeito do erro do
+  // handshake rodar de novo: sem ponte nenhuma ele já tinha rodado na montagem.
+  const [sessaoGuardadaRecusada, setSessaoGuardadaRecusada] = useState(false);
 
   // Renova o token antes de vencer; se o app volta do segundo plano com ele já
   // vencido, recarrega para refazer a entrada. Ver `shared/embed/sessao.ts`.
@@ -122,13 +139,49 @@ export default function App() {
     apiBase: API_BASE,
     waidOrigin: ORIGENS_WAID,
     aoAutenticar: resposta => {
+      const anterior = getTokenPayload()?.sub;
       setToken(resposta.access_token);
+      // Já entrou com a sessão guardada e a Waid confirmou o MESMO médico: troca
+      // o token e não mexe na tela (ele pode estar no meio da escolha de temas).
+      // Médico diferente: o conteúdo na tela é do outro, recarrega.
+      if (entrouSemEsperar.current && anterior && anterior === donoDe(resposta.access_token)) return;
+      entrouSemEsperar.current = false;
       void carregarConteudo();
     },
   });
 
+  // FORA de iframe, com sessão válida, entra na hora (C24). No aplicativo da
+  // Waid a ponte nativa existe, então o handshake roda e podia levar até 30 s,
+  // e só depois disso o efeito abaixo aceitava a mesma sessão guardada. Ele
+  // segue em segundo plano (ver `aoAutenticar`).
+  //
+  // Dentro de iframe, não: a sessão pode ser de quem usou a máquina antes, e
+  // só vale depois que a Waid disser quem é o médico.
+  useEffect(() => {
+    if (temIframe() || !getToken() || isTokenExpired()) return;
+    entrouSemEsperar.current = true;
+    buscarMeusTemas()
+      .then(temas => {
+        if (!entrouSemEsperar.current) return;
+        setEstado(temEntradaDireta() || temas.ja_escolheu
+          ? { fase: 'feed' }
+          : { fase: 'temas', primeiraVez: true });
+      })
+      .catch(() => {
+        if (!entrouSemEsperar.current) return;
+        // Sessão recusada pelo servidor: descarta e volta a depender da Waid,
+        // que ainda pode responder. Se ela também falhar, o efeito abaixo pede
+        // o código por e-mail.
+        entrouSemEsperar.current = false;
+        clearToken();
+        setSessaoGuardadaRecusada(true);
+      });
+  }, []);
+
   useEffect(() => {
     if (identidade.fase !== 'erro') return;
+    // Já entrou sem esperar: a falha do handshake em segundo plano não muda nada.
+    if (entrouSemEsperar.current) return;
     const semIframe = identidade.erro?.tipo === 'sem_iframe';
     // Recusa do servidor (conta desativada, identidade de outra pessoa): a frase
     // dele diz o que fazer, e é ela que o médico precisa ler.
@@ -174,7 +227,7 @@ export default function App() {
         clearToken();
         pedirLogin();
       });
-  }, [identidade.fase, identidade.erro]);
+  }, [identidade.fase, identidade.erro, sessaoGuardadaRecusada]);
 
   if (estado.fase === 'carregando') {
     // Mesma tela de espera do chat e das calculadoras. Enquanto a Waid não
