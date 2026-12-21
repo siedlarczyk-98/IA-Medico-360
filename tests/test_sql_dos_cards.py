@@ -11,15 +11,28 @@ o card que ler uma tabela do app, e não uma view, falha aqui também.
 
 A outra metade do C29 é `scripts/conferir_cards_metabase.py`: compara este
 arquivo com o SQL salvo nos cards de produção.
+
+Os cards da aba "Números RCA" leem o BigQuery da Waid, não o Postgres: ficam em
+`docs/dashboard-gerencial-rca.sql`, que o script confere e este teste não roda.
 """
 
 import pytest
 
-from scripts.conferir_cards_metabase import ARQUIVO, blocos, cards, conferir, diferenca, sql_do_card
+from scripts.conferir_cards_metabase import (
+    ARQUIVO,
+    ARQUIVO_RCA,
+    blocos,
+    cards,
+    conferir,
+    diferenca,
+    sql_do_card,
+    texto_dos_arquivos,
+)
 from tests.test_gerencial_views import dados, gerencial, ligar, migration  # noqa: F401
 
 TEXTO = ARQUIVO.read_text(encoding="utf-8")
 BLOCOS = blocos(TEXTO)
+RCA = ARQUIVO_RCA.read_text(encoding="utf-8")
 
 
 def test_o_arquivo_tem_os_cards():
@@ -38,6 +51,19 @@ def test_cada_card_aparece_uma_vez_so():
     assert len(ids) == len(set(ids))
     # kpi_contas não está no painel; o resto tem o seu card.
     assert set(BLOCOS) - set(cards(TEXTO)) == {"kpi_contas"}
+
+
+def test_a_aba_rca_tem_os_cards_e_nenhum_email():
+    assert blocos(RCA) and set(blocos(RCA)) == set(cards(RCA))
+    # Os e-mails pessoais da equipe vivem só no card-base 15841, nunca no repositório.
+    assert "@" not in RCA
+
+
+def test_o_script_confere_os_dois_arquivos():
+    texto = texto_dos_arquivos()
+    ids = list(cards(texto).values())
+    assert len(ids) == len(set(ids))
+    assert set(blocos(texto)) == set(BLOCOS) | set(blocos(RCA))
 
 
 # SQL salvo no card 13861 até 2026-12-21, com os comentários que o card costuma ter.

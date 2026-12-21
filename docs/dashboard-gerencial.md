@@ -189,6 +189,13 @@ O arquivo e o painel não se descolam calados (C29):
   produção (só leitura; ignora comentários e espaços) e aponta card do painel que não está no
   arquivo. Precisa de `METABASE_URL` e `METABASE_API_KEY`.
 
+Os cards da aba "Números RCA" leem o BigQuery da Waid (banco "Data Sheets", id 100), não o
+Postgres: ficam em `docs/dashboard-gerencial-rca.sql`, que o script confere e o teste não roda
+(só verifica que todo bloco tem card e que o arquivo não tem e-mail). A equipe sai desses
+números pelo card-base 15841, "Base RCA: membros reais (sem equipe)", fora do painel: é o
+único lugar com os e-mails pessoais da equipe, e por isso ele não é versionado. Pessoa nova
+na equipe entra lá, uma vez, e vale para todos os cards da aba.
+
 Mudou um card no Metabase: mude o bloco aqui no mesmo dia, e vice-versa.
 
 ## Onde está o painel
@@ -197,7 +204,9 @@ Mudou um card no Metabase: mude o bloco aqui no mesmo dia, e vice-versa.
   conectado com o login `metabase`.
 - Coleção "Médico 360 — Gerencial" (id 1783), perguntas 13861 a 13875, 14257
   (Com acesso), 14258 (Usaram a IA), 14290 (funil), 14291 (Abriram a IA), 14292 (Base por
-  perfil), 14293 (Funil por canal) e 14294 (Lista de usuários, nominal).
+  perfil), 14293 (Funil por canal) e 14294 (Lista de usuários, nominal). Aba "Números RCA":
+  14818 (Postgres) e 14820, 14821, 14822, 14851, 14884, 14885, 14917 (BigQuery), mais o
+  card-base 15841.
 - Dashboard "Médico 360 — Painel Gerencial":
   <https://metabase-pro.paciente360.com.br/dashboard/1651>.
 

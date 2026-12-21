@@ -1,5 +1,6 @@
 """
-Compara `docs/dashboard-gerencial.sql` com o SQL salvo nos cards do Metabase.
+Compara `docs/dashboard-gerencial.sql` e `docs/dashboard-gerencial-rca.sql`
+com o SQL salvo nos cards do Metabase.
 
 C29 do docs/plano-correcoes-2.md. O arquivo é a cópia versionada do painel; o
 card editado direto no Metabase descola dele sem ninguém ver. Este script só
@@ -9,6 +10,9 @@ Cada bloco do arquivo diz o seu card:
 
     -- name: kpi_ativos_7d
     -- card: 13861
+
+O segundo arquivo guarda os cards da aba "Números RCA", que leem o BigQuery da
+Waid e por isso não rodam no Postgres do teste (tests/test_sql_dos_cards.py).
 
 A comparação ignora comentários, espaços e o `;` final: o card costuma ter
 comentários que o arquivo não tem, e isso não é deriva.
@@ -30,11 +34,18 @@ import sys
 import urllib.request
 from pathlib import Path
 
-ARQUIVO = Path(__file__).resolve().parent.parent / "docs" / "dashboard-gerencial.sql"
+_DOCS = Path(__file__).resolve().parent.parent / "docs"
+ARQUIVO = _DOCS / "dashboard-gerencial.sql"
+ARQUIVO_RCA = _DOCS / "dashboard-gerencial-rca.sql"
 PAINEL_PADRAO = 1651
 
 _NOME = re.compile(r"^-- name:\s*(\S+)\s*$", re.M)
 _CARD = re.compile(r"^-- card:\s*(\d+)\s*$", re.M)
+
+
+def texto_dos_arquivos() -> str:
+    """Os dois arquivos num texto só: um nome de bloco repetido entre eles dá erro."""
+    return "\n".join(a.read_text(encoding="utf-8") for a in (ARQUIVO, ARQUIVO_RCA))
 
 
 def _trechos(texto: str):
@@ -153,7 +164,7 @@ def main() -> int:
     painel = _get(url, chave, f"dashboard/{args.painel}")
     do_painel = {d["card_id"] for d in painel.get("dashcards", []) if d.get("card_id")}
     relatorio, em_dia = conferir(
-        ARQUIVO.read_text(encoding="utf-8"),
+        texto_dos_arquivos(),
         lambda card_id: _get(url, chave, f"card/{card_id}"),
         do_painel,
     )

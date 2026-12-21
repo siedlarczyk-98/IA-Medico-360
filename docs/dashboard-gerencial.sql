@@ -232,3 +232,29 @@ SELECT nome, email, situacao, canal_entrada, perfil,
        perguntas, calculadoras, noticias_favoritadas, grupos_waid
 FROM gerencial.usuarios_lista
 ORDER BY usou_ia DESC, abriu_ia DESC, ultimo_uso_em DESC NULLS LAST, entrou_em DESC;
+
+-- name: rca_interacoes_kortex_60d
+-- card: 14818
+-- Aba Numeros RCA. Interacoes com o Kortex nos ultimos 60 dias completos (sem hoje), so de quem
+-- esta em gerencial.acesso: pergunta a IA, calculadora e noticia favoritada.
+WITH reais AS (
+    SELECT DISTINCT usuario_ref
+    FROM gerencial.acesso
+    WHERE usuario_ref IS NOT NULL
+),
+eventos AS (
+    SELECT 'Perguntas à IA' AS tipo, usuario_ref, dia FROM gerencial.perguntas
+    UNION ALL
+    SELECT 'Calculadoras', usuario_ref, dia FROM gerencial.calculadoras
+    UNION ALL
+    SELECT 'Notícias favoritadas', usuario_ref, dia FROM gerencial.noticias_favoritos
+),
+eventos_reais AS (
+    SELECT e.tipo
+    FROM eventos e
+    JOIN reais r USING (usuario_ref)
+    WHERE e.dia >= current_date - 60
+      AND e.dia < current_date
+)
+SELECT count(*) AS interacoes_kortex
+FROM eventos_reais;
