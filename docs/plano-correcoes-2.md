@@ -533,6 +533,11 @@ numa lista explícita de "não é"), para a próxima área nova não passar cala
 sincronização, o funil por canal muda de "LP" para "Immerso" na contagem
 esperada.
 
+> **Feito (2026-12-21, branch `fase-3-numeros`).** Áreas conferidas com
+> `list_member_areas`: a IOA saiu (o uuid não existe mais). "Construção - Waid",
+> andar de teste da equipe, entrou na lista de "não é". Falta a conferência do
+> funil depois da primeira sincronização em produção.
+
 ### C26 — Cards do Metabase corrigidos · P · Ruben (com o SQL da auditoria)
 
 - 13869 (custo por pessoa): numerador e denominador da mesma população.
@@ -553,10 +558,14 @@ aba "Números RCA", que hoje não está versionada.
 
 ### C27 — Migration `022_gerencial_uso_e_sincronizacao` · M · código
 
-Views `gerencial.uso` (um evento por linha, já sem clarificação e saudação, com
-a marca `conta`) e `gerencial.sincronizacao` (idade da cópia da Waid). Ajustar
-`usou_ia` para ignorar `pending_clarification` e `OFF_TOPIC`; canal nulo vira
-"Não identificado" em vez de cair em "LP do Médico 360".
+Views `gerencial.uso` (um evento por linha, com o tipo de cada um e
+a marca `conta`) e `gerencial.sincronizacao` (idade da cópia da Waid). Canal
+nulo vira "Não identificado" em vez de cair em "LP do Médico 360".
+
+Pela Q2, `usou_ia` NÃO muda: qualquer mensagem conta. Em vez disso, `uso` marca
+o tipo de cada evento (pergunta, saudação, clarificação, fora do tema), e cada
+card escolhe o que somar. Pela Q3, `uso` não filtra por acesso atual: quem
+perdeu o acesso continua nos períodos em que tinha.
 
 **Cuidado.** `uso` depende de `gerencial.usuarios`: o downgrade da 019/020 faz
 `DROP VIEW` sem `CASCADE`, então a 022 derruba `uso` antes.
@@ -748,12 +757,24 @@ conta no painel. Os grupos a ajustar acima não usam esses prefixos.
 ## Decisões em aberto
 
 - **Q1.** Perguntas e custo no painel: só de quem conta, ou de todos?
-  Recomendação: as duas séries. Depende de saber quem são as 16 contas (P5).
+  **Decidido (Ruben, 2026-12-21): as duas séries, lado a lado.** O P5 (quem
+  são as 16 contas) continua valendo para ler os números, não trava mais.
 - **Q2.** O que é "ativo": uma saudação conta? Abrir sem usar conta? Janela
   móvel ou semana fechada?
+  **Decidido (Ruben, 2026-12-21):** são duas medidas, com nomes diferentes.
+  "Usou a IA" é ter mandado qualquer mensagem (saudação e fora do tema
+  inclusive): mede quem experimentou. "Ativo" é quem fez ao menos uma pergunta
+  de verdade (sem saudação, clarificação nem fora do tema) ou usou calculadora:
+  mede quem tirou valor. Abrir sem usar não conta em nenhuma. A contagem de
+  perguntas não soma a resposta a um pedido de esclarecimento (seria a mesma
+  dúvida contada duas vezes). Janela fechada em ontem. O card de ativos mostra
+  também quantos têm direito de acesso, como base da proporção.
 - **Q3.** Quem perde acesso some do histórico do painel (hoje some)?
+  **Decidido (Ruben, 2026-12-21): o histórico fica.** Quem perdeu o acesso
+  continua contando nos períodos em que tinha.
 - **Q4.** Escopo do custo: só o modelo que responde, ou todo gasto de IA?
   Conferir a taxa por requisição na fatura da Perplexity.
+  **Decidido (Ruben, 2026-12-21): todo o gasto de IA** (é o escopo do C28).
 - **Q5.** Agregador: manter o backend (decisão atual) ou remover ~830 linhas.
 - **Q6.** Login de embed por e-mail, desligado desde 02/09: remover (~115
   linhas, fecha superfície de ataque)?
