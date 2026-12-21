@@ -77,6 +77,8 @@ as views, o que permite contar usuários distintos e montar coortes.
 | `captacao` | envio de landing page | leads por página, conversão em usuário |
 | `acesso` | pessoa com acesso | os três níveis (com acesso, abriu a IA, usou a IA), canal de entrada, profissão e perfil. Inclui quem nunca abriu o app |
 | `usuarios_lista` | pessoa com acesso | **nominal**: as colunas de `acesso` mais nome, e-mail, situação, especialidade, UF, contagens de uso e grupos da Waid |
+| `uso` | evento de uso | perguntas, ativos e custo ao longo do tempo (022). **Todo mundo**, equipe inclusive: filtre por `conta` (usuários do Médico 360) ou não filtre (todos). Quem perdeu o acesso continua nos períodos em que usou. `tipo`: `pergunta`, `fora_do_tema` (saudação inclusive), `esclarecimento` (a IA pediu detalhes; a pergunta completa vem em outra linha), `calculadora`, `noticia_favoritada`. `vale_para_ativo` marca pergunta e calculadora |
+| `sincronizacao` | uma linha | idade da cópia diária da Waid: última rodada, horas desde ela, quantos com acesso |
 
 ## Painéis sugeridos para a diretoria
 

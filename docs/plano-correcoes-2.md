@@ -572,6 +572,12 @@ perdeu o acesso continua nos períodos em que tinha.
 
 **Verificar.** As duas views em `tests/test_gerencial_views.py`.
 
+> **Feito (2026-12-21, branch `fase-3-c27-views`).** `uso` lê as tabelas do app,
+> não `gerencial.usuarios`, então o cuidado com o DROP sem CASCADE deixou de
+> existir. Traz todo mundo com as marcas `conta` e `equipe` (Q1) e não filtra
+> por acesso atual (Q3). Rodar em produção ANTES do merge: a imagem nova com o
+> banco em 021 deixa o `/health/ready` em 503.
+
 ### C28 — Custo de IA completo · M · código
 
 **Problema.** `token_cost_usd` só recebe o modelo final
