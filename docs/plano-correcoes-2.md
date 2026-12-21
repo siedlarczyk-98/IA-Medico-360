@@ -558,6 +558,19 @@ aba "Números RCA", que hoje não está versionada.
 
 **Depende de:** Q1, Q2, Q3.
 
+> **Feito (2026-12-21, branch `fase-3-c26-cards`).** Aplicado no Metabase e no `.sql`.
+> 13861, 13862, 13865, 13868 e 13873 leem `gerencial.uso` e contam só usuários
+> (`conta`); 13863 é o custo de todas as contas; 13869 mostra as duas séries de
+> custo e o custo por ativo dos usuários (antes inflado 1,4 a 13 vezes). 13866
+> renomeado, com as duas séries. 13872 já era tabela. Aba "Números RCA": os
+> e-mails saíram para o card-base 15841 (fora do repositório), 14820 saiu da
+> lixeira, números iguais antes e depois (469 cadastrados, 239 B2B, 345 cursos
+> abertos, 199 concluídos). Os 8 cards da aba estão versionados:
+> `docs/dashboard-gerencial-rca.sql` (BigQuery) e o 14818 em `docs/dashboard-gerencial.sql`.
+> Mudanças de número, aprovadas à parte: o 14818 lê `gerencial.uso` e deixa de contar
+> esclarecimento (168 → 163); a Pfizer do 14884 soma o ST-ATTRs Español, tenant 24
+> (184 → 190 usuários, total B2B 239 → 245); a tabela 14820 foi para o fim da aba RCA.
+
 ### C27 — Migration `022_gerencial_uso_sincronizacao` · M · código
 
 Views `gerencial.uso` (um evento por linha, com o tipo de cada um e
