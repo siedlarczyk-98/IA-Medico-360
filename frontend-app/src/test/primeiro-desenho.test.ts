@@ -13,6 +13,9 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import MedicoLogoAnimada from '@shared/design/MedicoLogoAnimada';
 
 const APPS = [
   'frontend-app', 'calculadoras-app', 'noticias-app', 'dea-app',
@@ -29,6 +32,24 @@ describe.each(APPS)('%s/index.html', (app) => {
     const espera = doc.querySelector('#root > .m360-espera[role="status"]');
     expect(espera).not.toBeNull();
     expect(doc.querySelector('style')?.textContent).toContain('.m360-espera');
+  });
+
+  it('a espera é a logo se montando, igual à da TelaDeEspera', () => {
+    // Cópia literal do que o componente desenha: se a logo mudar, este teste
+    // aponta os index.html que ficaram para trás. As landing pages têm fundo
+    // escuro.
+    const variante = app.startsWith('lp-') ? 'escuro' : 'claro';
+    const logo = renderToStaticMarkup(createElement(MedicoLogoAnimada, {
+      idBase: 'm360-espera', girando: true, width: 200, variante,
+    }));
+    expect(html(app)).toContain(logo);
+    expect(html(app)).not.toContain('m360-espera-giro');
+  });
+
+  it('marca quando a logo começou, para o React continuar dali', () => {
+    const doc = new DOMParser().parseFromString(html(app), 'text/html');
+    const script = doc.querySelector('#root > .m360-espera script');
+    expect(script?.textContent).toBe('window.__m360Inicio=performance.now()');
   });
 
   it('não bloqueia a pintura no CSS do Google Fonts', () => {

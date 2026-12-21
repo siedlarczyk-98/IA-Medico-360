@@ -8,11 +8,19 @@
  * acontecendo. É a primeira coisa que o médico vê ao abrir qualquer seção do
  * Médico 360 dentro da Waid — tinha de ser uma só.
  *
- * As cores vêm dos tokens do app com a cor da marca de reserva (`var(--mint,
- * #aef6c6)`): as notícias não definem essas variáveis, e sem a reserva o
- * spinner ficaria invisível lá.
+ * No lugar de um spinner, a logo se montando; depois de pronta, o "360" segue
+ * dando voltas, para uma espera longa não parecer tela travada. O `index.html`
+ * de cada app desenha a mesma logo antes do JavaScript e marca quando ela
+ * começou (`window.__m360Inicio`); aqui a animação continua dali, e a troca do
+ * HTML estático pelo React não faz a logo recomeçar.
+ *
+ * As cores vêm dos tokens do app com reserva (`var(--fill2, #f5f7f6)`): as
+ * notícias não definem essas variáveis.
  */
 
+import { useState } from 'react';
+import MedicoLogoAnimada, { tempoDesdeAChegada } from '../design/MedicoLogoAnimada';
+import { FONTE } from '../onboarding/estilos';
 import type { FaseIdentidade } from './identidade';
 
 /** O que dizer enquanto o handshake com a Waid acontece. */
@@ -21,6 +29,8 @@ export function mensagemDaIdentidade(fase: FaseIdentidade): string {
 }
 
 export function TelaDeEspera({ mensagem }: { mensagem: string }) {
+  // Medido uma vez: a cada render a logo voltaria no tempo.
+  const [desde] = useState(tempoDesdeAChegada);
   return (
     <div
       role="status"
@@ -28,29 +38,20 @@ export function TelaDeEspera({ mensagem }: { mensagem: string }) {
       style={{
         minHeight: '100vh',
         display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
+        gap: 16,
         background: 'var(--fill2, #f5f7f6)',
+        // Fonte própria: o Radar não define fonte no body, e a tela herdava a
+        // serifada padrão do navegador.
+        fontFamily: FONTE,
       }}
     >
-      <div style={{ textAlign: 'center' }}>
-        <div
-          aria-hidden="true"
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: '50%',
-            border: '3px solid var(--mint, #aef6c6)',
-            borderTopColor: 'var(--green, #00d17d)',
-            animation: 'm360-espera-giro 0.8s linear infinite',
-            margin: '0 auto 16px',
-          }}
-        />
-        <p style={{ margin: 0, fontSize: 'var(--texto-apoio, 14px)', color: 'var(--pen2, #6b7a80)' }}>
-          {mensagem}
-        </p>
-        <style>{'@keyframes m360-espera-giro { to { transform: rotate(360deg); } }'}</style>
-      </div>
+      <MedicoLogoAnimada width={200} girando desde={desde} />
+      <p style={{ margin: 0, fontSize: 'var(--texto-apoio, 14px)', color: 'var(--pen2, #6b7a80)' }}>
+        {mensagem}
+      </p>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import MedicoLogoAnimada, { tempoDesdeAChegada } from '@shared/design/MedicoLogoAnimada';
 import { requestOTP, verifyOTP } from '../api/auth';
 import { setToken } from '../lib/auth';
 
@@ -10,6 +11,9 @@ export function LoginPage() {
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // A logo continua a que a tela de espera vinha montando (ver
+  // `tempoDesdeAChegada`); medido uma vez, para não voltar a cada digitação.
+  const [desdeLogo] = useState(tempoDesdeAChegada);
 
   async function handleEmailSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -58,25 +62,10 @@ export function LoginPage() {
         padding: '40px 36px',
         boxShadow: '0 4px 24px rgba(14,37,45,0.07)',
       }}>
-        {/* Logo / marca */}
+        {/* A logo é o título: o nome acessível vem do `aria-label` dela. */}
         <div style={{ marginBottom: 32, textAlign: 'center' }}>
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 44,
-            height: 44,
-            borderRadius: 12,
-            background: 'var(--mint)',
-            marginBottom: 16,
-          }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"
-                fill="var(--petrol)" />
-            </svg>
-          </div>
-          <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--ink)', marginBottom: 4 }}>
-            Médico 360
+          <h1 style={{ margin: '0 0 14px', lineHeight: 0 }}>
+            <MedicoLogoAnimada width={220} desde={desdeLogo} />
           </h1>
           <p style={{ fontSize: 13, color: 'var(--pen2)', lineHeight: 1.4 }}>
             {step === 'email'

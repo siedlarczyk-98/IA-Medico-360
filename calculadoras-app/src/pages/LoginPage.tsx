@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import MedicoLogoAnimada, { tempoDesdeAChegada } from '@shared/design/MedicoLogoAnimada';
 import { requestOTP, verifyOTP } from '../api/auth';
 import { destinoAposEntrar, setToken } from '../lib/auth';
 
@@ -10,6 +11,9 @@ export function LoginPage() {
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // A logo continua a que a tela de espera vinha montando (ver
+  // `tempoDesdeAChegada`); medido uma vez, para não voltar a cada digitação.
+  const [desdeLogo] = useState(tempoDesdeAChegada);
 
   async function handleEmailSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -59,21 +63,10 @@ export function LoginPage() {
         boxShadow: '0 4px 24px rgba(14,37,45,0.07)',
       }}>
         <div style={{ marginBottom: 32, textAlign: 'center' }}>
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 44,
-            height: 44,
-            borderRadius: 12,
-            background: 'var(--mint)',
-            marginBottom: 16,
-          }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path d="M9 12l2 2 4-4m-5-7H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V9l-5-5z" stroke="var(--petrol)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+          <div style={{ marginBottom: 14, lineHeight: 0 }}>
+            <MedicoLogoAnimada width={200} desde={desdeLogo} />
           </div>
-          <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--ink)', marginBottom: 4 }}>
+          <h1 style={{ fontSize: 18, fontWeight: 700, color: 'var(--ink)', marginBottom: 4 }}>
             Calculadoras Clínicas
           </h1>
           <p style={{ fontSize: 'var(--texto-apoio)', color: 'var(--pen2)', lineHeight: 1.4 }}>

@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type CSSProperties } from "react";
 
 /**
  * Logo Médico 360 com animação de entrada (~2s, toca uma vez).
@@ -17,28 +17,68 @@ import { useId } from "react";
  * - Respeita prefers-reduced-motion (mostra a logo estática).
  * - Para tocar de novo, troque a `key` do componente (ex.: a cada nova consulta).
  */
-type Props = { width?: number | string; className?: string; variante?: "claro" | "escuro" };
+type Props = {
+  width?: number | string;
+  className?: string;
+  variante?: "claro" | "escuro";
+  /**
+   * Para telas de espera: depois de montado, o "360" dá uma volta completa de
+   * tempos em tempos, um dígito depois do outro. Sem isto a logo pronta fica
+   * parada, e uma espera longa parece tela travada.
+   */
+  girando?: boolean;
+  /**
+   * Quantos ms da animação já se passaram. A logo começa a se montar no HTML
+   * estático, antes do JavaScript (ver `tempoDesdeAChegada`); quando o React
+   * assume a tela, ela continua dali em vez de recomeçar.
+   */
+  desde?: number;
+  /** Prefixo fixo dos ids internos, para a versão estática do `index.html`. */
+  idBase?: string;
+};
+
+declare global {
+  interface Window {
+    /** Gravado pelo script inline do `index.html`, junto da logo estática. */
+    __m360Inicio?: number;
+  }
+}
+
+/**
+ * Há quanto tempo a logo estática do `index.html` começou a se montar. Zero
+ * quando não houve logo estática (teste, ou página sem ela).
+ */
+export function tempoDesdeAChegada(): number {
+  if (typeof window === "undefined" || typeof window.__m360Inicio !== "number") return 0;
+  return Math.max(0, performance.now() - window.__m360Inicio);
+}
 
 /** Cor de "Médico" e do arco, por fundo. O verde da marca não muda. */
 const TINTA = { claro: "#0E252D", escuro: "#FDFFF4" } as const;
 
+// Cada peça guarda o próprio atraso em `--a`; o atraso efetivo soma
+// `--m360-dec`, negativo quando a animação deve continuar de onde parou (ver
+// `desde`). Sem `desde`, `--m360-dec` é 0 e tudo é como antes.
 const CSS = `.m360 *{transform-box:fill-box}
 .m360 .rv{mask-type:luminance}
 .m360 .sw{fill:none;stroke:#fff;stroke-width:44;stroke-dasharray:1 1;stroke-dashoffset:1;animation:m360-draw .55s cubic-bezier(.6,0,.2,1) forwards}
-.m360 .sw2{animation-delay:.18s}
+.m360 .sw2{--a:.18s}
 .m360 .bar{transform-origin:50% 100%;transform:scaleY(0);animation:m360-grow .42s cubic-bezier(.3,1.4,.5,1) forwards}
-.m360 .b1{animation-delay:.38s}.m360 .b2{animation-delay:.52s}
+.m360 .b1{--a:.38s}.m360 .b2{--a:.52s}
 .m360 .l{opacity:0;transform:translateY(38px);animation:m360-up .5s cubic-bezier(.2,.9,.3,1.15) forwards}
-.m360 .l1{animation-delay:.66s}.m360 .l2{animation-delay:.74s}.m360 .l3{animation-delay:.82s}.m360 .l4{animation-delay:.90s}.m360 .l5{animation-delay:.98s}
-.m360 .acc{opacity:0;transform-origin:0% 100%;transform:translate(-30px,-40px) rotate(-25deg);animation:m360-acc .45s cubic-bezier(.3,1.5,.5,1) 1.05s forwards}
-.m360 .dot{opacity:0;transform:translateY(-120px);animation:m360-drop .7s 1.1s forwards}
+.m360 .l1{--a:.66s}.m360 .l2{--a:.74s}.m360 .l3{--a:.82s}.m360 .l4{--a:.90s}.m360 .l5{--a:.98s}
+.m360 .acc{--a:1.05s;opacity:0;transform-origin:0% 100%;transform:translate(-30px,-40px) rotate(-25deg);animation:m360-acc .45s cubic-bezier(.3,1.5,.5,1) forwards}
+.m360 .dot{--a:1.1s;opacity:0;transform:translateY(-120px);animation:m360-drop .7s forwards}
 .m360 .n{opacity:0;transform-origin:50% 50%;transform:rotate(-120deg) scale(.4);animation:m360-spin .6s cubic-bezier(.25,1.3,.45,1) forwards}
-.m360 .n1{animation-delay:1.28s}.m360 .n2{animation-delay:1.38s}.m360 .n3{animation-delay:1.48s}
+.m360 .n1{--a:1.28s}.m360 .n2{--a:1.38s}.m360 .n3{--a:1.48s}
+.m360 .sw,.m360 .bar,.m360 .l,.m360 .acc,.m360 .dot,.m360 .n{animation-delay:calc(var(--a,0s) + var(--m360-dec,0s))}
+.m360.girando .n{animation:m360-spin .6s cubic-bezier(.25,1.3,.45,1) forwards,m360-volta 3.2s infinite;animation-delay:calc(var(--a) + var(--m360-dec,0s)),calc(var(--a) + 1.4s + var(--m360-dec,0s))}
 @keyframes m360-draw{to{stroke-dashoffset:0}}
 @keyframes m360-grow{to{transform:scaleY(1)}}
 @keyframes m360-up{to{opacity:1;transform:none}}
 @keyframes m360-acc{to{opacity:1;transform:none}}
 @keyframes m360-spin{to{opacity:1;transform:none}}
+@keyframes m360-volta{0%{transform:rotate(0);animation-timing-function:cubic-bezier(.45,0,.2,1)}30%,100%{transform:rotate(360deg)}}
 @keyframes m360-drop{
  0%{opacity:0;transform:translateY(-120px);animation-timing-function:cubic-bezier(.5,0,1,.5)}
  15%{opacity:1}
@@ -49,18 +89,26 @@ const CSS = `.m360 *{transform-box:fill-box}
  100%{opacity:1;transform:translateY(0)}}
 @media (prefers-reduced-motion:reduce){.m360 *{animation:none!important;opacity:1!important;transform:none!important;stroke-dashoffset:0!important}}`;
 
-export default function MedicoLogoAnimada({ width = 200, className, variante = "claro" }: Props) {
+export default function MedicoLogoAnimada({
+  width = 200, className, variante = "claro", girando = false, desde = 0, idBase,
+}: Props) {
   const tinta = TINTA[variante];
   // Só letras, dígitos, `_` e `-`: o formato do `useId` mudou entre versões do
   // React (`:r0:`, `«r0»`, `_r_0_`), e um caractere fora disso dentro de
   // `url(#…)` quebra a máscara em silêncio — a logo some.
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const gerado = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const uid = idBase ?? gerado;
+  const classes = ["m360", girando ? "girando" : "", className ?? ""].filter(Boolean).join(" ");
+  const deslocamento = desde > 0
+    ? ({ "--m360-dec": `${-Math.round(desde)}ms` } as CSSProperties)
+    : undefined;
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="236 294 1392 214"
       width={width}
-      className={`m360 ${className ?? ""}`}
+      className={classes}
+      style={deslocamento}
       role="img"
       aria-label="Médico 360"
     >
