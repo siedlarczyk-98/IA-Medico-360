@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Conteudo } from './Rotas';
-import { buscarMeusTemas } from './api/news';
+import { adiantarFeed, buscarMeusTemas } from './api/news';
 import { OnboardingGate } from '@shared/onboarding/OnboardingGate';
 import { montarOrigensWaid, temIframe, useIdentidadeWaid } from '@shared/embed/identidade';
 import { useSessaoViva } from '@shared/embed/sessao';
@@ -100,6 +100,8 @@ export default function App() {
       // A tela de escolha só aparece a quem nunca escolheu. Quem decidiu não
       // marcar nada não pode ser reapresentado a ela toda visita — daí o
       // marcador ser "já escolheu", e não "tem temas".
+      // A primeira página do feed sai junto, em vez de esperar os temas (C24).
+      adiantarFeed();
       const temas = await buscarMeusTemas();
 
       // QUEM VEIO POR UM LINK DE DESTAQUE VAI PARA O DESTAQUE, mesmo sendo a
@@ -160,6 +162,7 @@ export default function App() {
   useEffect(() => {
     if (temIframe() || !getToken() || isTokenExpired()) return;
     entrouSemEsperar.current = true;
+    adiantarFeed();
     buscarMeusTemas()
       .then(temas => {
         if (!entrouSemEsperar.current) return;
@@ -215,6 +218,7 @@ export default function App() {
       pedirLogin();
       return;
     }
+    adiantarFeed();
     buscarMeusTemas()
       // Mesma regra de `carregarConteudo`: link de destaque manda no destino.
       .then(temas => setEstado(

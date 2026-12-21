@@ -33,8 +33,10 @@ vi.mock('@shared/onboarding/OnboardingGate', () => ({
   OnboardingGate: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 const buscarMeusTemas = vi.fn();
+const adiantarFeed = vi.fn();
 vi.mock('../../../noticias-app/src/api/news', () => ({
   buscarMeusTemas: () => buscarMeusTemas(),
+  adiantarFeed: () => adiantarFeed(),
 }));
 vi.mock('../../../noticias-app/src/Rotas', () => ({
   Conteudo: ({ temas, aoEditarTemas }: { temas: unknown; aoEditarTemas: () => void }) => (
@@ -58,6 +60,7 @@ beforeEach(() => {
   emIframe.mockReset().mockReturnValue(false);
   estadoDoHandshake.mockReset().mockReturnValue({ fase: 'pedindo', erro: null });
   buscarMeusTemas.mockReset().mockResolvedValue({ ja_escolheu: true });
+  adiantarFeed.mockReset();
 });
 
 it('fora de iframe, com sessão válida, abre o feed sem esperar a Waid', async () => {
@@ -66,6 +69,28 @@ it('fora de iframe, com sessão válida, abre o feed sem esperar a Waid', async 
   render(<App />);
 
   expect(await screen.findByText('FEED')).toBeInTheDocument();
+});
+
+it('pede o feed junto com os temas, e não depois deles', async () => {
+  auth.setToken(tokenDe('medico-1'));
+  buscarMeusTemas.mockReturnValue(new Promise(() => {}));
+
+  render(<App />);
+
+  // Os temas ainda não voltaram, e a primeira página do feed já saiu.
+  await waitFor(() => expect(buscarMeusTemas).toHaveBeenCalled());
+  expect(adiantarFeed).toHaveBeenCalledTimes(1);
+});
+
+it('depois da Waid confirmar quem é, também pede os dois juntos', async () => {
+  emIframe.mockReturnValue(true);
+  buscarMeusTemas.mockReturnValue(new Promise(() => {}));
+  render(<App />);
+
+  act(() => opcoesDoHandshake!.aoAutenticar({ access_token: tokenDe('medico-1') }));
+
+  await waitFor(() => expect(buscarMeusTemas).toHaveBeenCalled());
+  expect(adiantarFeed).toHaveBeenCalledTimes(1);
 });
 
 it('dentro de iframe continua esperando a Waid confirmar quem é', async () => {
