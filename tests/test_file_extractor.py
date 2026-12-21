@@ -154,3 +154,102 @@ def _make_minimal_pdf() -> bytes:
         b"trailer<</Size 4/Root 1 0 R>>\n"
         b"startxref\n0\n%%EOF"
     )
+
+
+# --- C1: extract_pdf libera as páginas e respeita orçamento de tempo ---
+
+
+def _pdf_vetorial(paginas: int, retangulos: int) -> bytes:
+    """PDF pequeno em bytes e pesado para o pdfplumber: cada página tem uma linha
+    de texto e milhares de retângulos (o caso de laudo com gráfico vetorial que
+    nunca atinge o teto de caracteres)."""
+    import zlib
+
+    objs: list[bytes] = [b"<</Type/Catalog/Pages 2 0 R>>"]
+    kids = " ".join(f"{4 + 2 * i} 0 R" for i in range(paginas))
+    objs.append(f"<</Type/Pages/Kids[{kids}]/Count {paginas}>>".encode())
+    objs.append(b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>")
+    for i in range(paginas):
+        rects = "".join(f"{(j * 7) % 600} {(j * 13) % 780} 3 3 re f\n" for j in range(retangulos))
+        stream = zlib.compress(
+            (f"BT /F1 12 Tf 72 720 Td (Pagina {i + 1} do laudo) Tj ET\n" + rects).encode(), 9
+        )
+        objs.append(
+            f"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]"
+            f"/Resources<</Font<</F1 3 0 R>>>>/Contents {5 + 2 * i} 0 R>>".encode()
+        )
+        objs.append(
+            f"<</Length {len(stream)}/Filter/FlateDecode>>stream\n".encode() + stream + b"\nendstream"
+        )
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for n, corpo in enumerate(objs, start=1):
+        offsets.append(len(out))
+        out += f"{n} 0 obj".encode() + corpo + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    for o in offsets:
+        out += f"{o:010d} 00000 n \n".encode()
+    out += f"trailer<</Size {len(objs) + 1}/Root 1 0 R>>\nstartxref\n{xref}\n%%EOF".encode()
+    return bytes(out)
+
+
+def _texto_sem_liberar(content: bytes) -> str:
+    """Referência: o laço antigo, sem flush_cache/close."""
+    import pdfplumber
+
+    with pdfplumber.open(io.BytesIO(content)) as pdf:
+        partes = [p.extract_text().strip() for p in pdf.pages]
+    return "\n\n".join(t for t in partes if t)
+
+
+def test_extract_pdf_libera_paginas_e_mantem_o_texto():
+    import gc
+    import tracemalloc
+
+    from app.services.file_extractor_service import extract_pdf
+
+    pdf = _pdf_vetorial(paginas=8, retangulos=1000)
+
+    def pico(funcao):
+        # Os objetos do pdfplumber têm ciclos: sem coletar antes, o lixo da
+        # medição anterior entra na seguinte.
+        gc.collect()
+        tracemalloc.reset_peak()
+        base = tracemalloc.get_traced_memory()[0]
+        resultado = funcao(pdf)
+        return resultado, tracemalloc.get_traced_memory()[1] - base
+
+    tracemalloc.start()
+    try:
+        referencia, pico_sem_liberar = pico(_texto_sem_liberar)
+        texto, pico_com_liberacao = pico(extract_pdf)
+    finally:
+        tracemalloc.stop()
+
+    assert texto == referencia
+    assert "Pagina 8 do laudo" in texto
+    # Sem liberar, a memória cresce com o número de páginas; liberando, fica na
+    # de uma página. A proporção vale em qualquer SO; o teto absoluto é folgado.
+    assert pico_com_liberacao * 3 < pico_sem_liberar
+    assert pico_com_liberacao < 40 * 1024 * 1024
+
+
+def test_extract_pdf_interrompe_no_orcamento_e_avisa(monkeypatch):
+    from app.services import file_extractor_service as fes
+
+    monkeypatch.setattr(fes, "PDF_ORCAMENTO_SEGUNDOS", 0.0)
+    texto = fes.extract_pdf(_pdf_vetorial(paginas=3, retangulos=10))
+
+    # A primeira página é sempre lida; a partir da segunda, o orçamento já estourou.
+    assert "Pagina 1 do laudo" in texto
+    assert "Pagina 2 do laudo" not in texto
+    assert "lidas só as primeiras 1 páginas" in texto
+    assert fes.aviso_de_extracao(texto, "pdf") == fes.AVISO_PDF_PARCIAL
+
+
+def test_extract_pdf_dentro_do_orcamento_nao_avisa():
+    from app.services import file_extractor_service as fes
+
+    texto = fes.extract_pdf(_pdf_vetorial(paginas=2, retangulos=10))
+    assert fes.aviso_de_extracao(texto, "pdf") is None

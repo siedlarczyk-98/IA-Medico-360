@@ -11,6 +11,7 @@ são arquivos ZIP que poderiam expandir para gigabytes).
 
 import base64
 import io
+import time
 import zipfile
 from uuid import UUID
 
@@ -67,6 +68,20 @@ AVISO_ARQUIVO_VAZIO = (
     "vazio ou protegido."
 )
 
+# Teto de tempo da extração de PDF, conferido entre páginas. Passou dele, o texto
+# lido até ali segue com a marca abaixo e o médico recebe o aviso parcial.
+PDF_ORCAMENTO_SEGUNDOS = 10.0
+
+PDF_EXTRACAO_INTERROMPIDA = (
+    "[... leitura interrompida — PDF muito pesado; lidas só as primeiras {pagina} páginas]"
+)
+_MARCA_EXTRACAO_INTERROMPIDA = "[... leitura interrompida — PDF muito pesado"
+
+AVISO_PDF_PARCIAL = (
+    "Este PDF é muito pesado e só as primeiras páginas foram lidas. Se o trecho "
+    "importante estiver depois, envie só as páginas que interessam."
+)
+
 
 def aviso_de_extracao(texto: str, file_type: str) -> str | None:
     """
@@ -79,10 +94,12 @@ def aviso_de_extracao(texto: str, file_type: str) -> str | None:
     if file_type == "image":
         return None  # imagem não passa por extração de texto
 
-    if texto == PDF_SEM_TEXTO:
+    if texto and texto.startswith(PDF_SEM_TEXTO):
         return AVISO_PDF_ESCANEADO
     if not texto or not texto.strip():
         return AVISO_ARQUIVO_VAZIO
+    if _MARCA_EXTRACAO_INTERROMPIDA in texto:
+        return AVISO_PDF_PARCIAL
     return None
 
 
@@ -240,9 +257,27 @@ def extract_pdf(content: bytes) -> str:
 
     parts: list[str] = []
     acc_len = 0
+    inicio = time.monotonic()
+    interrompido_na_pagina: int | None = None
     with pdfplumber.open(io.BytesIO(content)) as pdf:
-        for page in pdf.pages[:MAX_PDF_PAGES]:
-            text = page.extract_text()
+        for numero, page in enumerate(pdf.pages[:MAX_PDF_PAGES], start=1):
+            # Orçamento de tempo conferido ENTRE páginas: não dá para interromper
+            # uma página no meio, mas impede que um PDF de 100 páginas vetoriais
+            # prenda a thread por minutos.
+            # A primeira página é sempre lida: sem ela o PDF passaria por
+            # digitalizado, e o aviso seria o errado.
+            if numero > 1 and time.monotonic() - inicio >= PDF_ORCAMENTO_SEGUNDOS:
+                interrompido_na_pagina = numero
+                break
+            try:
+                text = page.extract_text()
+            finally:
+                # Sem isto o pdfplumber guarda os objetos de layout de TODAS as
+                # páginas até fechar o arquivo: página com milhares de vetores e
+                # pouco texto nunca atinge o teto de caracteres, e o processo
+                # chegou a 1,9 GB com um PDF de 83 KB (auditoria de 2026-12-21).
+                page.flush_cache()
+                page.close()
             if text and text.strip():
                 stripped = text.strip()
                 parts.append(stripped)
@@ -250,6 +285,8 @@ def extract_pdf(content: bytes) -> str:
                 if acc_len > MAX_EXTRACTED_CHARS:
                     break
     joined = "\n\n".join(parts) if parts else PDF_SEM_TEXTO
+    if interrompido_na_pagina is not None:
+        joined += "\n\n" + PDF_EXTRACAO_INTERROMPIDA.format(pagina=interrompido_na_pagina - 1)
     return _truncate(joined)
 
 

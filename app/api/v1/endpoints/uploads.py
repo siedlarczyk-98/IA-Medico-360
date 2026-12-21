@@ -32,6 +32,18 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/uploads", tags=["Uploads"])
 
+# No máximo duas extrações de documento ao mesmo tempo por processo. Sem isto, o
+# pool padrão do anyio (40 threads) deixa dez PDFs pesados somarem a memória de
+# cada um. Criado na primeira chamada para nascer dentro do event loop.
+_LIMITE_EXTRACAO: anyio.CapacityLimiter | None = None
+
+
+def _limite_extracao() -> anyio.CapacityLimiter:
+    global _LIMITE_EXTRACAO
+    if _LIMITE_EXTRACAO is None:
+        _LIMITE_EXTRACAO = anyio.CapacityLimiter(2)
+    return _LIMITE_EXTRACAO
+
 
 class ExtractResponse(BaseModel):
     file_id: UUID
@@ -113,11 +125,11 @@ async def extract_file(
     # bloquear o event loop.
     try:
         if file_kind == "pdf":
-            text = await anyio.to_thread.run_sync(extract_pdf, content)
+            text = await anyio.to_thread.run_sync(extract_pdf, content, limiter=_limite_extracao())
         elif file_kind == "docx":
-            text = await anyio.to_thread.run_sync(extract_docx, content)
+            text = await anyio.to_thread.run_sync(extract_docx, content, limiter=_limite_extracao())
         elif file_kind == "xlsx":
-            text = await anyio.to_thread.run_sync(extract_excel, content)
+            text = await anyio.to_thread.run_sync(extract_excel, content, limiter=_limite_extracao())
         else:
             img = await extract_image(content, content_type)
             text = img["description"]
