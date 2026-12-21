@@ -112,7 +112,10 @@ class AgregadorService:
                     tokens_in=data.get("tokens_in"),
                     tokens_out=data.get("tokens_out"),
                     cost_usd=cost,
-                    extra_metadata={"citations": citations} if citations else None,
+                    extra_metadata={
+                        **({"citations": citations} if citations else {}),
+                        **({"truncada": True} if data.get("truncada") else {}),
+                    } or None,
                     is_fallback=False,
                 )
                 ir_by_model[model_id] = ir
@@ -176,6 +179,8 @@ class AgregadorService:
                             if existing_citations:
                                 meta["citations"] = existing_citations
                             meta["pubmed"] = pubmed_schema.model_dump()
+                            if collected[mid].get("truncada"):
+                                meta["truncada"] = True
                             ir_by_model[mid].extra_metadata = meta
 
             response_texts = [d.get("text", "") for d in collected.values() if d.get("text")]

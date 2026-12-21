@@ -27,6 +27,7 @@ from app.models.models import (
     ModelPricing,
     PharmaAlert,
 )
+from app.services import resposta_truncada
 from app.services.integracoes.ai_providers import get_provider_by_type
 from app.services.orquestrador_modes import (
     FALLBACK_MODELS,
@@ -108,12 +109,16 @@ async def _pos_processar_em_background(
                 pos.classification, pos.medications, pos.pubmed,
             )
 
-            # Referências junto da resposta, para sobreviverem ao reload.
-            ir.extra_metadata = build_response_metadata(
-                pubmed=pubmed,
-                citations=citations,
-                tool_usage=tool_usage,
-            )
+            # Referências junto da resposta, para sobreviverem ao reload. Soma
+            # ao que já foi gravado junto com a resposta (a marca de corte).
+            ir.extra_metadata = {
+                **(ir.extra_metadata or {}),
+                **(build_response_metadata(
+                    pubmed=pubmed,
+                    citations=citations,
+                    tool_usage=tool_usage,
+                ) or {}),
+            } or None
 
             # Reatribuição, e não mutação in-place: a coluna é JSON comum, sem
             # MutableDict, e um `audit.metadata_[...] = x` não marcaria o objeto
@@ -395,6 +400,9 @@ class OrquestradorService:
                 cost_usd=cost,
                 is_fallback=agent_response.get("is_fallback", False),
                 error_message=agent_response.get("error"),
+                extra_metadata=build_response_metadata(
+                    truncada=bool(agent_response.get("truncada"))
+                ),
             )
             self.db.add(ir)
 
@@ -553,7 +561,10 @@ class OrquestradorService:
                 model_id, prompt, system_prompt=system_prompt, temperature=temperature, image_content=image_content, history=history
             )
             return {
-                "text": response.text,
+                "text": resposta_truncada.com_aviso(
+                    response.text, response.truncado, modelo=model_id, onde=f"query:{mode}"
+                ),
+                "truncada": response.truncado,
                 "model_id": model_id,
                 "tokens_in": response.tokens_in,
                 "tokens_out": response.tokens_out,
@@ -612,7 +623,10 @@ class OrquestradorService:
                     image_content=image_content,
                 )
                 return {
-                    "text": response.text,
+                    "text": resposta_truncada.com_aviso(
+                        response.text, response.truncado, modelo=fallback_model, onde=f"fallback:{mode}"
+                    ),
+                    "truncada": response.truncado,
                     "model_id": fallback_model,
                     "tokens_in": response.tokens_in,
                     "tokens_out": response.tokens_out,

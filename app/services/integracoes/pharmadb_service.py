@@ -328,7 +328,13 @@ async def _limpar_secoes_bula(nome: str, secoes: dict[str, str]) -> str:
             timeout=20,
         )
         resp.raise_for_status()
-        return resp.json()["content"][0]["text"].strip()
+        data = resp.json()
+        if data.get("stop_reason") == "max_tokens":
+            # Bula pela metade é pior que bula sem formatação: a seção cortada
+            # pode ser a de contraindicações (C21 do plano-correcoes-2).
+            logger.warning("Limpeza da bula de %s cortada pelo limite de tokens; usando o texto bruto", nome)
+            return secoes_texto
+        return data["content"][0]["text"].strip()
     except Exception as e:
         logger.warning(f"Falha ao limpar bula via LLM: {e}")
         # fallback: retorna texto bruto concatenado

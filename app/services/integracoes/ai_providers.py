@@ -63,6 +63,15 @@ def _citacoes_perplexity(data: dict) -> list[Citacao] | None:
     return None
 
 
+def _responses_cortada(data: dict) -> bool:
+    """Responses API da OpenAI: cortada por limite de tokens.
+
+    `incomplete` também sai por filtro de conteúdo; só o corte de tamanho conta.
+    """
+    detalhes = data.get("incomplete_details") or {}
+    return data.get("status") == "incomplete" and detalhes.get("reason") == "max_output_tokens"
+
+
 @dataclass
 class ProviderResponse:
     """Resposta padronizada de qualquer provider."""
@@ -87,6 +96,9 @@ class ProviderResponse:
     # uma tabela de preços que muda, e um custo calculado com a tabela errada
     # é pior que um custo não calculado, porque parece certo.
     tool_usage: dict | None = None
+    # O modelo parou por limite de tokens, e não porque terminou. Quem mostra a
+    # resposta ao médico anexa o aviso: ver `app/services/resposta_truncada.py`.
+    truncado: bool = False
 
 
 @dataclass
@@ -100,6 +112,8 @@ class StreamToken:
     search_cost_usd: float = 0.0
     # Ver `ProviderResponse.tool_usage`. Só vem no token final (`done=True`).
     tool_usage: dict | None = None
+    # Ver `ProviderResponse.truncado`. Só vem no token final (`done=True`).
+    truncado: bool = False
 
 
 def normalize_images(image_content: dict | list | None) -> list[dict]:
@@ -288,6 +302,7 @@ class AnthropicProvider(BaseProvider):
                 model_id=model_id,
                 provider="Anthropic",
                 citations=citations,
+                truncado=data.get("stop_reason") == "max_tokens",
             )
             _set_llm_output(span, result.text, result.tokens_in, result.tokens_out)
             return result
@@ -356,6 +371,7 @@ class AnthropicProvider(BaseProvider):
                             tokens_out=usage.get("output_tokens"),
                             citations=citations or None,
                             search_cost_usd=WEB_SEARCH_COST_USD["anthropic"] if web_search else 0.0,
+                            truncado=event.get("delta", {}).get("stop_reason") == "max_tokens",
                         )
                         if span:
                             _set_llm_output(span, "".join(full_text), token.tokens_in, token.tokens_out)
@@ -465,6 +481,7 @@ class OpenAIProvider(BaseProvider):
                     model_id=model_id,
                     provider="OpenAI",
                     citations=citations,
+                    truncado=_responses_cortada(data),
                 )
                 _set_llm_output(span, result.text, result.tokens_in, result.tokens_out)
                 return result
@@ -496,6 +513,7 @@ class OpenAIProvider(BaseProvider):
                 tokens_out=usage.get("completion_tokens"),
                 model_id=model_id,
                 provider="OpenAI",
+                truncado=choice.get("finish_reason") == "length",
             )
             _set_llm_output(span, result.text, result.tokens_in, result.tokens_out)
             return result
@@ -529,6 +547,7 @@ class OpenAIProvider(BaseProvider):
                     response.raise_for_status()
                     tokens_in: int | None = None
                     tokens_out: int | None = None
+                    truncado = False
                     citations: list[Citacao] = []
                     async for line in response.aiter_lines():
                         if not line.startswith("data: "):
@@ -544,8 +563,11 @@ class OpenAIProvider(BaseProvider):
                             yield StreamToken(delta=text)
                         elif etype == "response.output_item.added":
                             pass
-                        elif etype == "response.completed":
+                        elif etype in ("response.completed", "response.incomplete"):
+                            # Cortada por limite, a resposta termina em
+                            # `response.incomplete`, e não em `completed`.
                             resp_data = event.get("response", {})
+                            truncado = _responses_cortada(resp_data)
                             usage = resp_data.get("usage", {})
                             tokens_in = usage.get("input_tokens")
                             tokens_out = usage.get("output_tokens")
@@ -557,7 +579,7 @@ class OpenAIProvider(BaseProvider):
                                         cit = criar_citacao(ann.get("url"), ann.get("title"))
                                         if cit is not None:
                                             citations.append(cit)
-                token = StreamToken(delta="", done=True, tokens_in=tokens_in, tokens_out=tokens_out, citations=citations or None, search_cost_usd=WEB_SEARCH_COST_USD["openai"])
+                token = StreamToken(delta="", done=True, tokens_in=tokens_in, tokens_out=tokens_out, citations=citations or None, search_cost_usd=WEB_SEARCH_COST_USD["openai"], truncado=truncado)
                 if span:
                     _set_llm_output(span, "".join(full_text), token.tokens_in, token.tokens_out)
                     span.end()
@@ -588,12 +610,13 @@ class OpenAIProvider(BaseProvider):
                 response.raise_for_status()
                 tokens_in = None
                 tokens_out = None
+                truncado = False
                 async for line in response.aiter_lines():
                     if not line.startswith("data: "):
                         continue
                     payload = line[6:]
                     if payload == "[DONE]":
-                        token = StreamToken(delta="", done=True, tokens_in=tokens_in, tokens_out=tokens_out)
+                        token = StreamToken(delta="", done=True, tokens_in=tokens_in, tokens_out=tokens_out, truncado=truncado)
                         if span:
                             _set_llm_output(span, "".join(full_text), token.tokens_in, token.tokens_out)
                             span.end()
@@ -607,6 +630,8 @@ class OpenAIProvider(BaseProvider):
                         tokens_out = usage.get("completion_tokens")
                     choices = event.get("choices", [])
                     if choices:
+                        if choices[0].get("finish_reason") == "length":
+                            truncado = True
                         delta = choices[0].get("delta", {})
                         content = delta.get("content", "")
                         if content:
@@ -671,7 +696,9 @@ class GeminiProvider(BaseProvider):
             resp.raise_for_status()
             data = resp.json()
             candidate = data["candidates"][0]
-            text = candidate["content"]["parts"][0]["text"]
+            # Sem `parts` quando o limite acabou antes do primeiro texto (o
+            # raciocínio do modelo também consome `maxOutputTokens`).
+            text = "".join(p.get("text", "") for p in candidate.get("content", {}).get("parts", []))
             citations: list[Citacao] | None = None
             if web_search:
                 chunks = (
@@ -694,6 +721,7 @@ class GeminiProvider(BaseProvider):
                 model_id=model_id,
                 provider="Google",
                 citations=citations,
+                truncado=candidate.get("finishReason") == "MAX_TOKENS",
             )
             _set_llm_output(span, result.text, result.tokens_in, result.tokens_out)
             return result
@@ -752,6 +780,7 @@ class GeminiProvider(BaseProvider):
                                 tokens_out=usage.get("candidatesTokenCount"),
                                 citations=citations or None,
                                 search_cost_usd=WEB_SEARCH_COST_USD["google"] if web_search else 0.0,
+                                truncado=finish == "MAX_TOKENS",
                             )
                             if span:
                                 _set_llm_output(span, "".join(full_text), token.tokens_in, token.tokens_out)
@@ -837,6 +866,7 @@ class PerplexityProvider(BaseProvider):
                 model_id=model_id,
                 provider="Perplexity",
                 citations=citations,
+                truncado=choice.get("finish_reason") == "length",
             )
             _set_llm_output(span, result.text, result.tokens_in, result.tokens_out)
             return result
@@ -873,6 +903,7 @@ class PerplexityProvider(BaseProvider):
         tokens_in = None
         tokens_out = None
         citations = None
+        truncado = False
 
         try:
             async with client.stream(
@@ -919,6 +950,8 @@ class PerplexityProvider(BaseProvider):
 
                     choices = event.get("choices", [])
                     if choices:
+                        if choices[0].get("finish_reason") == "length":
+                            truncado = True
                         content = choices[0].get("delta", {}).get("content", "")
                         if content:
                             full_text.append(content)
@@ -940,6 +973,7 @@ class PerplexityProvider(BaseProvider):
                 tokens_in=tokens_in,
                 tokens_out=tokens_out,
                 citations=citations,
+                truncado=truncado,
             )
             if span:
                 _set_llm_output(span, "".join(full_text), tokens_in, tokens_out)
@@ -1064,6 +1098,7 @@ class MaritacaProvider(BaseProvider):
                 model_id=model_id,
                 provider="Maritaca",
                 tool_usage=self._extrair_uso_de_ferramentas(usage) if data_ocean else None,
+                truncado=choice.get("finish_reason") == "length",
             )
             _set_llm_output(span, result.text, result.tokens_in, result.tokens_out)
             return result
@@ -1114,6 +1149,7 @@ class MaritacaProvider(BaseProvider):
                 tokens_in=response.tokens_in,
                 tokens_out=response.tokens_out,
                 tool_usage=response.tool_usage,
+                truncado=response.truncado,
             )
             if span:
                 _set_llm_output(span, response.text, response.tokens_in, response.tokens_out)

@@ -11,6 +11,7 @@ são arquivos ZIP que poderiam expandir para gigabytes).
 
 import base64
 import io
+import logging
 import time
 import zipfile
 from uuid import UUID
@@ -25,6 +26,7 @@ from app.middleware.dlp import sanitize_prompt_async
 from app.models.models import FileExtraction
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 ALLOWED_CONTENT_TYPES: dict[str, str] = {
     "application/pdf": "pdf",
@@ -368,6 +370,14 @@ def extract_excel(content: bytes) -> str:
 # (ver `pricing.get_model_pricing`).
 MODELO_DESCRICAO_IMAGEM = "claude-haiku-4-5"
 
+# Anexado à descrição cortada pelo limite de tokens (C21 do plano-correcoes-2).
+# A descrição substitui a imagem para os modelos sem visão: sem o aviso, um
+# exame com metade dos itens parece o exame inteiro.
+AVISO_DESCRICAO_CORTADA = (
+    "\n\n(Descrição interrompida pelo limite de tamanho: pode faltar parte do "
+    "conteúdo da imagem.)"
+)
+
 
 async def extract_image(content: bytes, media_type: str) -> dict:
     """
@@ -421,6 +431,9 @@ async def extract_image(content: bytes, media_type: str) -> dict:
     resp.raise_for_status()
     data = resp.json()
     description = data["content"][0]["text"]
+    if data.get("stop_reason") == "max_tokens":
+        logger.warning("Descrição de imagem cortada pelo limite de tokens")
+        description += AVISO_DESCRICAO_CORTADA
     # DLP: a descrição vira fallback_text injetado em providers sem visão (ex.: Perplexity),
     # fora do fluxo de sanitização do prompt — então sanitizamos aqui.
     description = (await sanitize_prompt_async(description)).sanitized_text

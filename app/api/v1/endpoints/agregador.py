@@ -28,6 +28,7 @@ from app.schemas.agregador import (
     AgregadorRequest,
     AIModelDisplay,
 )
+from app.services import resposta_truncada
 from app.services.agregador_service import AgregadorService
 from app.services.file_extractor_service import resolve_file_context
 from app.services.integracoes.ai_providers import get_provider_by_type
@@ -184,6 +185,16 @@ async def agregador_stream(
                                 "data": json.dumps({"model_id": mid, "delta": token.delta}),
                             })
                         if token.done:
+                            # Cortada pelo limite de tokens: o aviso sai como
+                            # mais um pedaço do texto deste modelo (C21).
+                            collected[mid]["truncada"] = token.truncado
+                            if token.truncado:
+                                aviso = resposta_truncada.com_aviso("", True, modelo=mid, onde="agregador")
+                                collected[mid]["text"] += aviso
+                                await shared_q.put({
+                                    "event": "delta",
+                                    "data": json.dumps({"model_id": mid, "delta": aviso}),
+                                })
                             collected[mid]["tokens_in"] = token.tokens_in
                             collected[mid]["tokens_out"] = token.tokens_out
                             # Serializado já aqui: `collected` vai para o JSONB
