@@ -84,16 +84,30 @@ export function hospedadoNaWaid(): boolean {
  * segunda chamada acharia a marca da primeira.
  */
 export function reservarReentradaPelaWaid(): boolean {
-  if (!hospedadoNaWaid()) return false;
+  if (!podeReentrarPelaWaid()) return false;
   try {
-    const ultima = Number(sessionStorage.getItem(CHAVE_REENTRADA) ?? 0);
-    if (Date.now() - ultima < JANELA_REENTRADA_MS) return false;
     sessionStorage.setItem(CHAVE_REENTRADA, String(Date.now()));
   } catch {
     // Sem sessionStorage não há como travar o laço; melhor o login do que girar.
     return false;
   }
   return true;
+}
+
+/**
+ * A mesma pergunta de `reservarReentradaPelaWaid`, SEM gravar a marca: pode ser
+ * chamada no render. Quem for de fato entrar pela Waid ainda chama
+ * `reservarReentradaPelaWaid` num efeito.
+ */
+export function podeReentrarPelaWaid(): boolean {
+  if (!hospedadoNaWaid()) return false;
+  try {
+    const ultima = Number(sessionStorage.getItem(CHAVE_REENTRADA) ?? 0);
+    return Date.now() - ultima >= JANELA_REENTRADA_MS;
+  } catch {
+    // Sem sessionStorage não há como travar o laço; melhor o login do que girar.
+    return false;
+  }
 }
 
 interface OpcoesSessaoViva {

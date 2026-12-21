@@ -86,7 +86,7 @@ function SidebarComponent({ activeId, onNew, onSelect, open, onToggle, usageTick
     setShowBulkFolderPicker(false);
   }, []);
   const {
-    folders, groups, convsByFolder, pastaRecemCriadaId,
+    folders, groups, convsByFolder, pastaRecemCriadaId, carregandoConversas,
     criarPasta, atualizarPasta, moverVarias,
     handleMoveConv, handleRenameConversation, handleRenameFolder, handleDeleteFolder,
   } = useConversasEPastas({ activeId, onNew, onBulkMoved: limparSelecao });
@@ -458,8 +458,11 @@ function SidebarComponent({ activeId, onNew, onSelect, open, onToggle, usageTick
           <DropZoneNoPasta onDrop={() => handleDrop(null)} />
         )}
 
-        {/* Grupos por data */}
-        {groups.length === 0 && folders.length === 0 ? (
+        {/* Grupos por data. Enquanto a lista não chega, esqueleto: antes a
+            barra dizia "Nenhuma consulta anterior" a quem tinha várias (C24). */}
+        {carregandoConversas ? (
+          <EsqueletoConversas />
+        ) : groups.length === 0 && folders.length === 0 ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 80 }}>
             <p style={{ fontSize: 'var(--texto-apoio)', color: 'var(--pen3)', textAlign: 'center', padding: '0 16px' }}>
               Nenhuma consulta anterior
@@ -733,3 +736,16 @@ function SidebarComponent({ activeId, onNew, onSelect, open, onToggle, usageTick
 }
 
 export const Sidebar = memo(SidebarComponent);
+
+function EsqueletoConversas() {
+  return (
+    <div aria-busy="true" aria-label="Carregando conversas">
+      {[72, 58, 80, 64, 50, 70].map((w, i) => (
+        <div key={i} className="sb-sk-linha">
+          <div className="sb-sk" style={{ width: `${w}%`, height: 14 }} />
+          <div className="sb-sk" style={{ width: '28%', height: 10 }} />
+        </div>
+      ))}
+    </div>
+  );
+}

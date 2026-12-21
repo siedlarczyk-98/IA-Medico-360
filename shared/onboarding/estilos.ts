@@ -30,10 +30,11 @@ export const CORES = {
 } as const;
 
 // A fonte do produto, com as dos outros apps como degraus antes do fallback do
-// sistema: o `noticias-app` carrega 'Just Sans', o `frontend-app` carrega
-// 'Plus Jakarta Sans'. A que estiver disponível ganha.
+// sistema. Os apps trazem 'Plus Jakarta Sans Variable' no bundle
+// (`@fontsource-variable`, C23); o nome sem "Variable" vale para quem a tiver
+// instalada. A que estiver disponível ganha.
 export const FONTE =
-  "'Plus Jakarta Sans', 'Just Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
+  "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Just Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 export const fundo: CSSProperties = {
   // `100dvh` em vez de `100vh`: no iPhone dentro do iframe do LMS, a barra do

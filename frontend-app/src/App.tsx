@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { OnboardingGate } from '@shared/onboarding/OnboardingGate';
 import { hospedadoNaWaid } from '@shared/embed/sessao';
+import { TelaDeEspera } from '@shared/embed/TelaDeEspera';
 import { consumirRetomada, getToken, isAuthenticated, isTokenExpired, sessaoExpirou, setToken } from './lib/auth';
 import { useSessaoViva } from './lib/useSessaoViva';
 import { alterarRascunho, lerRascunho } from './chat/rascunho';
@@ -81,7 +82,7 @@ function MainApp() {
   }, [handleSelectConversation]);
   const layout = useLayout();
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<TelaDeEspera mensagem="Carregando…" />}>
       {layout === 'mobile' ? <MobileShell chat={chat} /> : <DesktopShell chat={chat} />}
     </Suspense>
   );
@@ -89,7 +90,7 @@ function MainApp() {
 
 function App() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<TelaDeEspera mensagem="Carregando…" />}>
       <Routes>
         <Route path="/cadastro" element={<RegisterPage />} />
         <Route path="/login" element={<LoginPage />} />

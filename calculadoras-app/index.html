@@ -4,12 +4,27 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Calculadoras Clínicas — Médico 360</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <!-- Abre a conexão com a API (DNS, TLS) enquanto o bundle ainda chega
+         (C23). O endereço vem do VITE_API_URL, trocado pelo Vite no build. -->
+    <link rel="preconnect" href="%VITE_API_URL%" crossorigin="use-credentials" />
+    <!-- Primeiro desenho sem JavaScript (C23 do plano-correcoes-2). Dentro da
+         Waid o iframe ficava branco até o bundle chegar; isto aparece assim que
+         o HTML chega e o React o substitui ao montar. Mesmo desenho da
+         `shared/embed/TelaDeEspera`, para a troca não piscar. -->
+    <style>
+      body{margin:0}
+      .m360-espera{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;margin:0;background:#f5f7f6;font:14px system-ui,-apple-system,'Segoe UI',sans-serif;color:#6b7a80}
+      .m360-espera-giro{width:36px;height:36px;box-sizing:border-box;border-radius:50%;border:3px solid #aef6c6;border-top-color:#00d17d;animation:m360-espera-giro .8s linear infinite}
+      @keyframes m360-espera-giro{to{transform:rotate(360deg)}}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="m360-espera" role="status" aria-live="polite">
+        <div class="m360-espera-giro" aria-hidden="true"></div>
+        <p style="margin:0">Carregando…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

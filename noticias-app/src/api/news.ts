@@ -131,7 +131,40 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export function buscarFeed(limite = 30, todos = false): Promise<Feed> {
+  if (limite === PRIMEIRA_PAGINA && !todos) {
+    const adiantado = consumirFeedAdiantado();
+    if (adiantado) return adiantado;
+  }
   return request<Feed>(`/news/highlights?limite=${limite}&todos=${todos}`);
+}
+
+// ── Primeira página do feed adiantada (C24 do plano-correcoes-2) ────────────
+//
+// O app buscava os temas do médico, esperava, e só então montava o feed e
+// pedia os destaques: duas idas ao servidor em fila. `adiantarFeed` dispara a
+// primeira página (30, "Para você") junto com os temas, e o feed, ao montar,
+// recebe essa mesma busca.
+//
+// Vale UMA vez e por pouco tempo: se o médico foi primeiro à escolha de temas,
+// o feed pedido antes já não é o dele quando voltar.
+
+const PRIMEIRA_PAGINA = 30;
+const VALIDADE_ADIANTADO_MS = 30_000;
+let feedAdiantado: { promessa: Promise<Feed>; em: number } | null = null;
+
+export function adiantarFeed(): void {
+  const promessa = request<Feed>(`/news/highlights?limite=${PRIMEIRA_PAGINA}&todos=false`);
+  // Ninguém pode estar esperando ainda: sem isto, uma falha antes de o feed
+  // montar vira rejeição solta. Quem consumir recebe a promessa original.
+  promessa.catch(() => {});
+  feedAdiantado = { promessa, em: Date.now() };
+}
+
+function consumirFeedAdiantado(): Promise<Feed> | null {
+  const adiantado = feedAdiantado;
+  feedAdiantado = null;
+  if (!adiantado || Date.now() - adiantado.em > VALIDADE_ADIANTADO_MS) return null;
+  return adiantado.promessa;
 }
 
 export function buscarArtigo(id: number): Promise<ArticleDetail> {
@@ -143,6 +176,8 @@ export function buscarMeusTemas(): Promise<MeusTemas> {
 }
 
 export function salvarMeusTemas(topicIds: string[]): Promise<MeusTemas> {
+  // Temas novos, feed novo: o adiantado foi pedido com os antigos.
+  feedAdiantado = null;
   return request<MeusTemas>('/news/me/topics', {
     method: 'PUT',
     body: JSON.stringify({ topic_ids: topicIds }),

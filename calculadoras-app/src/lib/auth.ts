@@ -115,12 +115,17 @@ export function sessaoExpirou(): void {
   // o que impede os dados do paciente de aparecerem para outro médico na volta.
   guardarFormulariosAbertos(getTokenPayload()?.sub);
   clearToken();
+  guardarDestino(pathname + search);
+  window.location.replace(reservarReentradaPelaWaid() ? '/embed-auth' : '/login');
+}
+
+/** Guarda a tela pedida, para `destinoAposEntrar` voltar a ela. */
+export function guardarDestino(caminho: string): void {
   try {
-    sessionStorage.setItem(DESTINO_KEY, pathname + search);
+    sessionStorage.setItem(DESTINO_KEY, caminho);
   } catch {
     /* sem sessionStorage volta para a lista, que também serve */
   }
-  window.location.replace(reservarReentradaPelaWaid() ? '/embed-auth' : '/login');
 }
 
 /** Chamado por quem faz `fetch` com o token: 401 é sessão que acabou. */

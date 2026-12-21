@@ -35,6 +35,14 @@ const WAID_ORIGIN = import.meta.env.VITE_WAID_ORIGIN ?? 'https://www.medico360.a
  */
 const ORIGENS_WAID = montarOrigensWaid(WAID_ORIGIN)
 
+/**
+ * Quanto o formulário espera pela identidade antes de liberar (C24 do
+ * plano-correcoes-2). O handshake tem teto de 30 s, e no app nativo sem
+ * resposta o lead ficava esse tempo todo no esqueleto. Se a identidade chegar
+ * depois, ela ainda entra no envio: `getLead` é lido na hora de enviar.
+ */
+export const ESPERA_MAXIMA_IDENTIDADE_MS = 4_000
+
 export interface Lead {
   email?: string
   name?: string
@@ -55,6 +63,26 @@ export function getLead(): Lead {
   return leadAtual
 }
 
+export type StatusFormulario = 'checking' | 'idle' | 'sending' | 'done'
+
+/**
+ * O status do formulário depois de conferir se este e-mail já respondeu.
+ *
+ * Com a liberação em 4 s, a identidade pode chegar com o formulário já aberto,
+ * sendo preenchido, ou até já enviado. A conferência só pode tirar do
+ * esqueleto, ou mostrar "você já respondeu" a quem está preenchendo; nunca
+ * desfazer um envio em curso ou concluído. `jaRespondeu` nulo é a conferência
+ * que falhou ou não aconteceu (sem e-mail).
+ */
+export function statusAposConferir(
+  atual: StatusFormulario,
+  jaRespondeu: boolean | null,
+): StatusFormulario {
+  if (atual === 'checking') return jaRespondeu ? 'done' : 'idle'
+  if (atual === 'idle' && jaRespondeu) return 'done'
+  return atual
+}
+
 /** Resolve a identidade uma vez, no carregamento da página. */
 export function useLead(): { lead: Lead; pronto: boolean } {
   const [lead, setLead] = useState<Lead>(leadAtual)
@@ -69,6 +97,11 @@ export function useLead(): { lead: Lead; pronto: boolean } {
       setPronto(true)
     },
   })
+
+  useEffect(() => {
+    const libera = setTimeout(() => setPronto(true), ESPERA_MAXIMA_IDENTIDADE_MS)
+    return () => clearTimeout(libera)
+  }, [])
 
   useEffect(() => {
     // Erro aqui não é erro para o usuário: seguimos sem identidade e o

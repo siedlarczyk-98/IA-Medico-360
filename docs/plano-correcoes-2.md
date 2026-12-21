@@ -485,6 +485,8 @@ cinco chamadas diretas enviam): decidir com um teste de rede real
 **Verificar.** Build de cada app; homologar dentro da Waid que o spinner aparece
 antes do JavaScript.
 
+**Estado:** feito no código; falta homologar dentro da Waid. Espera (spinner e "Carregando…") com CSS inline dentro de `#root` nos sete `index.html`, fundo escuro nas LPs; `TelaDeEspera` nos dois `Suspense` do chat. Fonte por `@fontsource-variable/plus-jakarta-sans` (pilhas começam por 'Plus Jakarta Sans Variable'). Preconnect com `%VITE_API_URL%`, `use-credentials` nas calculadoras (que mandam cookie). Sete builds e os Dockerfiles conferidos; `frontend-app/src/test/primeiro-desenho.test.ts` trava os três pontos.
+
 ### C24 — Esperas e idas ao servidor desnecessárias · P · código
 
 - `noticias-app/src/App.tsx:123-178`: com token válido fora de iframe, entrar na
@@ -500,6 +502,8 @@ antes do JavaScript.
 
 **Não fazer.** Herdar sessão guardada DENTRO de iframe: a regra atual é
 deliberada.
+
+**Estado:** feito no código; falta homologar dentro da Waid. Notícias: fora de iframe com sessão válida entra na hora, e o handshake segue em segundo plano (mesmo médico só troca o token; outro médico recarrega). Dentro de iframe, nada muda. Calculadoras: sem token e dentro da Waid vão direto ao `/embed-auth` pelo roteador, respeitando a trava de reentrada (`podeReentrarPelaWaid`, novo em `shared/embed/sessao`). Barra lateral do desktop com esqueleto. Notícias pedem temas e a primeira página do feed juntos (`adiantarFeed`, vale uma vez, 30 s). LPs liberam o formulário em 4 s; a identidade que chega depois entra no envio e na conferência de "já respondeu", sem desfazer envio.
 
 **Portão da Fase 2:** homologação na tela dos itens C10, C12, C23 e C24 dentro
 da Waid e por link de e-mail; um digest real conferido sem repetição.
