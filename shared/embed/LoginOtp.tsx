@@ -27,6 +27,7 @@
 
 import { useState } from 'react';
 
+import MedicoLogoAnimada, { tempoDesdeAChegada } from '../design/MedicoLogoAnimada';
 import * as s from '../onboarding/estilos';
 
 interface Props {
@@ -60,6 +61,9 @@ export function LoginOtp({ apiBase, titulo, aoAutenticar, aviso }: Props) {
   const [codigo, setCodigo] = useState('');
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
+  // A logo continua a que a tela de espera vinha montando (ver
+  // `tempoDesdeAChegada`); medido uma vez, para não voltar a cada digitação.
+  const [desdeLogo] = useState(tempoDesdeAChegada);
 
   async function pedirCodigo(e: React.FormEvent) {
     e.preventDefault();
@@ -103,6 +107,9 @@ export function LoginOtp({ apiBase, titulo, aoAutenticar, aviso }: Props) {
       <style>{s.CSS_GLOBAL}</style>
 
       <form className="m360-ob-cartao" style={s.cartao} onSubmit={naEtapaEmail ? pedirCodigo : conferirCodigo}>
+        <div style={{ marginBottom: 18, lineHeight: 0 }}>
+          <MedicoLogoAnimada width={180} desde={desdeLogo} />
+        </div>
         <h1 style={s.titulo}>{titulo}</h1>
         <p style={s.subtitulo}>
           {naEtapaEmail
