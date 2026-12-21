@@ -58,7 +58,7 @@ async def test_envio_que_falha_nao_queima_os_artigos(db, user_factory, monkeypat
 
     original = news_digest_service.email_service.send_news_digest
 
-    async def _falha(*_):
+    async def _falha(*_, **__):
         raise TimeoutError("SendGrid não respondeu")
 
     monkeypatch.setattr(news_digest_service.email_service, "send_news_digest", _falha)

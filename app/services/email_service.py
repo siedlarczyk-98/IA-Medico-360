@@ -10,7 +10,7 @@ import asyncio
 import logging
 
 from app.core.config import get_settings
-from app.services import email_templates
+from app.services import email_templates, news_descadastro
 
 logger = logging.getLogger(__name__)
 
@@ -21,12 +21,14 @@ logger = logging.getLogger(__name__)
 TIMEOUT_SENDGRID_SEGUNDOS = 30
 
 
-async def _enviar(to_email: str, assunto: str, texto: str, html: str) -> None:
+async def _enviar(
+    to_email: str, assunto: str, texto: str, html: str, *, cabecalhos: dict | None = None
+) -> None:
     """O SendGrid é síncrono; vai para uma thread para não travar o event loop."""
     settings = get_settings()
 
     import sendgrid
-    from sendgrid.helpers.mail import Mail
+    from sendgrid.helpers.mail import Header, Mail
 
     sg = sendgrid.SendGridAPIClient(api_key=settings.sendgrid_api_key)
     sg.client.timeout = TIMEOUT_SENDGRID_SEGUNDOS
@@ -37,6 +39,8 @@ async def _enviar(to_email: str, assunto: str, texto: str, html: str) -> None:
         plain_text_content=texto,
         html_content=html,
     )
+    for nome, valor in (cabecalhos or {}).items():
+        message.add_header(Header(nome, valor))
     await asyncio.to_thread(sg.send, message)
 
 
@@ -64,7 +68,9 @@ async def send_invite(to_email: str, invite_url: str) -> None:
     await _enviar(to_email, "Seu acesso ao Médico 360", texto, html)
 
 
-async def send_news_digest(to_email: str, nome: str | None, artigos: list) -> None:
+async def send_news_digest(
+    to_email: str, nome: str | None, artigos: list, *, user_id=None
+) -> None:
     """
     Digest dos destaques que o usuário pediu.
 
@@ -74,15 +80,24 @@ async def send_news_digest(to_email: str, nome: str | None, artigos: list) -> No
     Só é chamado quando há pelo menos um artigo: "nada para você hoje" seria
     justamente o ruído que o módulo de notícias existe para eliminar. Ver
     `app/services/news_digest_service.py`.
+
+    Com `user_id`, o e-mail leva o link de parar de receber sem login e os
+    cabeçalhos `List-Unsubscribe` (RFC 8058), que viram o botão "cancelar
+    inscrição" do Gmail e da Apple.
     """
     settings = get_settings()
+    sair = news_descadastro.link(user_id) if user_id else ""
     assunto, texto, html = email_templates.digest(
-        nome, artigos, settings.noticias_url, waid=settings.waid_embed_url
+        nome, artigos, settings.noticias_url, waid=settings.waid_embed_url, sair=sair
     )
+    cabecalhos = {
+        "List-Unsubscribe": f"<{sair}>",
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    } if sair else None
 
     if not settings.sendgrid_api_key:
         # Só ocorre sem SendGrid configurado (ambiente local); em produção a chave existe.
         logger.warning("[DEV] Digest de notícias para %s:\n%s", to_email, texto)
         return
 
-    await _enviar(to_email, assunto, texto, html)
+    await _enviar(to_email, assunto, texto, html, cabecalhos=cabecalhos)

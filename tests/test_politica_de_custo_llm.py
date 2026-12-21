@@ -120,6 +120,8 @@ POLITICA_DE_CUSTO: dict[tuple[str, str], str] = {
     ("PUT", "/api/v1/calculators/{slug}/favorite"): NAO_GASTA,
     ("PUT", "/api/v1/folders/{folder_id}"): NAO_GASTA,
     ("PUT", "/api/v1/news/me/preferences"): NAO_GASTA,
+    ("GET", "/api/v1/news/digest/sair"): NAO_GASTA,
+    ("POST", "/api/v1/news/digest/sair"): NAO_GASTA,
     ("PUT", "/api/v1/news/me/topics"): NAO_GASTA,
 }
 

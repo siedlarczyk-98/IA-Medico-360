@@ -29,6 +29,7 @@ _PRODUCAO_OK = dict(
     redis_url="redis://redis.exemplo:6379/0",
     landing_pages_origins=["https://lp.exemplo"],
     sentry_dsn="https://chave@sentry.exemplo/1",
+    railway_public_domain="api.exemplo",
 )
 
 
@@ -67,6 +68,7 @@ def test_producao_bem_configurada_nao_alarma():
         ("redis_url", "redis://localhost:6379/0", "REDIS_URL"),
         ("landing_pages_origins", ["http://localhost:5175"], "LANDING_PAGES_ORIGINS"),
         ("sentry_dsn", "", "SENTRY_DSN"),
+        ("railway_public_domain", "", "API_URL"),
     ],
 )
 def test_producao_com_configuracao_perigosa_alarma(campo, valor, nome):

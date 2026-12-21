@@ -182,7 +182,7 @@ def convite(invite_url: str, horas: int = 72) -> tuple[str, str]:
 
 # ── Digest de notícias ───────────────────────────────────────────────────────
 
-def _no_radar(base: str, waid: str, caminho: str = "") -> str:
+def no_radar(base: str, waid: str, caminho: str = "") -> str:
     """Endereço de uma tela do Radar, aberto dentro da Waid quando há `waid`.
 
     O destino vai cru no `?url=`, sem percent-encoding: é a forma que foi
@@ -192,7 +192,9 @@ def _no_radar(base: str, waid: str, caminho: str = "") -> str:
     return f"{waid}?url={destino}" if waid else destino
 
 
-def digest(nome: str | None, artigos: list, base: str, *, waid: str = "") -> tuple[str, str, str]:
+def digest(
+    nome: str | None, artigos: list, base: str, *, waid: str = "", sair: str = ""
+) -> tuple[str, str, str]:
     """Devolve `(assunto, texto, html)`.
 
     `artigos` é uma lista de `(Article, motivo)`, onde `motivo` é a palavra-chave
@@ -204,11 +206,14 @@ def digest(nome: str | None, artigos: list, base: str, *, waid: str = "") -> tup
     todo link do Radar abre dentro da área de membros, que é onde o médico usa o
     Radar; fora dela o app pede login por código e fica sem o resto da
     plataforma.
+
+    `sair` é o link de parar de receber sem login (`news_descadastro.link`).
+    Sem ele, o rodapé manda para as preferências do Radar.
     """
     base = base.rstrip("/")
     waid = waid.rstrip("/")
-    inicio = _no_radar(base, waid)
-    preferencias = _no_radar(base, waid, "/preferencias")
+    inicio = no_radar(base, waid)
+    preferencias = no_radar(base, waid, "/preferencias")
     saudacao = f"Olá, {nome.split()[0]}!" if nome else "Olá!"
     plural = "s" if len(artigos) > 1 else ""
     assunto = f"{len(artigos)} destaque{plural} dos seus temas — Médico 360"
@@ -222,7 +227,7 @@ def digest(nome: str | None, artigos: list, base: str, *, waid: str = "") -> tup
     itens_texto = "\n\n".join(
         f"- {_manchete(a)}"
         + (f'\n  (porque você acompanha "{motivo}")' if motivo else "")
-        + f"\n  {_no_radar(base, waid, f'/artigo/{a.id}')}"
+        + f"\n  {no_radar(base, waid, f'/artigo/{a.id}')}"
         for a, motivo in artigos
     )
     texto = (
@@ -230,7 +235,12 @@ def digest(nome: str | None, artigos: list, base: str, *, waid: str = "") -> tup
         f"{len(artigos)} novo{plural} destaque{plural} dos seus temas:\n\n"
         f"{itens_texto}\n\n"
         f"Ver tudo: {inicio}\n\n"
-        f"Para não receber mais estes e-mails, ajuste suas preferências em {preferencias}"
+        + (
+            f"Mudar temas ou frequência: {preferencias}\n"
+            f"Parar de receber estes e-mails: {sair}"
+            if sair
+            else f"Para não receber mais estes e-mails, ajuste suas preferências em {preferencias}"
+        )
     )
 
     linhas = []
@@ -254,7 +264,7 @@ def digest(nome: str | None, artigos: list, base: str, *, waid: str = "") -> tup
         linhas.append(f"""
       <tr><td style="padding:20px 0;{borda}">
         {porque}
-        <a href="{_no_radar(base, waid, f'/artigo/{a.id}')}" style="font-family:{FONTE};font-size:16px;line-height:1.45;font-weight:600;letter-spacing:-0.2px;color:{TINTA};text-decoration:none;">{escape(_manchete(a))}</a>
+        <a href="{no_radar(base, waid, f'/artigo/{a.id}')}" style="font-family:{FONTE};font-size:16px;line-height:1.45;font-weight:600;letter-spacing:-0.2px;color:{TINTA};text-decoration:none;">{escape(_manchete(a))}</a>
         {rodape_item}
       </td></tr>""")
 
@@ -268,7 +278,12 @@ def digest(nome: str | None, artigos: list, base: str, *, waid: str = "") -> tup
     html = _moldura(
         f"{len(artigos)} novo{plural} destaque{plural} dos seus temas.",
         miolo,
-        f'Você recebe este e-mail porque marcou temas no Médico 360. '
-        f'<a href="{preferencias}" style="color:{MENTA};">Mudar frequência ou parar de receber</a>.',
+        'Você recebe este e-mail porque marcou temas no Médico 360. '
+        + (
+            f'<a href="{preferencias}" style="color:{MENTA};">Mudar temas ou frequência</a> · '
+            f'<a href="{escape(sair)}" style="color:{MENTA};">Parar de receber</a>.'
+            if sair
+            else f'<a href="{preferencias}" style="color:{MENTA};">Mudar frequência ou parar de receber</a>.'
+        ),
     )
     return assunto, texto, html

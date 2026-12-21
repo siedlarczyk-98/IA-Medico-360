@@ -234,7 +234,7 @@ async def test_item_de_palavra_chave_nao_e_preenchimento(db, user):
 def enviados(monkeypatch) -> list:
     capturados = []
 
-    async def _fake(to_email, nome, artigos):
+    async def _fake(to_email, nome, artigos, **_):
         capturados.append((to_email, [(a.id, motivo) for a, motivo in artigos]))
 
     monkeypatch.setattr(email_service, "send_news_digest", _fake)

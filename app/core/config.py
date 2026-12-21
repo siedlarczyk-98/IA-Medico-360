@@ -170,6 +170,12 @@ class Settings(BaseSettings):
     # Injetada pelo Railway em cada deploy. Aparece no `/health` e vira o
     # `release` do Sentry quando SENTRY_RELEASE não está definida.
     railway_git_commit_sha: str = ""
+    # Domínio público deste serviço, também injetado pelo Railway. É o que monta
+    # o link de "parar de receber" do digest quando API_URL não está definida.
+    railway_public_domain: str = ""
+    # Endereço público desta API, para links que saem em e-mail. Vazio = o
+    # domínio do Railway. Ver `api_publica`.
+    api_url: str = ""
     # Amostragem de transações (performance). É o que dá a TAXA de resposta por
     # rota — a leitura que distingue "401 é o fluxo normal do embed" de "401 em
     # toda chamada desta rota", coisa que alarme por evento não consegue mostrar.
@@ -310,6 +316,15 @@ class Settings(BaseSettings):
         return self.app_env == "production"
 
     @property
+    def api_publica(self) -> str:
+        """Endereço desta API visto de fora, sem barra no fim."""
+        if self.api_url:
+            return self.api_url.rstrip("/")
+        if self.railway_public_domain:
+            return f"https://{self.railway_public_domain}"
+        return "http://localhost:8000"
+
+    @property
     def agendadores_ligados(self) -> bool:
         if self.agendadores_ativos is not None:
             return self.agendadores_ativos
@@ -386,6 +401,8 @@ def configuracao_perigosa(settings: "Settings") -> list[str]:
         "CALCULADORAS_URL": settings.calculadoras_url,
         "NOTICIAS_URL": settings.noticias_url,
         "REDIS_URL": settings.redis_url,
+        # O link de parar de receber o digest aponta para cá.
+        "API_URL": settings.api_publica,
     }
     if settings.dea_enabled:
         urls["DEA_URL"] = settings.dea_url
@@ -422,12 +439,19 @@ def origens_confiaveis(settings: "Settings") -> list[str]:
     Incluir não amplia superfície: o CORS já aceitava o `dea_url` com
     credenciais. `tests/test_origens_dos_apps.py` exige que toda URL de frontend
     das configurações esteja classificada, para o próximo app não repetir isto.
+
+    **A própria API também entra** (`api_publica`). A página de parar de
+    receber o digest é servida por ela, e o POST do botão chega com o `Origin`
+    dela. Para o CORS não muda nada: requisição da mesma origem não passa por ele.
     """
     apps = [
         settings.frontend_url, settings.calculadoras_url,
         settings.noticias_url, settings.dea_url,
     ]
-    origens = apps + settings.embed_allowed_origins + settings.landing_pages_origins
+    origens = (
+        apps + settings.embed_allowed_origins + settings.landing_pages_origins
+        + [settings.api_publica]
+    )
     if not settings.is_production:
         for o in [*apps, *settings.landing_pages_origins]:
             origens += [o.replace("localhost", "127.0.0.1"), o.replace("127.0.0.1", "localhost")]

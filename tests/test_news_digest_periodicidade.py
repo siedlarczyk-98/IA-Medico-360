@@ -44,7 +44,7 @@ async def _agenda(db, user, **agenda):
 def enviados(monkeypatch) -> list:
     capturados = []
 
-    async def _fake(to_email, _nome, artigos):
+    async def _fake(to_email, _nome, artigos, **_):
         capturados.append((to_email, artigos))
 
     from app.services import email_service
