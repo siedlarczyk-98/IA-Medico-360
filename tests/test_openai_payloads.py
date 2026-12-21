@@ -234,12 +234,30 @@ async def test_specialty_manda_o_parametro_certo(monkeypatch):
     cliente = cliente_que_captura(
         capturado, '{"specialty": "Cardiologia", "topic": "insuficiência cardíaca"}'
     )
-    instalar(monkeypatch, "app.services.specialty_detector", cliente)
+    instalar_json(monkeypatch, cliente)
 
     await specialty_detector.detect_specialty_and_topic("paciente com IC")
 
     afirmar_par_modelo_parametro(capturado["corpo"])
     assert capturado["corpo"]["temperature"] == 0
+
+
+async def test_specialty_pede_json_estrito_com_o_vocabulario_canonico(monkeypatch):
+    """O `enum` impõe a lista do prompt: fora dela o modelo não consegue responder (C22)."""
+    from app.medicina import especialidades
+
+    capturado: dict = {}
+    cliente = cliente_que_captura(
+        capturado, '{"specialty": "Cardiologia", "topic": "insuficiência cardíaca"}'
+    )
+    instalar_json(monkeypatch, cliente)
+
+    await specialty_detector.detect_specialty_and_topic("paciente com IC")
+
+    formato = capturado["corpo"]["response_format"]
+    assert formato["json_schema"]["strict"] is True
+    opcoes = formato["json_schema"]["schema"]["properties"]["specialty"]["enum"]
+    assert set(opcoes) == {*especialidades.nomes_para_detector(), "NAO_CLINICO"}
 
 
 async def test_specialty_com_falha_devolve_as_chaves_vazias(monkeypatch):
@@ -253,7 +271,7 @@ async def test_specialty_com_falha_devolve_as_chaves_vazias(monkeypatch):
     """
     capturado: dict = {}
     cliente = cliente_que_captura(capturado, "{}", status=500)
-    instalar(monkeypatch, "app.services.specialty_detector", cliente)
+    instalar_json(monkeypatch, cliente)
 
     resultado = await specialty_detector.detect_specialty_and_topic("pergunta")
 

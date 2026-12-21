@@ -15,6 +15,7 @@ import pytest
 
 from app.medicina import especialidades
 from app.services import cache_service, specialty_detector
+from app.services.integracoes import openai_json
 
 
 def test_prompt_usa_o_vocabulario_canonico():
@@ -53,7 +54,7 @@ def _responder(monkeypatch, conteudo: str):
         async def post(self, *a, **k):
             return RespostaFake()
 
-    monkeypatch.setattr(specialty_detector, "get_client", lambda: ClienteFake())
+    monkeypatch.setattr(openai_json, "get_client", lambda: ClienteFake())
 
     async def sem_cache(_key):
         return None
