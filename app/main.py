@@ -51,7 +51,7 @@ async def lifespan(app: FastAPI):
     if setup_sentry(
         dsn=settings.sentry_dsn,
         environment=settings.app_env,
-        release=settings.sentry_release or None,
+        release=settings.sentry_release or settings.railway_git_commit_sha or None,
         traces_sample_rate=settings.sentry_traces_sample_rate,
     ):
         logger.info(

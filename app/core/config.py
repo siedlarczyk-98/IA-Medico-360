@@ -167,6 +167,9 @@ class Settings(BaseSettings):
     # é obrigatório: sem ele o prompt clínico bruto sai em cada evento de erro.
     sentry_dsn: str = ""
     sentry_release: str = ""
+    # Injetada pelo Railway em cada deploy. Aparece no `/health` e vira o
+    # `release` do Sentry quando SENTRY_RELEASE não está definida.
+    railway_git_commit_sha: str = ""
     # Amostragem de transações (performance). É o que dá a TAXA de resposta por
     # rota — a leitura que distingue "401 é o fluxo normal do embed" de "401 em
     # toda chamada desta rota", coisa que alarme por evento não consegue mostrar.
