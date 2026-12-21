@@ -17,7 +17,10 @@ export default defineConfig({
     // dele sobe ate a raiz do monorepo e nao encontra node_modules — nem o
     // React. `dedupe` forca a resolucao a partir daqui, e de quebra garante uma
     // unica copia do React (duas quebrariam os hooks).
-    dedupe: ['react', 'react-dom'],
+    // O roteador entra pelo mesmo motivo: teste que importa codigo do
+    // `noticias-app` (ver `noticias-preferencias.test.tsx`) precisa usar o
+    // MESMO contexto de rota do `MemoryRouter` do teste.
+    dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom'],
   },
   build: {
     rollupOptions: {

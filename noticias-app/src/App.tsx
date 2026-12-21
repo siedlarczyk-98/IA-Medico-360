@@ -11,9 +11,7 @@
  * permitiria a qualquer um ler e alterar os temas de outra pessoa.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Route, Routes, useNavigate, useParams } from 'react-router-dom';
-import HighlightsMagazine from './components/HighlightsMagazine';
-import { TemasPage } from './pages/TemasPage';
+import { Conteudo } from './Rotas';
 import { buscarMeusTemas } from './api/news';
 import { OnboardingGate } from '@shared/onboarding/OnboardingGate';
 import { montarOrigensWaid, temIframe, useIdentidadeWaid } from '@shared/embed/identidade';
@@ -215,16 +213,13 @@ export default function App() {
   //
   // `primeiraVez` continua vindo do ESTADO, não da URL: é o backend que diz se
   // a pessoa já escolheu temas alguma vez, e isso não é endereçável.
-  const conteudo = estado.fase === 'temas'
-    ? (
-      <TemasPage
-        primeiraVez={estado.primeiraVez}
-        aoConcluir={() => setEstado({ fase: 'feed' })}
-        // Sair sem salvar so faz sentido para quem ja tem um feed para voltar.
-        aoCancelar={estado.primeiraVez ? undefined : () => setEstado({ fase: 'feed' })}
-      />
-    )
-    : <Rotas aoEditarTemas={() => setEstado({ fase: 'temas', primeiraVez: false })} />;
+  const conteudo = (
+    <Conteudo
+      temas={estado.fase === 'temas' ? { primeiraVez: estado.primeiraVez } : null}
+      aoEditarTemas={() => setEstado({ fase: 'temas', primeiraVez: false })}
+      aoSairDosTemas={() => setEstado({ fase: 'feed' })}
+    />
+  );
 
   // O gate vem ANTES da escolha de temas, de proposito: a TemasPage pre-marca
   // os temas a partir da especialidade, e sem ela cai num fallback generico.
@@ -240,58 +235,6 @@ export default function App() {
       {conteudo}
     </OnboardingGate>
   );
-}
-
-/**
- * As rotas do app, todas atrás da sessão (ver o comentário em `conteudo`).
- *
- *   /                -> feed
- *   /artigo/:id      -> feed com aquele destaque aberto
- *   /preferencias    -> tela de temas (é o link de descadastro do e-mail)
- *   qualquer outra   -> feed, sem 404
- *
- * Não há 404 de propósito: o único jeito de chegar num caminho estranho aqui é
- * por link antigo de e-mail, e mandar o médico para o feed é melhor do que
- * mostrar um erro por um endereço que nós mesmos mudamos.
- */
-function Rotas({ aoEditarTemas }: { aoEditarTemas: () => void }) {
-  const navegar = useNavigate();
-  const feed = (artigo: number | null) => (
-    <HighlightsMagazine
-      aoEditarTemas={aoEditarTemas}
-      artigoInicial={artigo}
-      // `replace` para o "voltar" do navegador sair do app em vez de reabrir o
-      // modal que a pessoa acabou de fechar.
-      aoFecharArtigo={() => navegar('/', { replace: true })}
-    />
-  );
-
-  return (
-    <Routes>
-      <Route path="/artigo/:id" element={<Artigo>{feed}</Artigo>} />
-      <Route path="/preferencias" element={<AbrirTemas aoEditarTemas={aoEditarTemas} />} />
-      <Route path="*" element={feed(null)} />
-    </Routes>
-  );
-}
-
-/** Lê o `:id` da URL. Id não numérico cai no feed, em vez de quebrar. */
-function Artigo({ children }: { children: (artigo: number | null) => React.ReactNode }) {
-  const { id } = useParams();
-  const numero = Number(id);
-  return <>{children(Number.isInteger(numero) && numero > 0 ? numero : null)}</>;
-}
-
-/**
- * `/preferencias` não renderiza nada próprio: manda o app para a fase de temas,
- * que é onde a tela vive. Efeito e não chamada direta no corpo, senão seria um
- * setState durante o render do pai.
- */
-function AbrirTemas({ aoEditarTemas }: { aoEditarTemas: () => void }) {
-  useEffect(() => {
-    aoEditarTemas();
-  }, [aoEditarTemas]);
-  return <div style={aviso}>Abrindo suas preferências…</div>;
 }
 
 const aviso: React.CSSProperties = {

@@ -63,12 +63,14 @@ def test_convite_usa_a_url_que_recebe():
 # ── as rotas existem de verdade ──────────────────────────────────────────────
 
 def _rotas_do_noticias_app() -> set[str]:
-    """As rotas declaradas em `noticias-app/src/App.tsx`.
+    """As rotas declaradas no `noticias-app` (`App.tsx` e `Rotas.tsx`, para onde
+    as rotas foram no C10 do plano-correcoes-2).
 
     Lido do arquivo e não copiado para cá: uma cópia passaria a concordar
     consigo mesma e pararia de vigiar o frontend, que é o ponto.
     """
-    texto = (RAIZ / "noticias-app" / "src" / "App.tsx").read_text(encoding="utf-8")
+    src = RAIZ / "noticias-app" / "src"
+    texto = "\n".join((src / nome).read_text(encoding="utf-8") for nome in ("App.tsx", "Rotas.tsx"))
     return set(re.findall(r'<Route\s+path="([^"]+)"', texto))
 
 
