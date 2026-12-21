@@ -90,8 +90,18 @@ GROUP BY 1 ORDER BY 1;
 
 -- name: semanal_contas_novas
 -- card: 13866
-SELECT date_trunc('week', dia_cadastro)::date AS semana, count(*) AS contas_novas
-FROM gerencial.usuarios WHERE dia_cadastro < date_trunc('week', current_date) GROUP BY 1 ORDER BY 1;
+-- Ganharam acesso (entrada no grupo da Waid ou conta, o que veio antes) e abriram a IA
+-- pela primeira vez, por semana. So quem tem acesso hoje (`gerencial.acesso`).
+SELECT semana, sum(ganhou) AS ganharam_acesso, sum(abriu) AS abriram_a_ia
+FROM (
+    SELECT date_trunc('week', dia_entrada)::date AS semana, 1 AS ganhou, 0 AS abriu
+    FROM gerencial.acesso WHERE dia_entrada IS NOT NULL
+    UNION ALL
+    SELECT date_trunc('week', (abriu_ia_em AT TIME ZONE 'America/Sao_Paulo')::date)::date, 0, 1
+    FROM gerencial.acesso WHERE abriu_ia_em IS NOT NULL
+) x
+WHERE semana < date_trunc('week', current_date)
+GROUP BY 1 ORDER BY 1;
 
 -- name: semanal_perguntas_por_modo
 -- card: 13868
@@ -113,6 +123,9 @@ SELECT date_trunc('week', dia)::date AS semana,
 FROM gerencial.perguntas
 WHERE dia < date_trunc('week', current_date)
   AND modo IS DISTINCT FROM 'OFF_TOPIC'
+  -- pedido de esclarecimento: a pergunta completa vem em outra linha (Q2)
+  AND COALESCE(status, '') NOT IN ('pending_clarification', 'resolved')
+  AND usuario_ref IN (SELECT usuario_ref FROM gerencial.uso WHERE conta)  -- so usuarios
 GROUP BY 1, 2 ORDER BY 1, 2;
 
 -- name: semanal_custo
@@ -190,9 +203,11 @@ ORDER BY (especialidade = 'Não informou a especialidade'),
 
 -- name: top_calculadoras
 -- card: 13873
+-- PREVENT inclusive (019). So usuarios do Medico 360.
 SELECT calculadora, especialidade_calculadora, count(*) AS execucoes,
        count(DISTINCT usuario_ref) AS usuarios
 FROM gerencial.calculadoras
+WHERE usuario_ref IN (SELECT usuario_ref FROM gerencial.uso WHERE conta)
 GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 15;
 
 -- name: noticias_publicadas_semana
