@@ -3,10 +3,12 @@ O corpo das requisições que os serviços auxiliares mandam à OpenAI.
 
 POR QUE ESTE ARQUIVO EXISTE
 ---------------------------
-Quatro módulos compartilham a mesma forma — `client.post(...)` dentro de um
+Quatro módulos compartilhavam a mesma forma — `client.post(...)` dentro de um
 `try/except` amplo que devolve um fallback silencioso: `triage_service`,
 `specialty_detector` e as duas funções de `medication_extractor`. Nenhum tinha
-teste do que é ENVIADO; todos testam o que se faz com a resposta.
+teste do que é ENVIADO; todos testam o que se faz com a resposta. Desde o C22
+eles (e o verificador de clarificação) saem por `integracoes/openai_json`, com
+JSON estrito; os testes instalam o cliente falso lá (`instalar_json`).
 
 É exatamente a lacuna que deixou dois bugs idênticos viverem em produção:
 
@@ -89,10 +91,6 @@ def cliente_que_captura(
         )
 
     return httpx.AsyncClient(transport=httpx.MockTransport(responder))
-
-
-def instalar(monkeypatch, modulo: str, cliente) -> None:
-    monkeypatch.setattr(f"{modulo}.get_client", lambda: cliente)
 
 
 def instalar_json(monkeypatch, cliente) -> None:
@@ -401,14 +399,39 @@ async def test_extract_from_interaction_manda_o_parametro_certo(monkeypatch):
     capturado: dict = {}
     cliente = cliente_que_captura(
         capturado,
-        '[{"raw": "Varfarina", "normalized": "varfarina", "source": "prompt"}]',
+        meds_json({"raw": "Varfarina", "normalized": "varfarina", "source": "prompt"}),
     )
-    instalar(monkeypatch, "app.services.medication_extractor", cliente)
+    instalar_json(monkeypatch, cliente)
 
-    await medication_extractor.extract_from_interaction("usa varfarina", ["resposta"])
+    resultado = await medication_extractor.extract_from_interaction("usa varfarina", ["resposta"])
 
     afirmar_par_modelo_parametro(capturado["corpo"])
     assert capturado["corpo"]["temperature"] == 0
+    assert resultado == [{
+        "medication_raw": "Varfarina", "medication_normalized": "varfarina", "source": "prompt",
+    }]
+    item = capturado["corpo"]["response_format"]["json_schema"]["schema"]["properties"][
+        "medicamentos"]["items"]
+    assert item["properties"]["source"]["enum"] == ["prompt", "response"]
+
+
+async def test_extract_from_interaction_com_falha_devolve_vazio_sem_cachear(monkeypatch):
+    """
+    Esta extração é metadado do pós-processamento, que roda num `gather` com
+    especialidade e PubMed: levantar derrubaria os três. Ela devolve [] e
+    registra, mas não grava a falha no cache, senão a mesma interação ficaria
+    sem medicamentos por 24h.
+    """
+    gravados = []
+
+    async def _set(chave, valor, ttl):
+        gravados.append(valor)
+
+    monkeypatch.setattr("app.services.cache_service.set_json", _set)
+    instalar_json(monkeypatch, cliente_que_captura({}, "{}", 500))
+
+    assert await medication_extractor.extract_from_interaction("p", ["r"]) == []
+    assert gravados == []
 
 
 async def test_medicamento_duplicado_e_removido(monkeypatch):
@@ -417,11 +440,11 @@ async def test_medicamento_duplicado_e_removido(monkeypatch):
     de interação comparar um fármaco com ele mesmo.
     """
     capturado: dict = {}
-    cliente = cliente_que_captura(capturado, json.dumps([
+    cliente = cliente_que_captura(capturado, meds_json(
         {"raw": "AAS", "normalized": "acido acetilsalicilico", "source": "prompt"},
         {"raw": "Aspirina", "normalized": "acido acetilsalicilico", "source": "response"},
-    ]))
-    instalar(monkeypatch, "app.services.medication_extractor", cliente)
+    ))
+    instalar_json(monkeypatch, cliente)
 
     resultado = await medication_extractor.extract_from_interaction("p", ["r"])
 
@@ -432,10 +455,10 @@ async def test_source_invalida_vira_response(monkeypatch):
     """`source` só pode ser 'prompt' ou 'response' — é o que distingue o que o
     médico disse do que o modelo trouxe."""
     capturado: dict = {}
-    cliente = cliente_que_captura(capturado, json.dumps([
+    cliente = cliente_que_captura(capturado, meds_json(
         {"raw": "Dipirona", "normalized": "dipirona", "source": "inventado"},
-    ]))
-    instalar(monkeypatch, "app.services.medication_extractor", cliente)
+    ))
+    instalar_json(monkeypatch, cliente)
 
     resultado = await medication_extractor.extract_from_interaction("p", ["r"])
 

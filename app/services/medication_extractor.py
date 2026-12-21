@@ -4,15 +4,11 @@ Preserva o texto original (raw) e normaliza para nome genérico.
 Diferencia source: 'prompt' vs 'response'.
 """
 
-import json
 import logging
 
-from app.core.config import get_settings
-from app.core.http_client import get_client
 from app.services import cache_service
-from app.services.integracoes.openai_json import chamar_json
+from app.services.integracoes.openai_json import FalhaJSON, chamar_json
 
-settings = get_settings()
 logger = logging.getLogger(__name__)
 
 # Extração em UMA única chamada: o texto vem rotulado em duas seções
@@ -33,7 +29,7 @@ Regras de normalização:
 - Sempre minúsculo no normalized
 - Sem duplicatas por "normalized": se o mesmo fármaco aparecer no PROMPT e na RESPOSTA, retorne só uma vez com source "prompt"
 
-Retorne APENAS um JSON array de objetos com campos "raw", "normalized" e "source". Se não houver medicamentos, retorne [].
+Coloque os medicamentos na lista "medicamentos". Se não houver nenhum, a lista fica vazia.
 
 {text}"""
 
@@ -68,6 +64,27 @@ SCHEMA_SINGLE = {
                     "normalized": {"type": "string"},
                 },
                 "required": ["raw", "normalized"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["medicamentos"],
+    "additionalProperties": False,
+}
+
+SCHEMA_INTERACTION = {
+    "type": "object",
+    "properties": {
+        "medicamentos": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "raw": {"type": "string"},
+                    "normalized": {"type": "string"},
+                    "source": {"type": "string", "enum": ["prompt", "response"]},
+                },
+                "required": ["raw", "normalized", "source"],
                 "additionalProperties": False,
             },
         },
@@ -130,52 +147,37 @@ async def extract_from_interaction(
         return cached
 
     try:
-        client = get_client()
-        resp = await client.post(
-            "https://api.openai.com/v1/chat/completions",
-            headers={
-                "Authorization": f"Bearer {settings.openai_api_key}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": "gpt-5.4-mini",
-                "messages": [
-                    {"role": "user", "content": EXTRACTION_PROMPT.format(text=text)},
-                ],
-                "max_completion_tokens": 400,
-                "temperature": 0,
-            },
+        dados = await chamar_json(
+            nome="extracao_medicamentos_interacao",
+            modelo="gpt-5.4-mini",
+            prompt=EXTRACTION_PROMPT.format(text=text),
+            schema=SCHEMA_INTERACTION,
+            max_tokens=400,
             timeout=10,
         )
-        resp.raise_for_status()
-        data = resp.json()
-        content = data["choices"][0]["message"]["content"].strip()
-        content = content.replace("```json", "").replace("```", "").strip()
-
-        medications = json.loads(content)
-        if not isinstance(medications, list):
-            return []
-
-        results = []
-        seen_normalized = set()
-        for m in medications:
-            if not isinstance(m, dict) or not m.get("raw"):
-                continue
-            normalized = m.get("normalized", "").strip().lower()
-            if normalized in seen_normalized:
-                continue
-            seen_normalized.add(normalized)
-            source = m.get("source", "response").strip().lower()
-            if source not in {"prompt", "response"}:
-                source = "response"
-            results.append({
-                "medication_raw": m["raw"].strip(),
-                "medication_normalized": normalized,
-                "source": source,
-            })
-        await cache_service.set_json(cache_key, results, cache_service.TTL_MEDICATION)
-        return results
-
-    except Exception as e:
+    except FalhaJSON as e:
+        # Metadado do pós-processamento, que roda num `gather` com especialidade
+        # e PubMed: levantar derrubaria os três. Falha não vai para o cache.
         logger.warning("Falha ao extrair medicamentos (interaction): %s", e)
         return []
+
+    results = []
+    seen_normalized = set()
+    for m in dados["medicamentos"]:
+        raw = m["raw"].strip()
+        if not raw:
+            continue
+        normalized = m["normalized"].strip().lower()
+        if normalized in seen_normalized:
+            continue
+        seen_normalized.add(normalized)
+        source = m["source"].strip().lower()
+        if source not in {"prompt", "response"}:
+            source = "response"
+        results.append({
+            "medication_raw": raw,
+            "medication_normalized": normalized,
+            "source": source,
+        })
+    await cache_service.set_json(cache_key, results, cache_service.TTL_MEDICATION)
+    return results
