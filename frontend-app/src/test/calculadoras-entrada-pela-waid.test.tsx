@@ -83,3 +83,15 @@ it('com a trava de reentrada ativa, não volta ao handshake (evita laço)', asyn
   expect(await screen.findByText('LISTA')).toBeInTheDocument();
   expect(getMe).toHaveBeenCalled();
 });
+
+it('enquanto confere a sessão, mostra a mesma tela de espera dos outros apps', async () => {
+  // Antes era um "Carregando…" só em texto: o spinner do index.html sumia e
+  // no lugar aparecia o texto sozinho.
+  podeReentrar.mockReturnValue(false);
+  getMe.mockReturnValue(new Promise(() => {}));
+
+  montar('/');
+
+  const espera = await screen.findByRole('status');
+  expect(espera).toHaveTextContent('Carregando…');
+});

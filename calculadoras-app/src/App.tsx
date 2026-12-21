@@ -23,18 +23,10 @@ const RiscoCvSbc2025Page = lazy(() => import('./pages/RiscoCvSbc2025Page').then(
 const PreventPage = lazy(() => import('./pages/PreventPage').then(m => ({ default: m.PreventPage })));
 const GenericCalculatorPage = lazy(() => import('./pages/GenericCalculatorPage').then(m => ({ default: m.GenericCalculatorPage })));
 
+// A mesma tela de espera do spinner do index.html e dos outros apps. Era um
+// "Carregando…" só em texto: o spinner sumia ao montar e o texto ficava sozinho.
 function LoadingScreen() {
-  return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      background: 'var(--fill2)',
-    }}>
-      <p style={{ fontSize: 'var(--texto-apoio)', color: 'var(--pen2)' }}>Carregando…</p>
-    </div>
-  );
+  return <TelaDeEspera mensagem="Carregando…" />;
 }
 
 /**
