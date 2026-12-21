@@ -168,11 +168,25 @@ function useArtigoForaDoFeed(id: number | null, items: HighlightItem[], carregan
  * um CMS que serve a mesma pagina para todos nao consegue entregar feed
  * personalizado. Isto aqui e o que sobrou, e e menos codigo do que havia.
  */
+// Teto da rota (`/news/highlights?limite=`). A janela do feed é de 30 dias.
+const LIMITE_MAXIMO = 300;
+
 function useHighlights(todos: boolean, perPage = 30) {
   const [items, setItems] = useState<HighlightItem[]>([]);
   const [motivoVazio, setMotivoVazio] = useState<MotivoVazio | null>(null);
   const [loading, setLoading] = useState(true);
+  const [carregandoMais, setCarregandoMais] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // "Carregar mais" pede a lista de novo com um limite maior (30, 60, 90...).
+  // O backend seleciona por data e corta no limite, então a lista nova é a
+  // anterior com mais itens no fim. Trocar entre "Para você" e "Tudo" volta à
+  // primeira página: ajuste de estado durante o render, sem efeito em cascata.
+  const [pedido, setPedido] = useState({ todos, limite: perPage });
+  if (pedido.todos !== todos) {
+    setPedido({ todos, limite: perPage });
+  }
+  const limite = pedido.limite;
 
   useEffect(() => {
     let cancelled = false;
@@ -180,18 +194,25 @@ function useHighlights(todos: boolean, perPage = 30) {
     // O `setLoading(true)` mora DENTRO da funcao async, e nao no corpo do
     // efeito: chamar setState de forma sincrona ali dispara um render em
     // cascata antes mesmo de a busca comecar.
+    // Só a primeira página troca a lista por "Carregando...". As seguintes
+    // mantêm na tela o que o médico já estava lendo.
+    const primeira = limite === perPage;
     async function carregar() {
-      setLoading(true);
+      if (primeira) setLoading(true);
+      else setCarregandoMais(true);
       setError(null);
       try {
-        const feed = await buscarFeed(perPage, todos);
+        const feed = await buscarFeed(limite, todos);
         if (cancelled) return;
         setItems(feed.itens.map(paraItem));
         setMotivoVazio(feed.motivo_vazio);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Erro ao carregar destaques");
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setCarregandoMais(false);
+        }
       }
     }
 
@@ -199,9 +220,14 @@ function useHighlights(todos: boolean, perPage = 30) {
     return () => {
       cancelled = true;
     };
-  }, [todos, perPage]);
+  }, [todos, limite, perPage]);
 
-  return { items, motivoVazio, loading, error };
+  // Página cheia = pode haver mais. Com menos itens que o pedido, acabou.
+  const temMais = items.length >= limite && limite < LIMITE_MAXIMO;
+  const carregarMais = () =>
+    setPedido((p) => ({ ...p, limite: Math.min(p.limite + perPage, LIMITE_MAXIMO) }));
+
+  return { items, motivoVazio, loading, carregandoMais, error, temMais, carregarMais };
 }
 
 export interface HighlightsMagazineProps {
@@ -239,7 +265,8 @@ export default function HighlightsMagazine({
   aoFecharArtigo,
 }: HighlightsMagazineProps) {
   const [verTudo, setVerTudo] = useState(false);
-  const { items, motivoVazio, loading, error } = useHighlights(verTudo, perPage);
+  const { items, motivoVazio, loading, carregandoMais, error, temMais, carregarMais } =
+    useHighlights(verTudo, perPage);
   const { favoriteIds, toggleFavorite, canFavorite } = useFavorites();
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -284,8 +311,12 @@ export default function HighlightsMagazine({
   // A preferencia pelo journal do dia continua valendo e vem ANTES do score:
   // e a logica editorial da revista (segunda e Lancet, terca e JAMA...), e
   // entre os do dia o melhor colocado ganha.
+  //
+  // Só entre os da PRIMEIRA página: "Carregar mais" traz itens mais antigos no
+  // fim da lista, e um deles com score maior não pode trocar a capa no topo.
   const heroItem = useMemo(() => {
-    const candidatos = visiveis.filter((i) => !i.preenchimento);
+    const primeiraPagina = new Set(items.slice(0, perPage).map((i) => i.articleId));
+    const candidatos = visiveis.filter((i) => !i.preenchimento && primeiraPagina.has(i.articleId));
     if (!candidatos.length) return null;
 
     const maisRelevante = (lista: HighlightItem[]) =>
@@ -295,7 +326,7 @@ export default function HighlightsMagazine({
       ? candidatos.filter((i) => i.journal?.slug === todayJournalSlug)
       : [];
     return maisRelevante(doDia.length ? doDia : candidatos);
-  }, [visiveis, todayJournalSlug]);
+  }, [items, perPage, visiveis, todayJournalSlug]);
 
   const filteredItems = useMemo(() => {
     let list = activeDayFilter ? visiveis : visiveis.filter((i) => i.articleId !== heroItem?.articleId);
@@ -385,6 +416,11 @@ export default function HighlightsMagazine({
               onNaoInteressa={() => marcarNaoInteressa(item)}
             />
           ))}
+        {!loading && !error && temMais && (
+          <button type="button" onClick={carregarMais} disabled={carregandoMais} style={styles.carregarMais}>
+            {carregandoMais ? "Carregando..." : "Carregar mais"}
+          </button>
+        )}
       </div>
 
       {!itemAberto && avulso.estado === "nao_encontrado" && (
@@ -721,6 +757,18 @@ const styles: Record<string, CSSProperties> = {
     marginBottom: 20,
     fontSize: 14,
     lineHeight: 1.5,
+  },
+  carregarMais: {
+    display: "block",
+    margin: "24px auto 8px",
+    padding: "10px 28px",
+    background: "transparent",
+    border: "1px solid #014751",
+    borderRadius: 24,
+    color: "#014751",
+    fontWeight: 600,
+    fontSize: 14,
+    cursor: "pointer",
   },
   linkTemas: {
     display: "block",

@@ -200,3 +200,45 @@ async def test_preenchimento_continua_marcado_apos_a_reordenacao(db, user):
     assert por_titulo["Do tema escolhido, antigo"].preenchimento is False
     if "Preenchimento, ontem" in por_titulo:
         assert por_titulo["Preenchimento, ontem"].preenchimento is True
+
+
+# ── a seleção também é por data (C16 do plano-correcoes-2) ───────────────────
+#
+# Ordenar por data não bastava: a consulta escolhia os 30 de MAIOR score do mês
+# e só então os ordenava. Com mais de 30 artigos fortes no mês, o de hoje com
+# score menor ficava de fora — a lista estava em ordem, mas faltava o mais novo.
+
+async def _mes_cheio(db, user, quantos=35):
+    tema = await _tema(db, "cardio", [(CARDIO, CORE)])
+    user.specialty = CARDIO
+    await db.flush()
+    await _escolhe(db, user, [tema])
+    for n in range(quantos):
+        await _em(db, f"Forte ha {n + 2} dias", tema, 0.95, 2 + n * 0.5)
+    return tema
+
+
+async def test_o_de_hoje_entra_mesmo_com_score_menor(db, user):
+    tema = await _mes_cheio(db, user)
+    hoje = await _em(db, "Hoje, score no piso", tema, 0.35, 0.1)
+
+    itens = await _feed(db, user)
+
+    assert len(itens) == 30
+    assert itens[0].article.id == hoje.id
+
+
+async def test_carregar_mais_traz_os_seguintes_na_mesma_ordem(db, user):
+    await _mes_cheio(db, user)
+
+    primeira, _ = await news_feed_service.montar_feed(db, user, limite=30)
+    maior, _ = await news_feed_service.montar_feed(db, user, limite=60)
+
+    assert len(maior) == 35
+    assert [i.article.id for i in maior[:30]] == [i.article.id for i in primeira]
+
+
+async def test_a_rota_aceita_pedir_mais_de_cem(client, db, user):
+    """O "carregar mais" pede 30, 60, 90... e o teto antigo da rota era 100."""
+    r = await client.get("/api/v1/news/highlights?limite=150", headers=auth_headers(user))
+    assert r.status_code == 200

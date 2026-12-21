@@ -128,7 +128,14 @@ async def _artigos_por_temas(
     limite: int,
     excluir_ids: set[int] | None = None,
 ) -> list[tuple[Article, float]]:
-    """Artigos publicados que casam com os temas dados, com o MAIOR score entre eles."""
+    """Os `limite` artigos MAIS RECENTES que casam com os temas dados, cada um com
+    o maior score entre os temas.
+
+    A seleção é por data, e o score só precisa passar do mínimo. Era pelos
+    maiores scores do mês, ordenados por data depois: com mais de 30 artigos
+    fortes no mês, o de hoje com score menor ficava de fora (C16 do
+    plano-correcoes-2). O score continua saindo para a tela escolher a capa.
+    """
     if not topic_ids:
         return []
 
@@ -146,7 +153,7 @@ async def _artigos_por_temas(
         .join(ArticleTopic, ArticleTopic.article_id == Article.id)
         .where(*condicoes)
         .group_by(Article.id)
-        .order_by(func.max(ArticleTopic.score).desc(), Article.visible_at.desc())
+        .order_by(Article.visible_at.desc(), Article.id.desc())
         .limit(limite)
     )
     return [(row[0], float(row[1])) for row in (await db.execute(stmt)).all()]
@@ -288,7 +295,11 @@ async def montar_feed(
         ]
 
     if any(not i.preenchimento for i in itens):
-        return _em_ordem_cronologica(itens), None
+        # Cada bloco trouxe os seus `limite` mais recentes; os `limite` mais
+        # recentes da união estão entre eles. Cortar aqui é o que faz o
+        # "carregar mais" (limite 30, 60, 90...) devolver a mesma lista com mais
+        # itens no fim, e não uma lista que muda de tamanho conforme os blocos.
+        return _em_ordem_cronologica(itens)[:limite], None
 
     # Nada casou de verdade. Distinguir os dois casos é o que permite ao
     # frontend dizer a coisa certa em vez de mostrar uma tela vazia ambígua.
@@ -299,7 +310,7 @@ async def montar_feed(
     )).scalar_one()
 
     motivo = MOTIVO_SEM_MATCH if houve_publicacao else MOTIVO_SEM_CONTEUDO
-    return _em_ordem_cronologica(itens), motivo
+    return _em_ordem_cronologica(itens)[:limite], motivo
 
 # ── Apoio à tela de escolha de temas ─────────────────────────────────────────
 

@@ -93,7 +93,9 @@ async def _preferencias(db: AsyncSession, user: User) -> UserPreference:
 
 @router.get("/highlights", response_model=FeedOut)
 async def listar_highlights(
-    limite: int = Query(default=30, le=100),
+    # O "carregar mais" da tela pede 30, 60, 90... A janela do feed é de 30
+    # dias, que dá bem menos que isto por médico.
+    limite: int = Query(default=30, ge=1, le=300),
     todos: bool = Query(
         default=False,
         description=(
