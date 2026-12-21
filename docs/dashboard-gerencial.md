@@ -176,8 +176,20 @@ teste e confirmar que a marca `SEGREDO` não aparece nela.
 ## SQL dos cards
 
 Os cards (KPIs de 7 dias, tendências semanais, custo por modelo, qualidade e módulos)
-estão em `docs/dashboard-gerencial.sql`, um bloco `-- name:` por pergunta. Todos foram
-validados em produção com o role `gerencial_leitura` em 2026-09-28.
+estão em `docs/dashboard-gerencial.sql`, um bloco `-- name:` por pergunta, com o id do
+card logo abaixo (`-- card: 13861`). Todos foram validados em produção com o role
+`gerencial_leitura` em 2026-09-28.
+
+O arquivo e o painel não se descolam calados (C29):
+
+- `tests/test_sql_dos_cards.py` roda cada bloco no banco de teste, como o role do Metabase,
+  contra as views que as migrations montam. Migration que renomeia ou tira coluna usada por
+  card quebra o teste, não o painel.
+- `scripts/conferir_cards_metabase.py` compara o arquivo com o SQL salvo nos cards de
+  produção (só leitura; ignora comentários e espaços) e aponta card do painel que não está no
+  arquivo. Precisa de `METABASE_URL` e `METABASE_API_KEY`.
+
+Mudou um card no Metabase: mude o bloco aqui no mesmo dia, e vice-versa.
 
 ## Onde está o painel
 

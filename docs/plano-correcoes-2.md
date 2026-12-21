@@ -601,6 +601,12 @@ Conferir um mês contra as faturas (Q4).
 Teste que executa cada bloco `-- name:` de `docs/dashboard-gerencial.sql` no
 banco de teste. Script somente leitura que compara o `.sql` com o SQL dos cards.
 
+> **Feito (2026-12-21, branch `fase-3-c29-sql-dos-cards`).** `tests/test_sql_dos_cards.py`
+> roda os 22 blocos como o role do Metabase; `scripts/conferir_cards_metabase.py`
+> compara com produção. Cada bloco leva `-- card: <id>`; só `kpi_contas` não está no
+> painel. Os 5 cards da aba "Números RCA" ainda não estão no arquivo: entram no C26,
+> depois de tirar os e-mails pessoais do SQL deles.
+
 **Portão da Fase 3:** os três números do topo do painel (perguntas, custo, custo
 por pessoa) conferidos à mão contra uma consulta independente.
 
