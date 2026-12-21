@@ -22,7 +22,8 @@ AS TRÊS POLÍTICAS
 `DESCONTA`  - gasta LLM com um médico na frente; chama `check_limit` antes e
               `record_cost` depois. O teto semanal do `beta_user` depende disso.
 `REGISTRA`  - gasta LLM sem titular a quem cobrar (pipeline agendado, chamada
-              interna). Apura o custo e o registra, mas não mexe no medidor.
+              interna). Apura o custo e o registra (`custo_ia.registrar`), mas
+              não mexe no medidor.
               Ver T3 em `docs/plano-correcoes.md`.
 `NAO_GASTA` - não chama modelo nenhum.
 """
@@ -254,9 +255,10 @@ def test_rota_que_registra_apura_o_custo(metodo, caminho):
     for relativo in arquivos:
         chamadas |= _chamadas_no_arquivo(RAIZ_APP / relativo)
 
-    assert "calculate_cost" in chamadas, (
+    # Desde o C28, apurar é `custo_ia.registrar`: calcula e grava em `custos_ia`.
+    assert "registrar" in chamadas, (
         f"{metodo} {caminho} está declarada como REGISTRA mas não chama "
-        f"`calculate_cost` em {list(arquivos)} — o gasto fica invisível."
+        f"`custo_ia.registrar` em {list(arquivos)} — o gasto fica invisível."
     )
 
 

@@ -17,6 +17,7 @@ import redis.asyncio as redis
 from app.core import circuit_breaker
 from app.core.config import get_settings
 from app.core.http_client import get_client
+from app.services import custo_ia
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -329,6 +330,11 @@ async def _limpar_secoes_bula(nome: str, secoes: dict[str, str]) -> str:
         )
         resp.raise_for_status()
         data = resp.json()
+        uso = data.get("usage") or {}
+        await custo_ia.registrar_avulso(
+            origem=custo_ia.LIMPEZA_BULA, modelo=MODELO_LIMPEZA_BULA,
+            tokens_in=uso.get("input_tokens"), tokens_out=uso.get("output_tokens"),
+        )
         if data.get("stop_reason") == "max_tokens":
             # Bula pela metade é pior que bula sem formatação: a seção cortada
             # pode ser a de contraindicações (C21 do plano-correcoes-2).

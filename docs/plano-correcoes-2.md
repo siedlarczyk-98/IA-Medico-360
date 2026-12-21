@@ -609,6 +609,21 @@ quando o modelo não tem preço ativo.
 **Verificar.** `tests/test_politica_de_custo_llm.py` ganha os novos pontos.
 Conferir um mês contra as faturas (Q4).
 
+> **Feito (2026-12-21, branch `fase-3-c28-custo-ia`).** Tabela `custos_ia` e view
+> `gerencial.custo_ia` na migration `023_custos_ia`. Toda chamada passa por
+> `app/services/custo_ia.py`: `registrar` (com a sessão da requisição) ou
+> `registrar_avulso` (sessão própria, para `chamar_json`, cache semântico e
+> limpeza de bula; nunca derruba a resposta). `calculate_cost` conta o cache da
+> Anthropic (leitura 10%, escrita 125% do preço de entrada) e alarma
+> `custo.modelo_sem_preco` em vez de zerar calado. `tests/test_custo_ia.py`
+> varre o fonte: quem chama modelo registra, e ninguém calcula custo por fora.
+> O medidor semanal do beta não muda: continua sobre o custo da resposta.
+> **Ficam de fora:** embeddings (centavos por mês, sem preço em `model_pricing`)
+> e a tentativa que falha no meio antes do fallback (o provedor não devolve os
+> tokens de uma chamada que caiu). **Falta:** rodar a 023 em produção antes do
+> merge, trocar os cards 13863 e 13869 para `gerencial.custo_ia` e conferir um
+> mês completo contra as faturas.
+
 ### C29 — Deriva entre repositório e painel detectada · P · código
 
 Teste que executa cada bloco `-- name:` de `docs/dashboard-gerencial.sql` no

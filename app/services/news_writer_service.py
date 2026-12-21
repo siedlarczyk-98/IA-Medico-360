@@ -39,8 +39,8 @@ from app.core.telemetry import async_llm_span
 from app.models.models import utcnow
 from app.models.news import Article, ArticleStatus
 from app.news.journals import JOURNALS_BY_SLUG
+from app.services import custo_ia
 from app.services.html_seguro import sanitizar_html_de_post
-from app.services.pricing import calculate_cost
 
 logger = logging.getLogger(__name__)
 
@@ -237,11 +237,12 @@ async def redigir_lote(db: AsyncSession, tamanho_lote: int = 10) -> dict:
             # `record_cost` aqui. O que se pode (e se deve) fazer é apurar e
             # registrar, para o gasto deixar de ser invisível. Ver
             # `docs/plano-correcoes.md`, T3.
-            custo = await calculate_cost(
+            custo = await custo_ia.registrar(
                 db,
-                get_settings().news_writer_model,
-                uso.get("input_tokens"),
-                uso.get("output_tokens"),
+                origem=custo_ia.REDATOR_NOTICIAS,
+                modelo=get_settings().news_writer_model,
+                tokens_in=uso.get("input_tokens"),
+                tokens_out=uso.get("output_tokens"),
             )
             custo_do_lote += custo
 

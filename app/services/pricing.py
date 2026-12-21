@@ -6,6 +6,7 @@ from cachetools import TTLCache
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.alarme import alarmar
 from app.models.models import ModelPricing
 
 
@@ -44,19 +45,47 @@ async def get_model_pricing(db: AsyncSession, model_id: str) -> Pricing | None:
     return pricing
 
 
+# Tokens de cache da Anthropic, em fração do preço de entrada. A API os informa
+# FORA de `input_tokens` (`cache_read_input_tokens`, `cache_creation_input_tokens`),
+# então sem isto o cache simplesmente não entrava no custo (C28). Escrita com
+# TTL de 5 minutos, o padrão do `cache_control` que usamos. A OpenAI cobra o
+# cache dentro de `prompt_tokens`, com desconto: lá contamos tudo pelo preço
+# cheio, um pouco acima da fatura.
+CACHE_LEITURA_FRACAO = Decimal("0.1")
+CACHE_ESCRITA_FRACAO = Decimal("1.25")
+
+_MILHAO = Decimal("1000000")
+
+
 async def calculate_cost(
     db: AsyncSession,
     model_id: str,
     tokens_in: int | None,
     tokens_out: int | None,
+    *,
+    cache_leitura: int | None = None,
+    cache_escrita: int | None = None,
 ) -> Decimal:
-    """Calcula o custo em USD de uma chamada a um modelo."""
+    """Calcula o custo em USD de uma chamada a um modelo.
+
+    Modelo sem preço ativo devolve zero, porque não há como inventar o valor,
+    mas ALARMA: zero calado parecia contabilizado e não era.
+    """
     pricing = await get_model_pricing(db, model_id)
     if not pricing:
+        if tokens_in or tokens_out or cache_leitura or cache_escrita:
+            alarmar(
+                tag="custo.modelo_sem_preco",
+                mensagem=f"Modelo sem preço ativo em model_pricing: {model_id}. Custo gravado como zero.",
+                contexto={"modelo": model_id, "tokens_in": tokens_in, "tokens_out": tokens_out},
+            )
         return Decimal("0")
 
-    cost_in = Decimal(str(tokens_in or 0)) * pricing.input_per_million / Decimal("1000000")
-    cost_out = Decimal(str(tokens_out or 0)) * pricing.output_per_million / Decimal("1000000")
+    entrada = Decimal(str(tokens_in or 0))
+    entrada += Decimal(str(cache_leitura or 0)) * CACHE_LEITURA_FRACAO
+    entrada += Decimal(str(cache_escrita or 0)) * CACHE_ESCRITA_FRACAO
+    cost_in = entrada * pricing.input_per_million / _MILHAO
+    cost_out = Decimal(str(tokens_out or 0)) * pricing.output_per_million / _MILHAO
 
     return (cost_in + cost_out).quantize(Decimal("0.000001"))
 

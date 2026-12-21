@@ -99,6 +99,11 @@ class ProviderResponse:
     # O modelo parou por limite de tokens, e não porque terminou. Quem mostra a
     # resposta ao médico anexa o aviso: ver `app/services/resposta_truncada.py`.
     truncado: bool = False
+    # Tokens de cache da Anthropic, que a API informa FORA de `tokens_in`.
+    # Sem eles o cache não entrava no custo (C28). Os outros provedores não
+    # preenchem.
+    cache_leitura: int | None = None
+    cache_escrita: int | None = None
 
 
 @dataclass
@@ -114,6 +119,9 @@ class StreamToken:
     tool_usage: dict | None = None
     # Ver `ProviderResponse.truncado`. Só vem no token final (`done=True`).
     truncado: bool = False
+    # Ver `ProviderResponse.cache_leitura`. Só vem no token final (`done=True`).
+    cache_leitura: int | None = None
+    cache_escrita: int | None = None
 
 
 def normalize_images(image_content: dict | list | None) -> list[dict]:
@@ -303,6 +311,8 @@ class AnthropicProvider(BaseProvider):
                 provider="Anthropic",
                 citations=citations,
                 truncado=data.get("stop_reason") == "max_tokens",
+                cache_leitura=usage.get("cache_read_input_tokens"),
+                cache_escrita=usage.get("cache_creation_input_tokens"),
             )
             _set_llm_output(span, result.text, result.tokens_in, result.tokens_out)
             return result
@@ -311,6 +321,7 @@ class AnthropicProvider(BaseProvider):
         sys_prompt = system_prompt or SYSTEM_PROMPT_AGREGADOR
         client = get_stream_client()
         tokens_in: int | None = None
+        uso_inicial: dict = {}
         payload: dict = {
             "model": model_id,
             "max_tokens": max_tokens,
@@ -352,7 +363,8 @@ class AnthropicProvider(BaseProvider):
                     event = json_lib.loads(payload_str)
                     event_type = event.get("type", "")
                     if event_type == "message_start":
-                        tokens_in = event.get("message", {}).get("usage", {}).get("input_tokens")
+                        uso_inicial = event.get("message", {}).get("usage", {})
+                        tokens_in = uso_inicial.get("input_tokens")
                     elif event_type == "content_block_delta":
                         delta = event.get("delta", {})
                         if delta.get("type") == "text_delta":
@@ -372,6 +384,8 @@ class AnthropicProvider(BaseProvider):
                             citations=citations or None,
                             search_cost_usd=WEB_SEARCH_COST_USD["anthropic"] if web_search else 0.0,
                             truncado=event.get("delta", {}).get("stop_reason") == "max_tokens",
+                            cache_leitura=uso_inicial.get("cache_read_input_tokens"),
+                            cache_escrita=uso_inicial.get("cache_creation_input_tokens"),
                         )
                         if span:
                             _set_llm_output(span, "".join(full_text), token.tokens_in, token.tokens_out)

@@ -197,6 +197,8 @@ async def agregador_stream(
                                 })
                             collected[mid]["tokens_in"] = token.tokens_in
                             collected[mid]["tokens_out"] = token.tokens_out
+                            collected[mid]["cache_leitura"] = token.cache_leitura
+                            collected[mid]["cache_escrita"] = token.cache_escrita
                             # Serializado já aqui: `collected` vai para o JSONB
                             # e o mesmo valor sai no SSE logo abaixo, onde um
                             # dataclass estouraria no `json.dumps`.

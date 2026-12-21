@@ -53,6 +53,8 @@ migration_018 = _carregar("migration_018", "018_canal_e_acesso.py")
 migration_019 = _carregar("migration_019", "019_prevent_conta_como_uso.py")
 migration_020 = _carregar("migration_020", "020_emails_fora_do_painel.py")
 migration_022 = _carregar("migration_022", "022_gerencial_uso_sincronizacao.py")
+migration_023 = _carregar("migration_023", "023_custos_ia.py")
+CUSTO_IA = migration_023.VIEW_CUSTO_IA
 USO = migration_022.VIEW_USO
 SINCRONIZACAO = migration_022.VIEW_SINCRONIZACAO
 LISTA = migration_018.VIEW_LISTA
@@ -72,6 +74,7 @@ async def gerencial(db_conn):
         *migration_019.comandos_upgrade(),
         *migration_020.comandos_upgrade(),
         *migration_022.comandos_upgrade(),
+        *migration_023.comandos_upgrade(),
     ]:
         await db_conn.exec_driver_sql(sql)
 
@@ -178,7 +181,7 @@ async def _linhas(conn, view: str) -> list[dict]:
 class TestNadaSensivelSai:
     async def test_nenhuma_view_carrega_texto_livre_nem_dado_pessoal(self, db_conn, dados):
         vazou = {}
-        for view in [*migration.VIEWS, ACESSO, USO, SINCRONIZACAO]:
+        for view in [*migration.VIEWS, ACESSO, USO, SINCRONIZACAO, CUSTO_IA]:
             conteudo = json.dumps(await _linhas(db_conn, view), ensure_ascii=False)
             for marca in (SEGREDO, SEGREDO.lower(), "203.0.113.42", "11999990000",
                           "11988887777", "123456", str(dados.id)):
@@ -510,10 +513,11 @@ class TestRoleDoMetabase:
         linhas = await self._como_metabase(db_conn, "SELECT count(*) FROM gerencial.perguntas")
         assert linhas[0][0] == 1
 
-    @pytest.mark.parametrize("view", ["usuarios", LISTA, ACESSO, "calculadoras", USO, SINCRONIZACAO])
+    @pytest.mark.parametrize("view", ["usuarios", LISTA, ACESSO, "calculadoras", USO, SINCRONIZACAO, CUSTO_IA])
     async def test_le_as_views_recriadas(self, db_conn, dados, view):
         linhas = await self._como_metabase(db_conn, f"SELECT count(*) FROM gerencial.{view}")
-        assert linhas[0][0] == (0 if view == "calculadoras" else 1)
+        # `dados` não tem calculadora nem interação com custo.
+        assert linhas[0][0] == (0 if view in ("calculadoras", CUSTO_IA) else 1)
 
     @pytest.mark.parametrize("tabela", [
         "public.users",
@@ -733,3 +737,64 @@ class TestSincronizacao:
         assert linha["com_acesso"] == 950
         assert linha["perderam_acesso"] == 3
         assert 4.9 <= float(linha["horas_desde"]) <= 5.2
+
+
+@pytest.mark.usefixtures("gerencial")
+class TestCustoIA:
+    """023 (C28): todo gasto com modelo, sem contar a resposta duas vezes."""
+
+    async def _interacao(self, db, conversation_factory, medico, custo, quando):
+        from decimal import Decimal
+
+        conversa = await conversation_factory(medico)
+        db.add(Interaction(
+            conversation_id=conversa.id, user_id=medico.id, feature="ORQUESTRADOR",
+            prompt_text="texto", mode="BIZU", status="completed",
+            token_cost_usd=Decimal(custo), created_at=quando,
+        ))
+
+    async def test_sem_registro_vale_o_custo_da_resposta(self, db, db_conn, user_factory, conversation_factory):
+        medico = await user_factory()
+        await self._interacao(db, conversation_factory, medico, "0.01", datetime.now(UTC))
+        await self._interacao(db, conversation_factory, medico, "0", datetime.now(UTC))
+        await db.commit()
+
+        [linha] = await _linhas(db_conn, CUSTO_IA)
+        assert (linha["origem"], linha["historico"], float(linha["custo_usd"])) == ("resposta", True, 0.01)
+        assert linha["usuario_ref"] is not None
+
+    async def test_depois_do_registro_a_resposta_nao_conta_duas_vezes(
+        self, db, db_conn, user_factory, conversation_factory,
+    ):
+        from datetime import timedelta
+        from decimal import Decimal
+
+        from app.models.models import CustoIA
+
+        medico = await user_factory()
+        agora = datetime.now(UTC)
+        # Antes do registro existir: só a interação sabe o custo.
+        await self._interacao(db, conversation_factory, medico, "0.01", agora - timedelta(days=2))
+        # Depois: a interação e a linha em custos_ia têm o MESMO custo da resposta.
+        await self._interacao(db, conversation_factory, medico, "0.02", agora)
+        db.add_all([
+            CustoIA(origem="triagem", modelo="gpt-5.4-nano", tokens_in=300, tokens_out=40,
+                    custo_usd=Decimal("0.001"), criado_em=agora - timedelta(days=1)),
+            CustoIA(origem="resposta", modelo="claude-sonnet-5", tokens_in=1000, tokens_out=500,
+                    cache_leitura=9000, custo_usd=Decimal("0.02"), user_id=medico.id, criado_em=agora),
+        ])
+        await db.commit()
+
+        linhas = await _linhas(db_conn, CUSTO_IA)
+        assert sorted((linha["origem"], linha["historico"]) for linha in linhas) == [
+            ("resposta", False), ("resposta", True), ("triagem", False),
+        ]
+        assert round(sum(float(linha["custo_usd"]) for linha in linhas), 6) == 0.031
+        [triagem] = [linha for linha in linhas if linha["origem"] == "triagem"]
+        assert triagem["usuario_ref"] is None
+
+    async def test_downgrade_remove_a_view(self, db_conn):
+        for sql in migration_023.comandos_downgrade():
+            await db_conn.exec_driver_sql(sql)
+        res = await db_conn.exec_driver_sql(f"SELECT to_regclass('gerencial.{CUSTO_IA}')")
+        assert res.scalar() is None

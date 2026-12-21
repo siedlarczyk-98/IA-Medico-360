@@ -11,6 +11,7 @@ from app.core.database import get_db
 from app.core.limiter import limiter
 from app.middleware.dlp import sanitize_prompt_async
 from app.models.models import FileExtraction, User
+from app.services import custo_ia
 from app.services.file_extractor_service import (
     ALLOWED_CONTENT_TYPES,
     MAX_EXTRACTED_CHARS,
@@ -25,7 +26,6 @@ from app.services.file_extractor_service import (
     extract_pdf,
     signature_matches,
 )
-from app.services.pricing import calculate_cost
 from app.services.usage_service import check_limit, record_cost
 
 logger = logging.getLogger(__name__)
@@ -139,8 +139,9 @@ async def extract_file(
             # Importado do serviço, e não repetido como literal: o par
             # payload/`calculate_cost` precisa concordar, e um literal divergente
             # faz o custo virar zero sem erro nenhum (`pricing.py`).
-            haiku_cost = await calculate_cost(
-                db, MODELO_DESCRICAO_IMAGEM, img["tokens_in"], img["tokens_out"]
+            haiku_cost = await custo_ia.registrar(
+                db, origem=custo_ia.DESCRICAO_IMAGEM, modelo=MODELO_DESCRICAO_IMAGEM,
+                tokens_in=img["tokens_in"], tokens_out=img["tokens_out"], user_id=user.id,
             )
             await record_cost(db, user.id, haiku_cost)
     except FileValidationError as e:
