@@ -464,6 +464,7 @@ async def decidir_rota(
     resultado = await triage(prompt)
     mode = resultado["mode"]
     confidence = resultado["confidence"]
+    triagem_falhou = bool(resultado.get("falhou"))
 
     # A triagem não pode ESCOLHER um modo que só o médico aciona. O prompt de
     # triagem nem lista DATA_OCEAN, mas um modelo pode devolver o que quiser —
@@ -480,7 +481,16 @@ async def decidir_rota(
     # texto sendo curto porque o conteúdo está no arquivo. Mandar o médico
     # reescrever "e esse aqui?" depois de ele anexar o exame é pedir que ele
     # repita o que já enviou.
-    if confidence < CONFIANCA_MINIMA_TRIAGEM and not explicit_pharma and not tem_anexos:
+    #
+    # Falha técnica da triagem também não é: a pergunta não foi julgada vaga,
+    # ela nem foi julgada. Segue em QUICK_SEARCH (já promovido por anexo acima)
+    # em vez de devolver ao médico um "reformule" que ele não tem como atender.
+    if (
+        confidence < CONFIANCA_MINIMA_TRIAGEM
+        and not explicit_pharma
+        and not tem_anexos
+        and not triagem_falhou
+    ):
         return DecisaoDeRota(mode=mode, confidence=confidence, precisa_refinar=True)
 
     if mode == "PHARMA_CHECK" and confidence < PHARMA_CHECK_MIN_CONFIDENCE:

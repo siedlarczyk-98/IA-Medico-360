@@ -159,6 +159,41 @@ async def test_confianca_baixa_pede_reformulacao(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_triagem_que_falhou_responde_em_busca_rapida_sem_pedir_reformulacao(monkeypatch):
+    """C18 (plano-correcoes-2): OpenAI fora do ar não é pergunta vaga."""
+    async def _triagem(_):
+        return {"mode": "QUICK_SEARCH", "confidence": 0.0, "falhou": True}
+
+    monkeypatch.setattr(orquestrador_shared, "triage", _triagem)
+    decisao = await orquestrador_shared.decidir_rota("dose de amoxicilina em otite", None, False)
+
+    assert decisao.precisa_refinar is False
+    assert decisao.mode == "QUICK_SEARCH"
+
+
+@pytest.mark.asyncio
+async def test_openai_fora_do_ar_a_pergunta_segue_em_busca_rapida(monkeypatch):
+    """De ponta a ponta na triagem real: erro HTTP na OpenAI → QUICK_SEARCH."""
+    from app.services import triage_service
+
+    class _ForaDoAr:
+        async def post(self, *a, **kw):
+            raise ConnectionError("OpenAI fora do ar")
+
+    async def _sem_cache(*_a, **_kw):
+        return None
+
+    monkeypatch.setattr(triage_service, "get_client", lambda: _ForaDoAr())
+    monkeypatch.setattr(triage_service.cache_service, "get_json", _sem_cache)
+    monkeypatch.setattr(triage_service.cache_service, "set_json", _sem_cache)
+
+    decisao = await orquestrador_shared.decidir_rota("dose de amoxicilina em otite", None, False)
+
+    assert decisao.precisa_refinar is False
+    assert decisao.mode == "QUICK_SEARCH"
+
+
+@pytest.mark.asyncio
 async def test_pharma_check_explicito_ignora_o_gate_de_confianca(monkeypatch):
     """O usuário já escolheu o modo — a triagem serve só para achar o sub-modo."""
     async def _triagem(_):

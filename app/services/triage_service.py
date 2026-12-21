@@ -143,7 +143,9 @@ async def triage(prompt: str) -> dict:
                     "messages": [
                         {"role": "user", "content": TRIAGE_PROMPT.format(prompt=prompt)},
                     ],
-                    "max_completion_tokens": 30,
+                    # 30 não deixava margem: um JSON com espaço ou cercas de
+                    # markdown cortava no meio e virava falha (C18).
+                    "max_completion_tokens": 200,
                     "temperature": 0,
                 },
                 timeout=10,
@@ -169,7 +171,11 @@ async def triage(prompt: str) -> dict:
 
     except Exception as e:
         logger.warning(f"Triage falhou, usando fallback QUICK_SEARCH: {e}")
+        # `falhou` separa "a triagem não rodou" de "a pergunta é vaga": as duas
+        # chegavam como confiança 0, e o médico recebia "reformule a pergunta"
+        # por uma queda da OpenAI. Ver `orquestrador_shared.decidir_rota`.
         return {
             "mode": "QUICK_SEARCH",
             "confidence": 0.0,
+            "falhou": True,
         }

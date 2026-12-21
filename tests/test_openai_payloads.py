@@ -139,6 +139,8 @@ async def test_triagem_com_http_400_cai_no_fallback_e_nao_levanta(monkeypatch):
 
     assert resultado["mode"] == "QUICK_SEARCH"
     assert resultado["confidence"] == 0.0
+    # C18: a falha vem marcada, para o roteador não pedir "reformule".
+    assert resultado["falhou"] is True
 
 
 async def test_modo_fora_do_vocabulario_vira_quick_search(monkeypatch):
