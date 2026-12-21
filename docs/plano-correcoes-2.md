@@ -5,8 +5,8 @@
 > módulo de notícias) mais o diagnóstico da Waid, todas somente leitura, sobre o
 > commit `98f3a3d`. Este documento é o plano de execução, não a análise.
 >
-> **Status (2026-12-21):** P1 (parte de código) e C1–C7 implementados na branch
-> `fase-1-riscos`, um commit por tarefa, sem deploy. O resto: nada implementado.
+> **Status (2026-12-21):** P1 (parte de código) e C1–C7 no ar (PR #5); C9 e C10
+> na branch `fase-2-medico`, um commit por tarefa. O resto: nada implementado.
 > Atualize o estado no próprio item ao concluir.
 >
 > Não substitui `docs/plano-correcoes.md` (dois testes leem aquele arquivo pelo
@@ -279,6 +279,10 @@ cobrindo a rodada perdida.
 **Verificar.** Teste: dois digests em dias seguidos não compartilham artigo;
 envio que falha não "queima" os artigos.
 
+**Estado:** feito (`C9:` na branch `fase-2-medico`). Exclusão vale para tema e
+palavra-chave, com um dia a mais de folga além da janela. Falta: conferir um
+digest real sem repetição (portão da Fase 2).
+
 ### C10 — Link de descadastro não prende o médico · P · código
 
 **Problema.** `noticias-app/src/App.tsx:222-227, 272, 290-294`: salvar ou
@@ -290,6 +294,12 @@ dispara de novo.
 **Verificar.** Teste em `frontend-app/src/test/` importando por caminho (padrão
 de `noticias-sessao.test.ts`): `/preferencias` → Salvar → feed. Homologar na
 tela, fora do iframe, a partir de um e-mail real.
+
+**Estado:** feito, com desvio do "Fazer": a URL vai para `/` quando os temas
+ABREM (em `AbrirTemas`), não na saída. Navegar na saída não resolvia: no React
+Router 7 a navegação é transição, e o feed renderizava antes dela, ainda em
+`/preferencias` (o teste pegou). Rotas movidas para `noticias-app/src/Rotas.tsx`.
+Falta: homologar na tela a partir de um e-mail real.
 
 ### C11 — Coleta antes do digest da manhã · P · Ruben
 
