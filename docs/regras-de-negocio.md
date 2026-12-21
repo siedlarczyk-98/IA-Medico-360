@@ -782,7 +782,10 @@ seria estatística inventada.
 migrar do repositório antigo o valor virou constante uma vez, e teria rebaixado o redator em
 produção sem ninguém perceber.
 
-**Agenda:** coleta às 11h UTC, digest às 12h UTC.
+**Agenda:** coleta às 8h UTC (`NEWS_RUN_HOUR=8` no Railway; o padrão do código é 11). O digest
+roda a cada hora e sai na faixa de cada médico: manhã 7h, tarde 13h, noite 19h de Brasília
+(`news_digest_agenda.py`). Com a coleta às 11h UTC, o digest da manhã (10h UTC) saía antes
+dela e nunca trazia o que foi publicado no dia.
 
 > ⚠️ **A taxonomia de temas ainda não passou por revisão médica.** É ela que decide se o feed
 > acerta o interesse do médico.

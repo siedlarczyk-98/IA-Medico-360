@@ -88,7 +88,7 @@ Anotar o valor real de cada item; vários estão pendentes desde setembro.
 - [x] `REDIS_URL` definida no serviço do backend (fora de localhost; `/health/ready` com redis ok)
 - [x] `SENTRY_DSN` definida (log: "Sentry ativo")
 - [ ] `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=90`
-- [ ] Healthcheck apontando para `/health/ready`
+- [x] Healthcheck apontando para `/api/v1/health/ready` (2026-12-21). Exigiu `PORT=8000` no serviço: o healthcheck usa a porta da variável `PORT`, e o uvicorn escuta fixo na 8000
 - [ ] "Wait for CI" ligado
 - [x] Revisão atual do banco no head `021_interno_atividade` (`/health/ready` com `schema` ok em 2026-12-21)
 - [ ] Serviços do repositório antigo `medico360-news` (worker e API): desligados? Se estiverem ligados, coletam em dobro no mesmo banco
@@ -310,6 +310,8 @@ Falta: homologar na tela a partir de um e-mail real.
 
 **Verificar.** No dia seguinte, o digest da manhã traz artigo com `visible_at`
 do mesmo dia.
+
+**Estado:** aplicado em 2026-12-21 (boot: "coleta às 8h UTC"). Falta: conferir o digest da manhã de 2026-12-22.
 
 ### C12 — `/artigo/:id` abre mesmo fora do feed · P · código
 
