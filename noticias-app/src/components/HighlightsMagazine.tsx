@@ -18,7 +18,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import DOMPurify from "dompurify";
 import { useFavorites } from "../hooks/useFavorites";
-import { buscarArtigo, buscarFeed, naoInteressa, type Highlight, type MotivoVazio } from "../api/news";
+import { buscarArtigo, buscarFeed, naoInteressa, type ArticleDetail, type Highlight, type MotivoVazio } from "../api/news";
 
 /**
  * Mesma lista de permissão do servidor (`app/services/html_seguro.py`), e nenhum
@@ -104,6 +104,60 @@ function paraItem(h: Highlight): HighlightItem {
     preenchimento: h.preenchimento,
     score: h.score ?? 0,
   };
+}
+
+/** Artigo aberto por `/artigo/:id` que não estava entre os carregados no feed. */
+function detalheParaItem(a: ArticleDetail): HighlightItem {
+  return {
+    articleId: a.id,
+    title: a.rewritten_title ?? "(sem titulo)",
+    resumo: null,
+    sourceUrl: a.source_url,
+    publishedAt: new Date(a.visible_at ?? a.published_date ?? Date.now()),
+    journal: journalBySlug(a.journal_slug),
+    temas: [],
+    palavras: [],
+    preenchimento: false,
+    score: 0,
+  };
+}
+
+type ArtigoAvulso =
+  | { estado: "nenhum" }
+  | { estado: "achado"; id: number; item: HighlightItem }
+  | { estado: "nao_encontrado"; id: number };
+
+/**
+ * O link do digest (`/artigo/:id`) abre o destaque mesmo fora do feed.
+ *
+ * O feed traz só os 30 mais recentes dos temas da pessoa: o artigo de um digest
+ * de dias atrás, ou de um tema que ela deixou de seguir, não estava ali, e o
+ * link caía no feed genérico sem dizer nada. Quando o feed termina de carregar
+ * sem o artigo, ele é buscado pelo id.
+ */
+function useArtigoForaDoFeed(id: number | null, items: HighlightItem[], carregando: boolean): ArtigoAvulso {
+  const [avulso, setAvulso] = useState<ArtigoAvulso>({ estado: "nenhum" });
+  const noFeed = id != null && items.some((i) => i.articleId === id);
+  const precisaBuscar = id != null && !carregando && !noFeed;
+
+  useEffect(() => {
+    if (!precisaBuscar || id == null) return;
+    let cancelado = false;
+    buscarArtigo(id)
+      .then((a) => {
+        if (!cancelado) setAvulso({ estado: "achado", id, item: detalheParaItem(a) });
+      })
+      .catch(() => {
+        if (!cancelado) setAvulso({ estado: "nao_encontrado", id });
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [id, precisaBuscar]);
+
+  // Resultado de outro id (a URL mudou) não vale para este.
+  if (!precisaBuscar || avulso.estado === "nenhum" || avulso.id !== id) return { estado: "nenhum" };
+  return avulso;
 }
 
 /**
@@ -202,9 +256,11 @@ export default function HighlightsMagazine({
   //
   // Enquanto o feed carrega não há item para achar, e `?? null` mantém o modal
   // fechado até ele chegar.
+  const avulso = useArtigoForaDoFeed(artigoInicial, items, loading);
   const artigoDaUrl = artigoInicial == null
     ? null
-    : items.find((i) => i.articleId === artigoInicial) ?? null;
+    : items.find((i) => i.articleId === artigoInicial)
+      ?? (avulso.estado === "achado" ? avulso.item : null);
   const itemAberto = artigoDaUrl ?? selectedItem;
 
   const todayWeekday = new Date().getDay();
@@ -330,6 +386,10 @@ export default function HighlightsMagazine({
             />
           ))}
       </div>
+
+      {!itemAberto && avulso.estado === "nao_encontrado" && (
+        <NaoEncontradoModal onClose={() => aoFecharArtigo?.()} />
+      )}
 
       {itemAberto && (
         <DetailModal
@@ -627,6 +687,22 @@ function DetailModal({ item, onClose }: { item: HighlightItem; onClose: () => vo
             Ver publicacao original ↗
           </a>
         )}
+      </div>
+    </div>
+  );
+}
+
+function NaoEncontradoModal({ onClose }: { onClose: () => void }) {
+  return (
+    <div style={styles.modalOverlay} onClick={onClose}>
+      <div style={styles.modalContent} onClick={(e) => e.stopPropagation()} role="dialog">
+        <button type="button" onClick={onClose} style={styles.modalCloseButton} aria-label="Fechar">
+          ✕
+        </button>
+        <h3 style={styles.modalTitle}>Destaque não encontrado</h3>
+        <p style={styles.statusMessage}>
+          Este link não aponta para um destaque disponível. Os mais recentes estão no feed.
+        </p>
       </div>
     </div>
   );
