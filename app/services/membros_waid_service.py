@@ -185,15 +185,27 @@ async def _uma_rodada() -> None:
         resultado = await sincronizar(db, membros)
     logger.info("Membros da Waid sincronizados", extra=resultado)
 
+# Teto de uma rodada. Sem ele, uma chamada pendurada (rede meio aberta, envio
+# que nunca volta) trava o laço para sempre: o processo segue líder, respondendo
+# ao health, e nenhum outro assume. Estourou, a rodada é abandonada e o laço
+# segue para o ciclo seguinte.
+TETO_RODADA_SEGUNDOS = 30 * 60
+
+
 
 async def _laco() -> None:
     await asyncio.sleep(ATRASO_INICIAL_SEGUNDOS)
     while True:
         espera_horas = INTERVALO_HORAS
         try:
-            await _uma_rodada()
+            await asyncio.wait_for(_uma_rodada(), TETO_RODADA_SEGUNDOS)
         except asyncio.CancelledError:
             raise
+        except TimeoutError:
+            logger.error(
+                "Rodada de sincronização de membros da Waid passou de %ds e foi abandonada; segue no próximo ciclo",
+                TETO_RODADA_SEGUNDOS,
+            )
         except Exception as exc:  # noqa: BLE001
             # Falhar aqui só deixa o painel com a cópia anterior. Não pode matar
             # o laço, senão o painel congela em silêncio — e vai ao Sentry, porque

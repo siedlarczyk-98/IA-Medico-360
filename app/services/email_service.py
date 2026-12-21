@@ -14,6 +14,12 @@ from app.services import email_templates
 
 logger = logging.getLogger(__name__)
 
+# Timeout de cada chamada HTTP ao SendGrid. O `SendGridAPIClient` não aceita o
+# parâmetro no construtor, mas o cliente HTTP por baixo (`python_http_client`)
+# lê `client.timeout` e o repassa a cada requisição. Sem ele, um envio pendurado
+# prendia a thread e o laço de notícias junto.
+TIMEOUT_SENDGRID_SEGUNDOS = 30
+
 
 async def _enviar(to_email: str, assunto: str, texto: str, html: str) -> None:
     """O SendGrid é síncrono; vai para uma thread para não travar o event loop."""
@@ -23,6 +29,7 @@ async def _enviar(to_email: str, assunto: str, texto: str, html: str) -> None:
     from sendgrid.helpers.mail import Mail
 
     sg = sendgrid.SendGridAPIClient(api_key=settings.sendgrid_api_key)
+    sg.client.timeout = TIMEOUT_SENDGRID_SEGUNDOS
     message = Mail(
         from_email=settings.sendgrid_from_email,
         to_emails=to_email,
