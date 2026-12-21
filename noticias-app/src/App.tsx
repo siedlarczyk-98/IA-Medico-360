@@ -181,7 +181,7 @@ export default function App() {
     // respondeu, diz que está confirmando quem é o médico; depois, que está
     // buscando as notícias dele.
     const esperandoWaid = identidade.fase === 'pedindo' || identidade.fase === 'trocando';
-    return <TelaDeEspera mensagem={esperandoWaid ? mensagemDaIdentidade(identidade.fase) : 'Carregando suas notícias…'} />;
+    return <TelaDeEspera mensagem={esperandoWaid ? mensagemDaIdentidade(identidade.fase) : 'Carregando o Radar 360…'} />;
   }
 
   if (estado.fase === 'erro') {
@@ -192,7 +192,7 @@ export default function App() {
     return (
       <LoginOtp
         apiBase={API_BASE}
-        titulo="Notícias"
+        titulo="Radar 360"
         aviso={estado.motivo}
         aoAutenticar={token => {
           setToken(token);

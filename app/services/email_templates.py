@@ -216,7 +216,7 @@ def digest(
     preferencias = no_radar(base, waid, "/preferencias")
     saudacao = f"Olá, {nome.split()[0]}!" if nome else "Olá!"
     plural = "s" if len(artigos) > 1 else ""
-    assunto = f"{len(artigos)} destaque{plural} dos seus temas — Médico 360"
+    assunto = f"{len(artigos)} destaque{plural} dos seus temas — Radar 360"
 
     # `rewritten_title` é anulável no modelo. Na prática o digest só pega
     # artigos PUBLISHED, que já passaram pelo redator, mas cair para o título
@@ -278,7 +278,7 @@ def digest(
     html = _moldura(
         f"{len(artigos)} novo{plural} destaque{plural} dos seus temas.",
         miolo,
-        'Você recebe este e-mail porque marcou temas no Médico 360. '
+        'Você recebe este e-mail porque marcou temas no Radar 360. '
         + (
             f'<a href="{preferencias}" style="color:{MENTA};">Mudar temas ou frequência</a> · '
             f'<a href="{escape(sair)}" style="color:{MENTA};">Parar de receber</a>.'

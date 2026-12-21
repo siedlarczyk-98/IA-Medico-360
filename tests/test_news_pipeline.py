@@ -7,6 +7,8 @@ artigo sem abstract vira um post inteiro escrito a partir de um título solto �
 o cenário de maior risco de alucinação num produto médico.
 """
 
+from pathlib import Path
+
 import httpx
 import pytest
 from sqlalchemy import select
@@ -14,7 +16,7 @@ from sqlalchemy import select
 from app.models.news import Article, ArticleStatus, ArticleTopic, Topic
 from app.news.journals import JOURNALS_BY_SLUG
 from app.services import news_collector_service, news_tagger_service, news_writer_service
-from app.services.integracoes.news_pubmed import ArtigoPubMed
+from app.services.integracoes.news_pubmed import ArtigoPubMed, _parse_efetch
 
 # Marca apenas as funcoes async: um `pytestmark` global faria o pytest-asyncio
 # reclamar de todo teste sincrono deste arquivo.
@@ -22,11 +24,21 @@ asyncio = pytest.mark.asyncio
 
 LANCET = JOURNALS_BY_SLUG["lancet"]
 
+# Acima do piso de 800 caracteres do filtro editorial (C14): um abstract de
+# pesquisa de verdade tem esse tamanho.
 ABSTRACT_VALIDO = (
-    "BACKGROUND: Estudo de coorte prospectiva.\n\n"
-    "METHODS: 1200 pacientes randomizados.\n\n"
-    "RESULTS: Redução de 28% no desfecho primário.\n\n"
-    "CONCLUSION: A intervenção foi eficaz."
+    "BACKGROUND: Estudo de coorte prospectiva multicêntrica em adultos com doença "
+    "cardiovascular estabelecida, acompanhados em centros de atenção terciária.\n\n"
+    "METHODS: 1200 pacientes randomizados em proporção 1:1 para a intervenção ou "
+    "placebo, estratificados por centro e por função renal, com acompanhamento "
+    "mediano de 36 meses e análise por intenção de tratar.\n\n"
+    "RESULTS: Redução de 28% no desfecho primário composto de morte cardiovascular, "
+    "infarto e AVC (hazard ratio 0,72; IC 95% 0,61 a 0,85), sem aumento de eventos "
+    "adversos graves. O efeito foi consistente nos subgrupos pré-especificados, "
+    "inclusive idade, sexo e presença de diabetes.\n\n"
+    "CONCLUSION: A intervenção foi eficaz e segura nesta população, com benefício "
+    "absoluto clinicamente relevante ao longo de três anos. Estudos com seguimento "
+    "mais longo devem confirmar a durabilidade do efeito."
 )
 
 
@@ -80,6 +92,46 @@ def test_carta_ao_editor_e_descartada():
         "lancet",
     )
     assert secundaria is True
+
+
+def test_carta_marcada_pelo_pubmed_e_descartada_mesmo_com_abstract_longo():
+    item = _pubmed()
+    item.tipos = ["Letter"]
+    secundaria, motivo = news_collector_service.eh_peca_editorial(item, "lancet")
+    assert secundaria is True
+    assert "Letter" in motivo
+
+
+# Casos medidos no C14 do plano-correcoes-2, com registros reais do PubMed. O
+# filtro antigo procurava rótulos como METHODS no abstract: descartava 7 de 13
+# da Nature Medicine, que publica abstract corrido, e deixava passar os teasers
+# de uma página do BMJ.
+_FIXTURE = Path(__file__).parent / "fixtures" / "pubmed_filtro_editorial.xml"
+
+
+def _reais() -> dict[str, ArtigoPubMed]:
+    return {a.pmid: a for a in _parse_efetch(_FIXTURE.read_text(encoding="utf-8"))}
+
+
+@pytest.mark.parametrize(
+    ("pmid", "fica"),
+    [
+        ("43167390", True),   # Nature Medicine, ensaio de fase 2 (canaquinumabe)
+        ("43173276", True),   # Nature Medicine, estudo observacional multicêntrico
+        ("43126528", True),   # BMJ, ensaio randomizado NEXAF
+        ("43132506", False),  # BMJ, teaser de 228 caracteres
+        ("43132504", False),  # BMJ, Editorial
+        ("43171089", False),  # JAMA, News/Comment
+    ],
+)
+def test_filtro_editorial_nos_casos_medidos(pmid, fica):
+    item = _reais()[pmid]
+    secundaria, motivo = news_collector_service.eh_peca_editorial(item, item.pmid)
+    assert secundaria is (not fica), motivo
+
+
+def test_o_parser_le_o_tipo_de_publicacao():
+    assert _reais()["43167390"].tipos == ["Journal Article", "Clinical Trial, Phase II"]
 
 
 # ── Coletor ──────────────────────────────────────────────────────────────────

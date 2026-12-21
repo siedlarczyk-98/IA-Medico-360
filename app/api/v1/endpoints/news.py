@@ -11,6 +11,7 @@ Os endpoints administrativos ficam sob checagem de role, e não mais atrás de u
 `ADMIN_API_KEY` própria — uma credencial a menos para vazar.
 """
 
+import html
 import logging
 import re
 
@@ -76,6 +77,10 @@ def _resumo(body_html: str | None) -> str | None:
     if not body_html:
         return None
     texto = _TAGS_HTML.sub(" ", body_html)
+    # Depois de tirar as tags, e não antes: um `&lt;p&gt;` escrito no texto
+    # viraria tag e sumiria. A tela mostra isto como texto, então `&lt;` tem de
+    # chegar como `<` (C17 do plano-correcoes-2).
+    texto = html.unescape(texto)
     texto = " ".join(texto.split())
     return texto[:TAMANHO_RESUMO] + ("…" if len(texto) > TAMANHO_RESUMO else "")
 
@@ -93,7 +98,9 @@ async def _preferencias(db: AsyncSession, user: User) -> UserPreference:
 
 @router.get("/highlights", response_model=FeedOut)
 async def listar_highlights(
-    limite: int = Query(default=30, le=100),
+    # O "carregar mais" da tela pede 30, 60, 90... A janela do feed é de 30
+    # dias, que dá bem menos que isto por médico.
+    limite: int = Query(default=30, ge=1, le=300),
     todos: bool = Query(
         default=False,
         description=(

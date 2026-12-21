@@ -276,7 +276,7 @@ export function TemasPage({ primeiraVez, aoConcluir, aoCancelar }: Props) {
             de conteúdo de cardiologia — mas esta tela é de configuração. E a
             especialidade já aparece no subtítulo, onde ela explica POR QUE
             aqueles temas vieram marcados. */}
-        <span style={E.chapeu}>Notícias</span>
+        <span style={E.chapeu}>Radar 360</span>
         <h1 style={E.titulo}>{titulo}</h1>
         <p style={E.subtitulo}>{subtitulo}</p>
 

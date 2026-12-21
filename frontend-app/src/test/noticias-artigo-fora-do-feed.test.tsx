@@ -77,3 +77,26 @@ it('artigo que já está no feed não gera busca extra', async () => {
   // A única busca é a do corpo, feita pelo modal ao abrir.
   expect(buscarArtigo).toHaveBeenCalledTimes(1);
 });
+
+it('o modal mostra autores e DOI do artigo original (C17)', async () => {
+  buscarArtigo.mockResolvedValue({
+    ...destaqueDoFeed,
+    rewritten_body: '<p>Corpo</p>',
+    doi: '10.1000/xyz',
+    authors: 'Ana Silva; Bruno Costa; Carla Dias; Davi Lima',
+  });
+
+  render(<HighlightsMagazine aoEditarTemas={() => {}} artigoInicial={1} />);
+
+  expect(await screen.findByText('Ana Silva, Bruno Costa, Carla Dias et al.')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /10\.1000\/xyz/ })).toHaveAttribute('href', 'https://doi.org/10.1000/xyz');
+});
+
+it('sem autores nem DOI o modal não mostra linha vazia', async () => {
+  buscarArtigo.mockResolvedValue({ ...destaqueDoFeed, rewritten_body: '<p>Corpo</p>', doi: null, authors: null });
+
+  render(<HighlightsMagazine aoEditarTemas={() => {}} artigoInicial={1} />);
+
+  expect(await screen.findByText('Corpo')).toBeInTheDocument();
+  expect(screen.queryByText(/DOI/)).not.toBeInTheDocument();
+});

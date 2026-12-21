@@ -20,19 +20,29 @@ from app.services.integracoes.news_pubmed import ArtigoPubMed, buscar_artigos_po
 
 logger = logging.getLogger(__name__)
 
-# Marcadores de estrutura de abstract científico. Genérico e portável entre
-# journals: um artigo de pesquisa quase sempre tem ao menos uma dessas seções.
-# Peças editoriais (réplicas, resumos, humanidades) tipicamente não têm abstract,
-# ou têm texto livre sem nenhuma dessas seções.
-MARCADORES_ESTRUTURA = (
-    "IMPORTANCE",
-    "OBJECTIVE",
-    "BACKGROUND",
-    "METHODS",
-    "DESIGN",
-    "RESULTS",
-    "CONCLUSION",
-)
+# Tipos de publicação do PubMed que nunca viram destaque. Um registro pode ter
+# vários tipos; basta um destes.
+TIPOS_DESCARTADOS = frozenset({
+    "Editorial",
+    "Comment",
+    "Letter",
+    "News",
+    "Newspaper Article",
+    "Published Erratum",
+    "Retraction of Publication",
+    "Retracted Publication",
+    "Expression of Concern",
+    "Video-Audio Media",
+    "Patient Education Handout",
+    "Interview",
+    "Biography",
+})
+
+# Abstract de pesquisa tem de 1.100 a 2.700 caracteres nos cinco journals
+# (medido em 2026-12-21). Abaixo disso são os teasers de uma página que o BMJ
+# publica com tipo "Journal Article" (150 a 271 caracteres). As revisões curtas
+# do NEJM ficam em 900 a 1.050.
+TAMANHO_MINIMO_ABSTRACT = 800
 
 
 def eh_peca_editorial(item: ArtigoPubMed, journal_slug: str) -> tuple[bool, str]:
@@ -40,18 +50,25 @@ def eh_peca_editorial(item: ArtigoPubMed, journal_slug: str) -> tuple[bool, str]
     Decide se um item é peça editorial/secundária (descartar) ou artigo de
     pesquisa (manter).
 
-    Regra conservadora e igual para todos os journals: mantém se houver abstract
-    com ao menos um marcador estrutural. Ponto de extensão: quando houver dados
-    reais por journal, acrescentar exceções por `journal_slug` aqui, sem
-    reescrever a lógica genérica.
+    Pelo tipo de publicação que o PubMed informa e pelo tamanho do abstract. Era
+    pela presença de rótulos como METHODS e RESULTS no abstract, e isso
+    descartava 7 de 13 artigos da Nature Medicine, que publica abstract corrido,
+    entre eles um ensaio de fase 2 (C14 do plano-correcoes-2).
+
+    Igual para todos os journals; `journal_slug` fica como ponto de extensão.
 
     Retorna (é_secundária, motivo) — o motivo só serve para log.
     """
-    if not item.abstract or not item.abstract.strip():
+    tipos = TIPOS_DESCARTADOS.intersection(item.tipos)
+    if tipos:
+        return True, f"tipo de publicação {', '.join(sorted(tipos))}"
+
+    abstract = (item.abstract or "").strip()
+    if not abstract:
         return True, "abstract vazio ou ausente"
 
-    if not any(marcador in item.abstract.upper() for marcador in MARCADORES_ESTRUTURA):
-        return True, "abstract presente mas sem marcador de estrutura científica"
+    if len(abstract) < TAMANHO_MINIMO_ABSTRACT:
+        return True, f"abstract curto ({len(abstract)} caracteres)"
 
     return False, ""
 
