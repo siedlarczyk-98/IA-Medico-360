@@ -45,8 +45,19 @@ def test_modelos_antigos_continuam_recebendo_temperature(model_id):
 
 def test_openai_mantem_o_proprio_filtro():
     """O precedente que este filtro copia — não pode ter sido perdido."""
-    assert OpenAIProvider._supports_temperature("gpt-5.4-mini") is False
+    assert OpenAIProvider._supports_temperature("o3") is False
+    assert OpenAIProvider._supports_temperature("gpt-5") is False
     assert OpenAIProvider._supports_temperature("gpt-4o") is True
+
+
+@pytest.mark.parametrize("model_id", ["gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano"])
+def test_familia_gpt_5_4_recebe_temperature(model_id):
+    """C22 do plano-correcoes-2, conferido na API em 2026-12-21: `gpt-5.4-mini`
+    e `gpt-5.4-nano` aceitam `temperature` 0, 0.3 e 1 no /chat/completions e
+    no /responses com busca web. O filtro por prefixo `gpt-5` os pegava, e o
+    modo PRODUCTIVITY saía sem a temperatura do seu mapa — enquanto as oito
+    chamadas diretas a esses mesmos modelos mandavam `temperature: 0`."""
+    assert OpenAIProvider._supports_temperature(model_id) is True
 
 
 def test_todo_modelo_clinico_configurado_e_compativel_com_seu_mapa():

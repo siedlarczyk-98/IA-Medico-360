@@ -389,12 +389,19 @@ class AnthropicProvider(BaseProvider):
 
 class OpenAIProvider(BaseProvider):
 
-    # Modelos de raciocínio da OpenAI (o-series e gpt-5+) rejeitam o parâmetro
+    # Modelos de raciocínio da OpenAI (o-series e gpt-5) rejeitam o parâmetro
     # `temperature` tanto no /chat/completions quanto no /responses.
     _NO_TEMPERATURE_PREFIXES = ("o1", "o3", "o4", "gpt-5")
+    # Exceção conferida na API em 2026-12-21 (C22 do plano-correcoes-2): a
+    # família gpt-5.4 aceita `temperature` nos dois endpoints, inclusive com
+    # busca web. As chamadas diretas da triagem, do tagger e dos extratores já
+    # mandavam `temperature: 0` a esses modelos, e funcionam.
+    _COM_TEMPERATURE_PREFIXES = ("gpt-5.4",)
 
     @classmethod
     def _supports_temperature(cls, model_id: str) -> bool:
+        if model_id.startswith(cls._COM_TEMPERATURE_PREFIXES):
+            return True
         return not model_id.startswith(cls._NO_TEMPERATURE_PREFIXES)
 
     @staticmethod
