@@ -81,7 +81,7 @@ async def test_rodada_apaga_o_vencido(db, db_conn, user, monkeypatch):
     )
 
     await expurgo_agendado._uma_rodada()
-    await db.refresh(vencido)
+    await db.refresh(vencido, ["image_base64"])
 
     assert vencido.image_base64 is None
 

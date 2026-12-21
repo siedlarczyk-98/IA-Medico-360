@@ -371,3 +371,22 @@ async def test_upload_normal_nao_traz_aviso(as_user, monkeypatch):
 
     assert resp.status_code == 200, resp.text
     assert resp.json()["warning"] is None
+
+
+async def test_imagem_adiada_vem_quando_o_contexto_precisa(db, user):
+    """C7: `image_base64` é adiada no modelo. O objeto pode já estar na sessão
+    sem a coluna; a busca do contexto tem de trazê-la mesmo assim, sem cair em
+    carga preguiçosa (que numa sessão assíncrona explode)."""
+    from app.services.file_extractor_service import buscar_extracao_com_imagem
+
+    anexo = FileExtraction(
+        user_id=user.id, file_name="ecg.png", file_type="image",
+        extracted_text="ECG", image_base64="iVBORw0KGgo=", image_media_type="image/png",
+    )
+    db.add(anexo)
+    await db.flush()
+    db.expire(anexo, ["image_base64"])
+
+    achado = await buscar_extracao_com_imagem(db, anexo.id)
+
+    assert achado.image_base64 == "iVBORw0KGgo="

@@ -86,6 +86,40 @@ async def test_exportacao_omite_imagem_mas_avisa_que_existe(db, user):
     assert "AAAA" not in str(dados), "O base64 tornaria o JSON inutilizável"
 
 
+async def test_exportacao_nao_le_a_coluna_da_imagem(db, db_conn, user):
+    """C7 (plano-correcoes-2): a exportação só precisa saber SE há imagem. Ler
+    a coluna trazia ~335 MB para um médico com 50 imagens."""
+    import re
+
+    from sqlalchemy import event
+
+    db.add(FileExtraction(
+        user_id=user.id, file_name="exame.jpg", file_type="image",
+        extracted_text="Hemoglobina 13,2", image_base64="AAAA" * 500,
+    ))
+    await db.flush()
+    db.expunge_all()
+
+    consultas: list[str] = []
+
+    def _anotar(_conn, _cursor, sql, *_):
+        consultas.append(sql)
+
+    motor = db_conn.sync_connection.engine
+    event.listen(motor, "before_cursor_execute", _anotar)
+    try:
+        dados = await exportar_dados(db, user)
+    finally:
+        event.remove(motor, "before_cursor_execute", _anotar)
+
+    assert dados["arquivos_enviados"][0]["tem_imagem_armazenada"] is True
+    lidas = [
+        sql for sql in consultas
+        if re.search(r"file_extractions\.image_base64(?!\s+IS\s+NOT\s+NULL)", sql, re.IGNORECASE)
+    ]
+    assert lidas == [], f"a exportação leu a coluna da imagem: {lidas}"
+
+
 async def test_endpoint_de_exportacao(client, user, com_historico):
     resp = await client.get("/api/v1/auth/me/export", headers=auth_headers(user))
 
@@ -116,7 +150,7 @@ async def test_imagem_vencida_e_apagada_mas_o_texto_fica(db, user):
 
     contagem = await expurgar_dados_vencidos(db)
 
-    await db.refresh(extracao)
+    await db.refresh(extracao, ["image_base64", "image_media_type", "extracted_text"])
     assert contagem["imagens_apagadas"] == 1
     assert extracao.image_base64 is None
     assert extracao.image_media_type is None
@@ -133,7 +167,7 @@ async def test_imagem_recente_e_preservada(db, user):
 
     await expurgar_dados_vencidos(db)
 
-    await db.refresh(extracao)
+    await db.refresh(extracao, ["image_base64", "image_media_type", "extracted_text"])
     assert extracao.image_base64 == "ainda-vale"
 
 

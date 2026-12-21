@@ -17,6 +17,7 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from app.core.config import get_settings
 from app.core.http_client import get_client
@@ -105,6 +106,21 @@ def aviso_de_extracao(texto: str, file_type: str) -> str | None:
 
 # ── Resolução de contexto de arquivo ─────────────────────────
 
+async def buscar_extracao_com_imagem(db: AsyncSession, file_id: UUID) -> FileExtraction | None:
+    """`image_base64` é coluna adiada; aqui ela vem junto.
+
+    `populate_existing` porque o objeto pode já estar na sessão sem a coluna
+    carregada, e ler coluna adiada fora de `await` numa sessão assíncrona
+    explode (MissingGreenlet) em vez de buscar.
+    """
+    return await db.get(
+        FileExtraction,
+        file_id,
+        options=[undefer(FileExtraction.image_base64)],
+        populate_existing=True,
+    )
+
+
 async def resolve_file_context(
     prompt: str,
     file_id: UUID | None,
@@ -127,7 +143,7 @@ async def resolve_file_context(
     if not file_id:
         return prompt, None
 
-    extraction = await db.get(FileExtraction, file_id)
+    extraction = await buscar_extracao_com_imagem(db, file_id)
     if not extraction or extraction.user_id != user_id:
         raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
 
@@ -180,7 +196,7 @@ async def resolve_files_context(
 
     extractions: list[FileExtraction] = []
     for file_id in file_ids:
-        extraction = await db.get(FileExtraction, file_id)
+        extraction = await buscar_extracao_com_imagem(db, file_id)
         if not extraction or extraction.user_id != user_id:
             raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
         extractions.append(extraction)

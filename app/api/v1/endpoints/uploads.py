@@ -194,7 +194,8 @@ async def extract_file(
     )
     db.add(extraction)
     await db.commit()
-    await db.refresh(extraction)
+    # Sem `refresh`: id e datas nascem no Python e a sessão não expira no
+    # commit. O `refresh` relia do banco os ~6,7 MB da imagem recém-gravada.
 
     return ExtractResponse(
         file_id=extraction.id,
