@@ -556,7 +556,7 @@ aba "Números RCA", que hoje não está versionada.
 
 **Depende de:** Q1, Q2, Q3.
 
-### C27 — Migration `022_gerencial_uso_e_sincronizacao` · M · código
+### C27 — Migration `022_gerencial_uso_sincronizacao` · M · código
 
 Views `gerencial.uso` (um evento por linha, com o tipo de cada um e
 a marca `conta`) e `gerencial.sincronizacao` (idade da cópia da Waid). Canal

@@ -35,7 +35,7 @@ ORDEM DE SUBIDA: rodar esta migration em produção ANTES do merge. Ela só cria
 recria views e funciona com o código que já está no ar; ao contrário, a imagem
 nova com o banco em 021 deixa o `/health/ready` em 503 (C4).
 
-Revision ID: 022_gerencial_uso_e_sincronizacao
+Revision ID: 022_gerencial_uso_sincronizacao
 Revises: 021_interno_atividade
 Create Date: 2026-12-21 00:00:00.000000
 """
@@ -47,7 +47,7 @@ from pathlib import Path
 from alembic import op
 
 # revision identifiers
-revision: str = "022_gerencial_uso_e_sincronizacao"
+revision: str = "022_gerencial_uso_sincronizacao"
 down_revision: str | None = "021_interno_atividade"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
