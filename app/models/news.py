@@ -70,6 +70,9 @@ class Article(Base):
         UniqueConstraint("source", "external_id", name="uq_articles_source_external_id"),
         Index("ix_articles_status", "status"),
         Index("ix_articles_status_published_date", "status", "published_date"),
+        # Migrations 004 e 006. O GIN é o da busca por palavra-chave.
+        Index("ix_articles_visible_at", "visible_at"),
+        Index("ix_articles_busca_tsv", "busca_tsv", postgresql_using="gin"),
         {"schema": SCHEMA},
     )
 
@@ -225,12 +228,15 @@ class UserTopic(Base):
     __tablename__ = "user_topics"
     __table_args__ = (
         UniqueConstraint("user_id", "topic_id", name="uq_user_topics_user_topic"),
+        # Nome explícito: `index=True` num schema que não é o `public` gera
+        # `ix_news_...`, e o índice da migration se chama `ix_user_topics_...`.
+        Index("ix_user_topics_user_id", "user_id"),
         {"schema": SCHEMA},
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     topic_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey(f"{SCHEMA}.topics.id", ondelete="CASCADE"), nullable=False
@@ -244,12 +250,13 @@ class Favorite(Base):
     __tablename__ = "favorites"
     __table_args__ = (
         UniqueConstraint("user_id", "article_id", name="uq_favorites_user_article"),
+        Index("ix_favorites_user_id", "user_id"),  # nome explícito: ver UserTopic
         {"schema": SCHEMA},
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     article_id: Mapped[int] = mapped_column(
         ForeignKey(f"{SCHEMA}.articles.id", ondelete="CASCADE"), nullable=False
@@ -333,12 +340,13 @@ class UserKeyword(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "termo", name="uq_user_keywords_user_termo"),
         Index("ix_user_keywords_termo", "termo"),
+        Index("ix_user_keywords_user_id", "user_id"),  # nome explícito: ver UserTopic
         {"schema": SCHEMA},
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     termo: Mapped[str] = mapped_column(String(80), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -20,6 +20,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    text,
 )
 from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -58,6 +59,24 @@ class Company(Base):
 
 class User(Base):
     __tablename__ = "users"
+    # Únicos PARCIAIS das migrations 007 e 008: nulo não colide com nulo, e a
+    # maioria da base não tem nenhum dos dois ids. Declarados aqui para o
+    # `alembic check` (C43) e para o banco de teste, montado pelos models, ter
+    # a mesma garantia que produção.
+    __table_args__ = (
+        Index(
+            "uq_users_cadastro_externo_id",
+            "cadastro_externo_id",
+            unique=True,
+            postgresql_where=text("cadastro_externo_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_users_waid_uuid",
+            "waid_uuid",
+            unique=True,
+            postgresql_where=text("waid_uuid IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
     phone_number: Mapped[str | None] = mapped_column(String(20))
@@ -212,6 +231,11 @@ class Folder(Base):
     __tablename__ = "folders"
     __table_args__ = (
         Index("ix_folders_user_created_at", "user_id", "created_at"),
+        # Migration 010. O autogenerate não compara CHECK, então o `alembic
+        # check` não pegaria a falta: fica declarado para o banco de teste.
+        CheckConstraint(
+            "folder_kind IN ('clinical', 'general')", name="ck_folders_folder_kind"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
@@ -220,7 +244,9 @@ class Folder(Base):
     # "clinical" (pasta de um paciente) ou "general" (estudo, gestão, tema).
     # Decide o RÓTULO na tela e, o que importa mais, a marcação com que o
     # contexto é injetado no prompt — ver `formatar_bloco_evolucao`.
-    folder_kind: Mapped[str] = mapped_column(String(20), nullable=False, default="clinical")
+    folder_kind: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="clinical", server_default="clinical"
+    )
     # Contexto declarado pelo médico: a evolução do paciente numa pasta
     # clínica, o objetivo/escopo numa pasta geral. Diferente do contexto
     # recuperado por similaridade em `folder_context_service`: aquele é
@@ -481,6 +507,16 @@ class CustoIA(Base):
 
 class SemanticCache(Base):
     __tablename__ = "semantic_cache"
+    # Os dois vêm de migration (baseline e 003); o HNSW é do pgvector.
+    __table_args__ = (
+        Index(
+            "semantic_cache_embedding_hnsw_idx",
+            "prompt_embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"prompt_embedding": "vector_cosine_ops"},
+        ),
+        Index("semantic_cache_mode_expires_idx", "mode", "expires_at"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
     mode: Mapped[str] = mapped_column(String(50), nullable=False)

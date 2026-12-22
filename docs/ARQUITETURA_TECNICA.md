@@ -119,7 +119,7 @@ código comum entra por alias de Vite (`@shared`).
 IA-Medico-360/
 ├── app/                   BACKEND (FastAPI). Ver §3.2
 ├── alembic/               migrations
-│   ├── versions/            cadeia ativa: 000_baseline … 023_custos_ia
+│   ├── versions/            cadeia ativa: 000_baseline … 024_news_datas_not_null
 │   └── versions_legacy/     ARQUIVO MORTO — não alterar nem referenciar
 ├── tests/                 suíte do backend (121 arquivos test_*.py, ~2.000 testes)
 ├── scripts/               operação: backup, restore, seeds, medições (§14)
@@ -1028,7 +1028,7 @@ erDiagram
 ### 10.4 Migrations
 
 Cadeia linear em `alembic/versions/`. `alembic/versions_legacy/` é arquivo morto.
-**Produção deve estar em `023_custos_ia`** — conferir com
+**Produção deve estar em `024_news_datas_not_null`** — conferir com
 `SELECT version_num FROM alembic_version;` antes de qualquer subida, ou em
 `/api/v1/health/ready`, que responde `schema: desatualizado` quando o banco está atrás da
 imagem (C4). `tests/test_documentacao_em_dia.py` reprova se esta frase ou a tabela abaixo
@@ -1061,6 +1061,7 @@ ficarem para trás do head.
 | `021_interno_atividade` | Schema `interno` e a view `interno.atividade` (com texto clínico; fora do alcance do Metabase) |
 | `022_gerencial_uso_sincronizacao` | `gerencial.uso` (um evento por linha, com as marcas `conta` e `equipe`) e `gerencial.sincronizacao` (idade da cópia da Waid) |
 | `023_custos_ia` | Tabela `custos_ia` e view `gerencial.custo_ia`: todo gasto com modelo, com o histórico de `interactions.token_cost_usd` antes dela |
+| `024_news_datas_not_null` | NOT NULL nas 9 colunas de data do schema `news`, como os models declaram (deriva achada pelo `alembic check`, C43) |
 
 As migrations são escritas para rodar **antes** do código novo e serem compatíveis com o
 antigo: a ordem de subida é **backup → migrations → código**, e reverter é reverter
@@ -1081,18 +1082,22 @@ código, nunca `downgrade` em produção.
 | `dea.dispositivos.status` | `pendente`, `ativo`, `nao_encontrado`, `removido`, `spam` | `StatusDispositivoEnum`; só os três primeiros aparecem no mapa |
 | `model_pricing.provider_type` | `anthropic`, `openai`, `google`, `perplexity`, `maritaca` | `PROVIDER_TYPE_REGISTRY` |
 
-### 10.6 Deriva conhecida entre models e migrations
+### 10.6 Models e migrations
 
 O harness de teste monta o schema por `create_all` (models), e produção pelas migrations.
-Existem **só na migration**, portanto **não existem no banco de teste**: o HNSW e o índice
-`(mode, expires_at)` do cache; os únicos parciais de `waid_uuid` e `cadastro_externo_id`
-(**no teste não há unicidade de `waid_uuid`**); o CHECK e o default de `folder_kind`; o GIN
-de `busca_tsv` e `ix_articles_visible_at`; `ix_lp_submissions_user_id`. Nomes de três
-índices de `news` também divergem.
+Os dois descrevem o mesmo banco desde o C43: o CI aplica a cadeia num banco vazio e roda
+`alembic check`, que reprova qualquer tabela, coluna, nulidade ou índice que exista só de
+um lado. O `alembic/env.py` passa `include_schemas` e compara os schemas que algum model
+declara; o `gerencial`, só de views para o Metabase, fica de fora.
 
-`alembic check` está **fora do CI**: `alembic/env.py` não passa `include_schemas=True`,
-e o comando acusa todas as tabelas fora de `public` como novas (falso positivo). Corrigir
-o `env.py` é o pré-requisito para enxergar a deriva real acima.
+O check **não compara CHECK nem server default**. Os que existem em migration estão
+declarados à mão no model (`ck_folders_folder_kind` e o default de `folder_kind`); migration
+nova com um desses precisa repetir no model. Índices de método próprio (HNSW do pgvector,
+GIN de `busca_tsv`) e únicos parciais (`waid_uuid`, `cadastro_externo_id`) também estão
+nos models, então o banco de teste tem a mesma unicidade que produção.
+
+O check compara models com um banco **novo**. Se produção divergiu da cadeia (as tabelas de
+`news` vieram do serviço antigo), isso não aparece aqui.
 
 ---
 

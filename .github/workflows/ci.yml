@@ -85,10 +85,12 @@ jobs:
           # dia para descobrir. Cobre a ULTIMA porque e a que acabou de ser escrita.
           alembic downgrade -1
           alembic upgrade head
-          # `alembic check` NAO entra ainda: hoje ele acusa como "tabela nova" tudo
-          # que vive nos schemas news/landing_pages/calculators/dea — o `env.py` nao
-          # passa `include_schemas`. Sao falsos positivos; ligar o check antes de
-          # arrumar isso seria um job vermelho permanente. Ver docs/pendencias.md.
+          # Models e migrations descrevem o mesmo banco (C43). O harness de teste
+          # monta o schema pelos models e producao pelas migrations: sem este
+          # passo, indice ou restricao que so existe num dos lados passa calado.
+          # Nao compara CHECK nem server default: esses ficam por conta de quem
+          # escreve a migration.
+          alembic check
 
       # Falha em vulnerabilidade conhecida nas dependências fixadas.
       # `pdfplumber`/`openpyxl` processam arquivo enviado pelo usuário, então

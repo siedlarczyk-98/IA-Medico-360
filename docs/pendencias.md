@@ -14,9 +14,10 @@
 >   C28 (trocar os cards 13863 e 13869 para `gerencial.custo_ia` e conferir um mês
 >   contra as faturas); portão da Fase 3 (os três números do topo do painel contra
 >   uma consulta independente); portão da Fase 4 (homologar o embed, o login e as
->   LPs depois dos PRs do C34).
+>   LPs depois dos PRs do C34). Rodar a migration `024_news_datas_not_null` em
+>   produção antes do merge do C43.
 > - **Código:** C20 e C32 (esperam o P4); Fase 5 (C35 primeiro, depende da Q10;
->   C43 a C48 conforme medição); o item condicionado do NER do histórico.
+>   C44 a C48 conforme medição); o item condicionado do NER do histórico.
 > - **Decisões:** Q5 a Q10.
 
 Atualizado em 2026-09-21. Plano completo em `docs/pitacos-do-fable.md`; resultado da
@@ -190,10 +191,6 @@ Nada da fase 5 foi visto num navegador; os testes rodam em jsdom.
 - Na máquina do Ruben: um dos dois ambientes virtuais (~430 MB cada) e a pasta
   `medico-360/` (28 MB de protótipo) podem sair da pasta do projeto.
 
-- **`alembic check` fora do CI.** Hoje ele acusa 54 KB de falsos positivos: o
-  `alembic/env.py` não passa `include_schemas`, então toda tabela de `news`,
-  `landing_pages`, `calculators` e `dea` aparece como "tabela nova". Arrumar o `env.py`
-  primeiro; só então dá para ver se existe deriva real entre modelos e migrations.
 - **Leads sem e-mail fora do iframe (item 15).** Os formulários das três páginas não
   têm campo de e-mail: sem a identidade da Waid o lead chega sem contato. É mudança de
   tela em três arquivos idênticos sem teste.
