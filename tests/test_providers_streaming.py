@@ -120,7 +120,7 @@ async def test_anthropic_entrega_o_texto_em_pedacos_na_ordem(instalar_cliente):
     e entregar no fim anularia o recurso."""
     instalar_cliente(eventos_anthropic(["A varfarina ", "interage com ", "o AAS."]))
 
-    tokens = [t async for t in AnthropicProvider().stream("claude-sonnet-5", "p")]
+    tokens = [t async for t in AnthropicProvider().stream("claude-sonnet-5", "p", system_prompt="s")]
 
     assert [t.delta for t in tokens if t.delta] == [
         "A varfarina ", "interage com ", "o AAS."
@@ -131,7 +131,7 @@ async def test_anthropic_fecha_com_a_contagem_de_tokens(instalar_cliente):
     """Sem os tokens no final, o custo da interação vai a zero em silêncio."""
     instalar_cliente(eventos_anthropic(["texto"], tokens_in=120, tokens_out=45))
 
-    tokens = [t async for t in AnthropicProvider().stream("claude-sonnet-5", "p")]
+    tokens = [t async for t in AnthropicProvider().stream("claude-sonnet-5", "p", system_prompt="s")]
 
     final = tokens[-1]
     assert final.done is True
@@ -151,7 +151,7 @@ async def test_anthropic_traz_a_fonte_com_titulo(instalar_cliente):
     ))
 
     tokens = [
-        t async for t in AnthropicProvider().stream("claude-sonnet-5", "p", web_search=True)
+        t async for t in AnthropicProvider().stream("claude-sonnet-5", "p", system_prompt="s", web_search=True)
     ]
 
     assert [(c.url, c.titulo) for c in tokens[-1].citations] == [
@@ -164,7 +164,7 @@ async def test_anthropic_sem_busca_nao_inventa_fonte(instalar_cliente):
     texto gerado de memória."""
     instalar_cliente(eventos_anthropic(["texto"]))
 
-    tokens = [t async for t in AnthropicProvider().stream("claude-sonnet-5", "p")]
+    tokens = [t async for t in AnthropicProvider().stream("claude-sonnet-5", "p", system_prompt="s")]
 
     assert tokens[-1].citations is None
 
@@ -177,7 +177,7 @@ async def test_anthropic_fonte_sem_url_e_descartada(instalar_cliente):
     ))
 
     tokens = [
-        t async for t in AnthropicProvider().stream("claude-sonnet-5", "p", web_search=True)
+        t async for t in AnthropicProvider().stream("claude-sonnet-5", "p", system_prompt="s", web_search=True)
     ]
 
     assert [c.url for c in tokens[-1].citations] == ["https://ok.com"]
@@ -187,12 +187,12 @@ async def test_anthropic_custo_de_busca_so_com_busca(instalar_cliente):
     """A busca web é cobrada à parte; contá-la sem ter havido busca infla o
     custo da interação."""
     instalar_cliente(eventos_anthropic(["texto"]))
-    tokens = [t async for t in AnthropicProvider().stream("claude-sonnet-5", "p")]
+    tokens = [t async for t in AnthropicProvider().stream("claude-sonnet-5", "p", system_prompt="s")]
     assert tokens[-1].search_cost_usd == 0.0
 
     instalar_cliente(eventos_anthropic(["texto"]))
     tokens = [
-        t async for t in AnthropicProvider().stream("claude-sonnet-5", "p", web_search=True)
+        t async for t in AnthropicProvider().stream("claude-sonnet-5", "p", system_prompt="s", web_search=True)
     ]
     assert tokens[-1].search_cost_usd > 0
 
@@ -202,7 +202,7 @@ async def test_anthropic_ignora_linha_que_nao_e_sse(instalar_cliente):
     linhas = eventos_anthropic(["texto"])
     instalar_cliente(["", ": keep-alive", *linhas])
 
-    tokens = [t async for t in AnthropicProvider().stream("claude-sonnet-5", "p")]
+    tokens = [t async for t in AnthropicProvider().stream("claude-sonnet-5", "p", system_prompt="s")]
 
     assert [t.delta for t in tokens if t.delta] == ["texto"]
 
@@ -227,7 +227,7 @@ async def test_openai_entrega_o_texto_em_pedacos(instalar_cliente):
     instalar_cliente(eventos_openai(["Primeiro ", "segundo."]))
 
     tokens = [
-        t async for t in OpenAIProvider().stream("gpt-5.4", "p", web_search=True)
+        t async for t in OpenAIProvider().stream("gpt-5.4", "p", system_prompt="s", web_search=True)
     ]
 
     assert [t.delta for t in tokens if t.delta] == ["Primeiro ", "segundo."]
@@ -237,7 +237,7 @@ async def test_openai_fecha_com_a_contagem_de_tokens(instalar_cliente):
     instalar_cliente(eventos_openai(["texto"], tokens_in=200, tokens_out=90))
 
     tokens = [
-        t async for t in OpenAIProvider().stream("gpt-5.4", "p", web_search=True)
+        t async for t in OpenAIProvider().stream("gpt-5.4", "p", system_prompt="s", web_search=True)
     ]
 
     assert tokens[-1].done is True
@@ -252,7 +252,7 @@ async def test_openai_traz_a_fonte_com_titulo(instalar_cliente):
     ]))
 
     tokens = [
-        t async for t in OpenAIProvider().stream("gpt-5.4", "p", web_search=True)
+        t async for t in OpenAIProvider().stream("gpt-5.4", "p", system_prompt="s", web_search=True)
     ]
 
     assert [(c.url, c.titulo) for c in tokens[-1].citations] == [
@@ -268,7 +268,7 @@ async def test_openai_ignora_anotacao_de_outro_tipo(instalar_cliente):
     ]))
 
     tokens = [
-        t async for t in OpenAIProvider().stream("gpt-5.4", "p", web_search=True)
+        t async for t in OpenAIProvider().stream("gpt-5.4", "p", system_prompt="s", web_search=True)
     ]
 
     assert len(tokens[-1].citations) == 1
@@ -282,7 +282,7 @@ async def test_openai_manda_max_output_tokens_na_responses_api(instalar_cliente)
     """
     cliente = instalar_cliente(eventos_openai(["texto"]))
 
-    [t async for t in OpenAIProvider().stream("gpt-5.4", "p", web_search=True)]
+    [t async for t in OpenAIProvider().stream("gpt-5.4", "p", system_prompt="s", web_search=True)]
 
     assert "max_output_tokens" in cliente.corpo
     assert "max_tokens" not in cliente.corpo
@@ -311,7 +311,7 @@ def eventos_google(pedacos, tokens_in=60, tokens_out=25, chunks=None):
 async def test_google_entrega_o_texto_em_pedacos(instalar_cliente):
     instalar_cliente(eventos_google(["Parte um ", "parte dois."]))
 
-    tokens = [t async for t in GeminiProvider().stream("gemini-2.5-flash", "p")]
+    tokens = [t async for t in GeminiProvider().stream("gemini-2.5-flash", "p", system_prompt="s")]
 
     assert [t.delta for t in tokens if t.delta] == ["Parte um ", "parte dois."]
 
@@ -319,7 +319,7 @@ async def test_google_entrega_o_texto_em_pedacos(instalar_cliente):
 async def test_google_fecha_com_a_contagem_de_tokens(instalar_cliente):
     instalar_cliente(eventos_google(["texto"], tokens_in=70, tokens_out=35))
 
-    tokens = [t async for t in GeminiProvider().stream("gemini-2.5-flash", "p")]
+    tokens = [t async for t in GeminiProvider().stream("gemini-2.5-flash", "p", system_prompt="s")]
 
     assert tokens[-1].done is True
     assert tokens[-1].tokens_in == 70
@@ -333,7 +333,7 @@ async def test_google_traz_a_fonte_com_titulo(instalar_cliente):
     ]))
 
     tokens = [
-        t async for t in GeminiProvider().stream("gemini-2.5-flash", "p", web_search=True)
+        t async for t in GeminiProvider().stream("gemini-2.5-flash", "p", system_prompt="s", web_search=True)
     ]
 
     assert [(c.url, c.titulo) for c in tokens[-1].citations] == [
@@ -348,7 +348,7 @@ async def test_google_chunk_sem_uri_e_descartado(instalar_cliente):
     ]))
 
     tokens = [
-        t async for t in GeminiProvider().stream("gemini-2.5-flash", "p", web_search=True)
+        t async for t in GeminiProvider().stream("gemini-2.5-flash", "p", system_prompt="s", web_search=True)
     ]
 
     assert [c.url for c in tokens[-1].citations] == ["https://ok.com"]
@@ -365,18 +365,18 @@ async def test_google_so_fecha_no_finish_reason(instalar_cliente):
         sse({"candidates": [{"content": {"parts": [{"text": "b"}]}}]}),
     ])
 
-    tokens = [t async for t in GeminiProvider().stream("gemini-2.5-flash", "p")]
+    tokens = [t async for t in GeminiProvider().stream("gemini-2.5-flash", "p", system_prompt="s")]
 
     assert all(not t.done for t in tokens)
 
 
 async def test_google_liga_a_ferramenta_de_busca_so_quando_pedido(instalar_cliente):
     cliente = instalar_cliente(eventos_google(["texto"]))
-    [t async for t in GeminiProvider().stream("gemini-2.5-flash", "p")]
+    [t async for t in GeminiProvider().stream("gemini-2.5-flash", "p", system_prompt="s")]
     assert "tools" not in cliente.corpo
 
     cliente = instalar_cliente(eventos_google(["texto"]))
-    [t async for t in GeminiProvider().stream("gemini-2.5-flash", "p", web_search=True)]
+    [t async for t in GeminiProvider().stream("gemini-2.5-flash", "p", system_prompt="s", web_search=True)]
     assert cliente.corpo["tools"] == [{"google_search": {}}]
 
 
@@ -408,6 +408,6 @@ async def test_erro_http_propaga_em_vez_de_virar_stream_vazio(instalar_cliente):
     mod.get_stream_client = lambda: ClienteQueFalha()
     try:
         with pytest.raises(RuntimeError):
-            [t async for t in AnthropicProvider().stream("claude-sonnet-5", "p")]
+            [t async for t in AnthropicProvider().stream("claude-sonnet-5", "p", system_prompt="s")]
     finally:
         mod.get_stream_client = original

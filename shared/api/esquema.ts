@@ -108,21 +108,15 @@ export interface paths {
         put?: never;
         /**
          * Embed Token
-         * @description Autenticação para o embed no LMS. Dois caminhos, com garantias diferentes.
+         * @description Autenticação para o embed no LMS, pelo token de identidade da Waid.
          *
-         *     **Por token (Waid)** — verificável. A página pede identidade por `postMessage`,
-         *     a Waid devolve um token opaco de uso único (5 min), e nós o trocamos pela
-         *     identidade numa chamada server-to-server. O e-mail é RESULTADO da verificação,
-         *     não entrada. Quem não está dentro do iframe, logado na Waid, não tem token.
+         *     A página pede identidade por `postMessage`, a Waid devolve um token opaco de
+         *     uso único (5 min), e nós o trocamos pela identidade numa chamada
+         *     server-to-server. O e-mail é RESULTADO da verificação, não entrada. Quem não
+         *     está dentro do iframe, logado na Waid, não tem token.
          *
-         *     **Por e-mail (legado)** — NÃO verificável, e é o motivo desta migração
-         *     existir: o header `Origin` é forjável server-side, e a validação de matrícula
-         *     prova que o e-mail é de um membro, não que o chamador é ele. Um `curl` com o
-         *     `Origin` certo e o e-mail de um colega devolve a sessão dele.
-         *
-         *     O caminho por e-mail só responde com `embed_email_fallback_enabled` e some na
-         *     Fase 4 do plano de migração. Cada uso sai em WARNING — é esse log que diz
-         *     quando é seguro cortar.
+         *     O header `Origin` abaixo não é a prova (é forjável server-side): é só um
+         *     filtro. A prova é o token.
          */
         post: operations["embed_token_api_v1_auth_embed_token_post"];
         delete?: never;
@@ -515,47 +509,6 @@ export interface paths {
          * @description Move múltiplas conversas para uma pasta (ou remove da pasta) em uma única operação.
          */
         patch: operations["bulk_move_conversations_api_v1_folders_conversations_bulk_patch"];
-        trace?: never;
-    };
-    "/api/v1/agregador/models": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Models
-         * @description Retorna todos os modelos ativos do banco, indicando disponibilidade.
-         */
-        get: operations["list_models_api_v1_agregador_models_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/agregador/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Agregador Stream
-         * @description RN-UX-003: Respostas via streaming (token a token).
-         *     Retorna Server-Sent Events com chunks de cada modelo.
-         */
-        post: operations["agregador_stream_api_v1_agregador_stream_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/v1/calculators": {
@@ -1223,30 +1176,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /**
-         * AIModelDisplay
-         * @description Info de exibição de cada modelo — vem do banco.
-         */
-        AIModelDisplay: {
-            /** Model Id */
-            model_id: string;
-            /** Provider */
-            provider: string;
-            /** Display Name */
-            display_name: string;
-            /** Cost Tier */
-            cost_tier: string;
-            /**
-             * Available
-             * @default true
-             */
-            available: boolean;
-            /**
-             * Supports Vision
-             * @default true
-             */
-            supports_vision: boolean;
-        };
         /** AccountingSubmissionRequest */
         AccountingSubmissionRequest: {
             /** Name */
@@ -1308,56 +1237,6 @@ export interface components {
              * @enum {string}
              */
             faixa: "manha" | "tarde" | "noite";
-        };
-        /**
-         * AgregadorRequest
-         * @description RN-AGR-001: ao menos 1 modelo, até 4.
-         *     RN-AGR-002: texto livre, limite 4000 chars.
-         */
-        AgregadorRequest: {
-            /**
-             * Prompt
-             * @description Pergunta do médico
-             */
-            prompt: string;
-            /**
-             * Models
-             * @description IDs dos modelos selecionados (1 a 4)
-             */
-            models: string[];
-            /**
-             * Conversation Id
-             * @description ID da conversa existente (ou None para criar nova)
-             */
-            conversation_id?: string | null;
-            /**
-             * Folder Id
-             * @description Pasta onde a nova conversa será criada (opcional).
-             */
-            folder_id?: string | null;
-            /**
-             * History
-             * @description Histórico de mensagens anteriores da conversa
-             */
-            history?: components["schemas"]["ConversationMessage-Input"][];
-            /**
-             * Effort
-             * @description Nível de esforço da resposta: 'rápido' (conciso) ou 'detalhado' (padrão).
-             * @default detalhado
-             */
-            effort: string;
-            /**
-             * Web Search
-             * @description Mapa model_id → true/false para ativar busca web por modelo.
-             */
-            web_search?: {
-                [key: string]: boolean;
-            };
-            /**
-             * File Id
-             * @description ID de uma extração de arquivo previamente enviada via /uploads/extract.
-             */
-            file_id?: string | null;
         };
         /** AlreadySubmittedResponse */
         AlreadySubmittedResponse: {
@@ -1660,7 +1539,7 @@ export interface components {
             /** Folder Name */
             folder_name?: string | null;
             /** Messages */
-            messages: components["schemas"]["ConversationMessage-Output"][];
+            messages: components["schemas"]["ConversationMessage"][];
             /**
              * Created At
              * Format: date-time
@@ -1673,14 +1552,7 @@ export interface components {
             updated_at: string;
         };
         /** ConversationMessage */
-        "ConversationMessage-Input": {
-            /** Role */
-            role: string;
-            /** Content */
-            content: string;
-        };
-        /** ConversationMessage */
-        "ConversationMessage-Output": {
+        ConversationMessage: {
             /** Role */
             role: string;
             /** Content */
@@ -1789,17 +1661,16 @@ export interface components {
         };
         /**
          * EmbedTokenRequest
-         * @description Um dos dois: `token` (Waid, verificável) ou `email` (legado, em migração).
+         * @description Só o token de identidade da Waid.
          *
-         *     O `email` não prova identidade — quem souber o e-mail de um colega recebe a
-         *     sessão dele. Ele só continua aceito enquanto os apps migram, e apenas com
-         *     `embed_email_fallback_enabled`.
+         *     Até 2026-12-22 também aceitava `{email}`, que não prova identidade: quem
+         *     soubesse o e-mail de um colega recebia a sessão dele. Desligado desde 02/09
+         *     e removido na Q6 do plano-correcoes-2. `extra="forbid"` faz um cliente que
+         *     ainda mande `email` levar 422, em vez de o campo ser ignorado em silêncio.
          */
         EmbedTokenRequest: {
             /** Token */
-            token?: string | null;
-            /** Email */
-            email?: string | null;
+            token: string;
         };
         /** ErroDoApp */
         ErroDoApp: {
@@ -3341,59 +3212,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_models_api_v1_agregador_models_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AIModelDisplay"][];
-                };
-            };
-        };
-    };
-    agregador_stream_api_v1_agregador_stream_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AgregadorRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
             };
             /** @description Validation Error */
             422: {

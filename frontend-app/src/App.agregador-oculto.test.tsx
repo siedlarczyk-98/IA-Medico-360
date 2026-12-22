@@ -1,8 +1,8 @@
 /**
  * Item 7: o Agregador sai da interface e o produto passa a ser o Orquestrador.
  *
- * A remoção é só de superfície — backend, rotas `/agregador/*` e testes de
- * autorização continuam intactos, e as conversas antigas seguem no banco.
+ * O backend (rotas `/agregador/*`) saiu depois, na Q5 do plano-correcoes-2; as
+ * conversas antigas seguem no banco.
  * Estes testes travam a parte visível: nada de Agregador na tela, e conversas
  * antigas dele fora da lista (senão abririam uma tela que não existe mais).
  */

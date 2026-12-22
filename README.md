@@ -319,11 +319,8 @@ comentário `: ping`, para proxies não cortarem respostas longas.
 > `POST /api/v1/orquestrador/query` foi **aposentada** em 2026-12-22: zero chamadas
 > nos ~28 dias de log que o Railway guarda (C32 de `docs/plano-correcoes-2.md`).
 
-### `POST /api/v1/agregador/stream`
-
-Assistente geral sem pipeline de validação: consulta vários modelos em paralelo e
-devolve as respostas em SSE. (As rotas `/agregador/query` e `/agregador/history` não
-tinham chamador e foram removidas em 2026-09-21.)
+> O agregador (`/api/v1/agregador/*`, vários modelos em paralelo) saiu em 2026-12-22
+> (Q5 de `docs/plano-correcoes-2.md`); a tela já tinha saído antes.
 
 ### `GET /api/v1/health`
 

@@ -125,9 +125,8 @@ class Settings(BaseSettings):
                 pass
         return [origin.strip() for origin in stripped.split(",") if origin.strip()]
 
-    # Validação server-to-server de membro Curseduca (plano 2.1). Fail-closed quando
-    # habilitada: sem base+key configuradas, o embed retorna 503 em vez de abrir.
-    curseduca_validation_enabled: bool = False
+    # Credenciais da Waid (Curseduca): troca do token de identidade do embed e
+    # leitura dos grupos `[CFM]` do membro.
     curseduca_api_base: str = "https://prof.curseduca.pro"
     curseduca_api_key: str = ""
     curseduca_access_token: str = ""  # Bearer estático (o endpoint members/by exige, além da api_key)
@@ -136,24 +135,6 @@ class Settings(BaseSettings):
     # valor esperado em `event.origin`) NÃO fica aqui — é resolvida em tempo de
     # build pelo Vite, em `VITE_WAID_ORIGIN`, porque quem faz o handshake é o
     # browser. O backend não participa dessa etapa.
-
-    # Caminho legado do embed: `POST /auth/embed/token` com `{email}`.
-    #
-    # NÃO PROVA IDENTIDADE — quem souber o e-mail de um colega recebe a sessão
-    # dele. Era o buraco que a migração para o token da Waid veio fechar.
-    #
-    # DESLIGADO por padrão desde 02/09/2026, quando os seis apps (três
-    # autenticados + três LPs) passaram a usar o handshake. **Fechar isto é o
-    # que de fato elimina a vulnerabilidade** — migrar os apps sozinho não
-    # eliminava, porque o endpoint continuava aceitando `{email}` de qualquer
-    # chamador.
-    #
-    # Ainda é religável por variável de ambiente, de propósito: enquanto os seis
-    # não estiverem verificados em produção, tirar a escada é pior do que
-    # manter a porta destrancada por mais alguns dias. NÃO há trava de startup
-    # ainda — ela entra quando o caminho novo estiver provado, e aí religar
-    # deixa de ser possível.
-    embed_email_fallback_enabled: bool = False
 
     # --- Intercom (Identity Verification / Messenger Security) ---
     # Secret do Web SDK; usado para gerar o user_hash (HMAC) do Messenger.
@@ -360,14 +341,8 @@ class Settings(BaseSettings):
                 "sem sal, o hash de IP dos contribuidores anônimos é reversível."
             )
 
-        # O embed SSO só prova identidade via validação server-to-server: sem ela, o
-        # endpoint confia apenas no header Origin (forjável) e emite JWT para qualquer
-        # e-mail. Em produção isso é fail-closed no startup, não opt-in.
-        if not self.curseduca_validation_enabled:
-            raise ValueError(
-                "CURSEDUCA_VALIDATION_ENABLED deve ser true em produção: sem ela o "
-                "/auth/embed/token emite token para qualquer e-mail informado."
-            )
+        # Sem as credenciais da Waid ninguém entra pelo embed: a troca do token
+        # de identidade falha. Melhor o deploy cair do que subir sem porta.
         embed_missing = [
             name
             for name, value in (
@@ -377,7 +352,7 @@ class Settings(BaseSettings):
             if not value
         ]
         if embed_missing:
-            raise ValueError("Validação Curseduca habilitada mas sem credenciais: " f"{', '.join(embed_missing)}")
+            raise ValueError(f"Embed sem credenciais da Waid em produção: {', '.join(embed_missing)}")
         return self
 
 

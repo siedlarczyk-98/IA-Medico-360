@@ -129,7 +129,7 @@ async def test_request_liga_a_flag_e_desliga_o_streaming(monkeypatch):
 
     monkeypatch.setattr("app.services.integracoes.ai_providers.get_client", lambda: _Client())
 
-    await MaritacaProvider().complete("sabia-4-thinking", "Quantos habitantes tem Campinas?")
+    await MaritacaProvider().complete("sabia-4-thinking", "Quantos habitantes tem Campinas?", system_prompt="s")
 
     assert capturado["json"]["data_ocean"] is True
     assert capturado["json"]["stream"] is False
@@ -146,7 +146,7 @@ async def test_modelo_incompativel_falha_antes_de_gastar_a_chamada(monkeypatch):
     monkeypatch.setattr("app.services.integracoes.ai_providers.get_client", _nao_deveria_chamar)
 
     with pytest.raises(ValueError, match="não aceita a ferramenta Data Ocean"):
-        await MaritacaProvider().complete("sabia-3", "pergunta")
+        await MaritacaProvider().complete("sabia-3", "pergunta", system_prompt="s")
 
 
 @pytest.mark.asyncio
@@ -176,7 +176,7 @@ async def test_uso_de_ferramentas_volta_na_resposta(monkeypatch):
 
     monkeypatch.setattr("app.services.integracoes.ai_providers.get_client", lambda: _Client())
 
-    resp = await MaritacaProvider().complete("sabia-4-thinking", "dengue em Campinas")
+    resp = await MaritacaProvider().complete("sabia-4-thinking", "dengue em Campinas", system_prompt="s")
 
     assert resp.tool_usage == {
         "web_search_calls": 2,
@@ -206,7 +206,7 @@ async def test_resposta_sem_ferramenta_executada_nao_quebra(monkeypatch):
 
     monkeypatch.setattr("app.services.integracoes.ai_providers.get_client", lambda: _Client())
 
-    resp = await MaritacaProvider().complete("sabia-4-thinking", "oi")
+    resp = await MaritacaProvider().complete("sabia-4-thinking", "oi", system_prompt="s")
 
     assert resp.tool_usage["data_ocean_gb_processed"] == 0.0
 
@@ -226,7 +226,7 @@ async def test_stream_e_simulado_e_preserva_o_uso_de_ferramentas(monkeypatch):
 
     monkeypatch.setattr(MaritacaProvider, "complete", _complete)
 
-    tokens = [t async for t in MaritacaProvider().stream("sabia-4-thinking", "pergunta")]
+    tokens = [t async for t in MaritacaProvider().stream("sabia-4-thinking", "pergunta", system_prompt="s")]
 
     texto = "".join(t.delta for t in tokens)
     assert texto == "resposta com dados do DATASUS"

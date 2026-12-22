@@ -47,7 +47,6 @@ NAO_GASTA = "nao_gasta_llm"
 POLITICA_DE_CUSTO: dict[tuple[str, str], str] = {
     # ── Gastam LLM com o médico na frente ────────────────────────────────
     ("POST", "/api/v1/orquestrador/stream"): DESCONTA,
-    ("POST", "/api/v1/agregador/stream"): DESCONTA,
     # Caminho de imagem chama o Haiku para descrever o anexo.
     ("POST", "/api/v1/uploads/extract"): DESCONTA,
     # Extração de campos de calculadora via `gpt-5.4-mini`. Era a rota que
@@ -63,7 +62,6 @@ POLITICA_DE_CUSTO: dict[tuple[str, str], str] = {
     ("DELETE", "/api/v1/calculators/{slug}/favorite"): NAO_GASTA,
     ("DELETE", "/api/v1/folders/{folder_id}"): NAO_GASTA,
     ("DELETE", "/api/v1/news/me/keywords/{termo}"): NAO_GASTA,
-    ("GET", "/api/v1/agregador/models"): NAO_GASTA,
     ("GET", "/api/v1/auth/me"): NAO_GASTA,
     ("GET", "/api/v1/auth/me/consentimentos"): NAO_GASTA,
     ("GET", "/api/v1/auth/me/export"): NAO_GASTA,
@@ -201,15 +199,11 @@ def _chamadas_no_arquivo(caminho: pathlib.Path) -> set[str]:
 # NOTA: `check_limit` costuma ficar no ENDPOINT (é gate de entrada, antes de
 # gastar) e `record_cost` no SERVICE (é consequência, depois de apurar). Por isso
 # o par precisa ser inspecionado junto — olhar só o service acusaria falsamente
-# as quatro rotas do orquestrador e do agregador.
+# as rotas do orquestrador.
 ARQUIVOS_POR_ROTA: dict[tuple[str, str], tuple[str, ...]] = {
     ("POST", "/api/v1/orquestrador/stream"): (
         "api/v1/endpoints/orquestrador.py",
         "services/orquestrador_stream_service.py",
-    ),
-    ("POST", "/api/v1/agregador/stream"): (
-        "api/v1/endpoints/agregador.py",
-        "services/agregador_service.py",
     ),
     ("POST", "/api/v1/uploads/extract"): ("api/v1/endpoints/uploads.py",),
     ("POST", "/api/v1/calculators/{slug}/extract"): (

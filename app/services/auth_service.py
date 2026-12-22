@@ -190,32 +190,6 @@ async def register_and_send_invite(db: AsyncSession, email: str) -> None:
     await email_service.send_invite(email, invite_url)
 
 
-async def get_or_create_embed_user(email: str, db: AsyncSession) -> tuple["User", bool]:
-    """Retorna (user, created). created=True se o usuário foi criado agora."""
-    from sqlalchemy.exc import IntegrityError
-
-    # Sem `active_only`: filtrar aqui escondia a conta desativada, e o INSERT
-    # abaixo estourava na unicidade do e-mail. Ver `ContaInativa`.
-    user = await repo.get_user_by_email(db, email)
-    if user:
-        if not user.status:
-            raise ContaInativa(user_id=user.id)
-        return user, False
-    try:
-        user = User(email=email, role="beta_user", status=True, onboarding_complete=False)
-        db.add(user)
-        await db.commit()
-        await db.refresh(user)
-        return user, True
-    except IntegrityError:
-        await db.rollback()
-        user = await repo.get_user_by_email(db, email)
-        assert user is not None, "IntegrityError implica que o usuário já existe"
-        if not user.status:
-            raise ContaInativa(user_id=user.id)
-        return user, False
-
-
 async def get_or_create_por_identidade_waid(
     db: AsyncSession, identidade: curseduca_service.IdentidadeWaid
 ) -> tuple["User", bool]:
@@ -377,8 +351,8 @@ async def reconciliar_especialidade_do_embed(
         mudou = False
 
         # O nome vem no MESMO payload e era descartado junto com os grupos:
-        # `get_or_create_embed_user` cria o usuário só com e-mail, então todo
-        # mundo que entra pelo LMS começava anônimo e tinha que digitar o
+        # o caminho por e-mail (removido na Q6) criava o usuário só com e-mail, e todo
+        # mundo que entrava pelo LMS começava anônimo e tinha que digitar o
         # próprio nome numa tela — sendo que a Curseduca já o conhece.
         #
         # Só preenche quando está vazio. Nome que o médico ajustou é dele: a

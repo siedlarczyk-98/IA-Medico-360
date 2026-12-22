@@ -87,7 +87,7 @@ async def test_o_texto_sai_em_pedacos_conforme_chega(monkeypatch):
     ])
     monkeypatch.setattr("app.services.integracoes.ai_providers.get_stream_client", lambda: cliente)
 
-    tokens = [t async for t in PerplexityProvider().stream("sonar-pro", "pergunta")]
+    tokens = [t async for t in PerplexityProvider().stream("sonar-pro", "pergunta", system_prompt="s")]
 
     deltas = [t.delta for t in tokens if t.delta]
     assert deltas == ["Os betabloqueadores ", "de primeira linha ", "são..."], (
@@ -101,7 +101,7 @@ async def test_pede_o_usage_no_streaming(monkeypatch):
     cliente = _ClienteFake(["data: [DONE]"])
     monkeypatch.setattr("app.services.integracoes.ai_providers.get_stream_client", lambda: cliente)
 
-    [t async for t in PerplexityProvider().stream("sonar-pro", "pergunta")]
+    [t async for t in PerplexityProvider().stream("sonar-pro", "pergunta", system_prompt="s")]
 
     assert cliente.corpo["stream"] is True
     assert cliente.corpo["stream_options"] == {"include_usage": True}
@@ -117,7 +117,7 @@ async def test_tokens_e_citacoes_voltam_no_token_final(monkeypatch):
     ])
     monkeypatch.setattr("app.services.integracoes.ai_providers.get_stream_client", lambda: cliente)
 
-    tokens = [t async for t in PerplexityProvider().stream("sonar-pro", "pergunta")]
+    tokens = [t async for t in PerplexityProvider().stream("sonar-pro", "pergunta", system_prompt="s")]
 
     final = tokens[-1]
     assert final.done is True
@@ -141,7 +141,7 @@ async def test_usage_ausente_vira_aviso_e_nao_silencio(monkeypatch, caplog):
     monkeypatch.setattr("app.services.integracoes.ai_providers.get_stream_client", lambda: cliente)
 
     with caplog.at_level("WARNING"):
-        tokens = [t async for t in PerplexityProvider().stream("sonar-pro", "pergunta")]
+        tokens = [t async for t in PerplexityProvider().stream("sonar-pro", "pergunta", system_prompt="s")]
 
     assert tokens[-1].tokens_out is None
     assert any("não devolveu usage" in r.getMessage() for r in caplog.records), (
@@ -185,7 +185,7 @@ async def test_search_results_moderno_traz_o_titulo(monkeypatch):
     ])
     monkeypatch.setattr("app.services.integracoes.ai_providers.get_stream_client", lambda: cliente)
 
-    tokens = [t async for t in PerplexityProvider().stream("sonar-pro", "pergunta")]
+    tokens = [t async for t in PerplexityProvider().stream("sonar-pro", "pergunta", system_prompt="s")]
 
     assert [(c.url, c.titulo) for c in tokens[-1].citations] == [
         ("https://fonte.example", "Um artigo de verdade")

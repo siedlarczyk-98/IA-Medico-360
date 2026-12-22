@@ -19,15 +19,12 @@ Duas funções, com papéis muito diferentes:
       403 -> sem permissão para o endpoint(configuração NOSSA — precisa de
              liberação específica para a credencial, no painel da Waid)
 
-`verify_active_member` / `_fetch_member` — o caminho ANTIGO e o enriquecimento.
-    Nasceu para reduzir a superfície do embed por `?email=`, que não prova
-    identidade nenhuma (o header Origin é forjável server-side). Continua
-    fail-closed enquanto aquele caminho existir.
-
-    Mas o payload dele também é a ÚNICA fonte dos grupos `[CFM] <especialidade>`
-    — o `validate` acima devolve identidade, não matrícula. Por isso, no caminho
-    por token ele é usado só para ENRIQUECER: ali pode falhar sem barrar
-    ninguém, porque o portão já foi a troca do token.
+`buscar_membro_para_enriquecer` / `_fetch_member` — o ENRIQUECIMENTO.
+    O payload do membro é a ÚNICA fonte dos grupos `[CFM] <especialidade>`
+    — o `validate` acima devolve identidade, não matrícula. Por isso ele é
+    usado só para enriquecer: pode falhar sem barrar ninguém, porque o portão
+    já foi a troca do token. (Até a Q6, também era o portão do login por
+    e-mail, que não provava identidade; esse caminho saiu.)
 """
 
 import asyncio
@@ -196,45 +193,6 @@ async def _fetch_member(email: str, api_base: str, api_key: str, access_token: s
     raise CurseducaNotConfigured(
         f"Curseduca respondeu {resp.status_code} ao validar membro: {resp.text[:200]}"
     )
-
-
-async def verify_active_member(email: str) -> dict | None:
-    """Levanta 403 se o e-mail não for membro; no-op quando a validação está desligada.
-
-    Fail-closed: se a validação está ligada mas a integração não está pronta/configurada
-    ou a API não respondeu OK, levanta 503 em vez de deixar passar.
-
-    Devolve o payload do membro (para a reconciliação de especialidade) ou `None`
-    quando a validação está desligada — nesse caso não houve consulta e não há o
-    que reconciliar. Em produção isso não acontece: `_validate_production_secrets`
-    derruba o startup se a validação estiver desligada.
-    """
-    settings = get_settings()
-    if not settings.curseduca_validation_enabled:
-        return None
-
-    if not settings.curseduca_api_base or not settings.curseduca_api_key:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            "Validação de membro Curseduca habilitada mas não configurada.",
-        )
-
-    try:
-        membro = await _fetch_member(
-            email,
-            settings.curseduca_api_base,
-            settings.curseduca_api_key,
-            settings.curseduca_access_token,
-        )
-    except CurseducaNotConfigured as exc:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            "Não foi possível validar o membro na Curseduca no momento.",
-        ) from exc
-
-    if membro is None:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "E-mail não corresponde a um membro ativo.")
-    return membro
 
 
 async def buscar_membro_para_enriquecer(email: str) -> dict | None:

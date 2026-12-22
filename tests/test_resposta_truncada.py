@@ -113,18 +113,18 @@ def _gemini(finish):
 )
 async def test_complete_marca_resposta_cortada(responder_com, provider, modelo, cortada, inteira, kwargs):
     responder_com(cortada)
-    r = await provider().complete(modelo, "p", **kwargs)
+    r = await provider().complete(modelo, "p", system_prompt="s", **kwargs)
     assert r.truncado is True
     assert r.text == "Dose: 5 mg/kg"
 
     responder_com(inteira)
-    assert (await provider().complete(modelo, "p", **kwargs)).truncado is False
+    assert (await provider().complete(modelo, "p", system_prompt="s", **kwargs)).truncado is False
 
 
 async def test_openai_responses_incompleta_por_outro_motivo_nao_e_corte_de_tamanho(responder_com):
     """`incomplete` também sai por filtro de conteúdo. O aviso fala de tamanho."""
     responder_com(_responses("incomplete", "content_filter"))
-    r = await OpenAIProvider().complete("gpt-5.4-mini", "p", web_search=True)
+    r = await OpenAIProvider().complete("gpt-5.4-mini", "p", system_prompt="s", web_search=True)
     assert r.truncado is False
 
 
@@ -134,7 +134,7 @@ async def test_gemini_cortado_antes_do_primeiro_texto_nao_estoura(responder_com)
         "candidates": [{"content": {}, "finishReason": "MAX_TOKENS"}],
         "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 0},
     })
-    r = await GeminiProvider().complete("gemini-2.5-flash", "p")
+    r = await GeminiProvider().complete("gemini-2.5-flash", "p", system_prompt="s")
     assert r.truncado is True
     assert r.text == ""
 
@@ -142,7 +142,7 @@ async def test_gemini_cortado_antes_do_primeiro_texto_nao_estoura(responder_com)
 # ── stream ───────────────────────────────────────────────────────────────────
 
 async def _final(provider, modelo, **kwargs):
-    tokens = [t async for t in provider().stream(modelo, "p", **kwargs)]
+    tokens = [t async for t in provider().stream(modelo, "p", system_prompt="s", **kwargs)]
     finais = [t for t in tokens if t.done]
     assert len(finais) == 1
     return finais[0]

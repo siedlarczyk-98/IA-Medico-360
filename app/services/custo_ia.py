@@ -6,7 +6,7 @@ resposta final tinha custo (`interactions.token_cost_usd`). Agora toda chamada
 que custa passa por aqui:
 
   - `registrar(db, ...)`: quem tem a sessão da requisição (orquestrador,
-    agregador, uploads, extração de calculadora, redator). A linha entra na
+    uploads, extração de calculadora, redator). A linha entra na
     mesma transação da resposta.
   - `registrar_avulso(...)`: quem não recebe o banco (`chamar_json`, o cache
     semântico, a limpeza de bula). Abre sessão própria e NUNCA levanta: o
@@ -36,7 +36,8 @@ logger = logging.getLogger(__name__)
 # o `nome` de cada chamada (triagem, clarificacao, especialidade, citacoes,
 # extracao_medicamentos, tagger...).
 RESPOSTA = "resposta"
-RESPOSTA_AGREGADOR = "resposta_agregador"
+# "resposta_agregador" existe em linhas antigas de `custos_ia`: o agregador
+# saiu na Q5 (2026-12-22) e ninguém grava mais essa origem.
 DESCRICAO_IMAGEM = "descricao_imagem"
 EXTRACAO_CALCULADORA = "extracao_calculadora"
 REDATOR_NOTICIAS = "redator_noticias"

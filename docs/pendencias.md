@@ -16,7 +16,7 @@
 >   LPs depois dos PRs do C34).
 > - **Código:** Fase 5 (C35 primeiro, depende da Q10;
 >   C48: comparar o patamar de memória 24 h depois do deploy).
-> - **Decisões:** Q5 a Q10.
+> - **Decisões:** Q7 (backup) e Q10 (C35). Q5, Q6, Q8 e Q9 decididas em 2026-12-22.
 
 Atualizado em 2026-09-21. Plano completo em `docs/pitacos-do-fable.md`; resultado da
 conferência de produção em `docs/fase-0-conferencia-producao.md`.

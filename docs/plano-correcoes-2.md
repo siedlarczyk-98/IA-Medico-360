@@ -5,8 +5,8 @@
 > módulo de notícias) mais o diagnóstico da Waid, todas somente leitura, sobre o
 > commit `98f3a3d`. Este documento é o plano de execução, não a análise.
 >
-> **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 e C20 em aberto);
-> Fase 3 feita, falta o portão; Fase 4 com C30 a C34 feitos (falta o portão); C43 a C47 e o item do NER do histórico feitos; C48 no repo, falta comparar a memória. A lista curta do
+> **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 em aberto; C20 fechado sem fazer);
+> Fase 3 feita, falta o portão; Fase 4 com C30 a C34 feitos (falta o portão); C43 a C47 e o item do NER do histórico feitos; C48 no repo, falta comparar a memória; Q5, Q6, Q8 e Q9 decididas (Q5, Q6 e Q9 já executadas), faltam Q7 e Q10. A lista curta do
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
@@ -996,13 +996,40 @@ conta no painel. Os grupos a ajustar acima não usam esses prefixos.
   Conferir a taxa por requisição na fatura da Perplexity.
   **Decidido (Ruben, 2026-12-21): todo o gasto de IA** (é o escopo do C28).
 - **Q5.** Agregador: manter o backend (decisão atual) ou remover ~830 linhas.
+  **Decidido e feito (Ruben, 2026-12-22): removido.** Saíram as rotas
+  `/agregador/models` e `/agregador/stream` (65 rotas agora), `agregador_service`,
+  os schemas, `SYSTEM_PROMPT_AGREGADOR` e `build_agregador_prompt`. Esse prompt era
+  também o padrão escondido dos providers: prompt de sistema ausente ou vazio virava
+  o do agregador. Agora o provider recusa a chamada sem prompt
+  (`_exigir_prompt_de_sistema`). Nenhum texto enviado ao modelo muda, porque todo
+  chamador (orquestrador e farmácia) já mandava o prompt do modo. Conversas antigas
+  com `feature="AGREGADOR"` ficam no banco e abrem em `GET /conversations/{id}`; a
+  lista do chat segue escondendo-as. As linhas antigas de `custos_ia` com origem
+  `resposta_agregador` também ficam.
 - **Q6.** Login de embed por e-mail, desligado desde 02/09: remover (~115
   linhas, fecha superfície de ataque)?
+  **Decidido e feito (Ruben, 2026-12-22): removido.** `/auth/embed/token` e
+  `/auth/embed/identidade` só aceitam `{token}` (`extra="forbid"`: `email` no
+  corpo leva 422). Saíram `_entrar_por_email`, `get_or_create_embed_user`,
+  `verify_active_member` e as duas chaves que só serviam a esse caminho,
+  `EMBED_EMAIL_FALLBACK_ENABLED` e `CURSEDUCA_VALIDATION_ENABLED`. O boot em
+  produção continua exigindo a base e a chave da Waid. As duas variáveis ainda
+  estão no painel do backend (e no `.railway/railway.ts`, como `preserve()`): o
+  app as ignora, e tirá-las do painel é opcional. Atenção para quem tem `.env`
+  local copiado do exemplo antigo: o pydantic recusa chave desconhecida no
+  `.env`, então a linha `EMBED_EMAIL_FALLBACK_ENABLED` precisa sair.
 - **Q7.** Backup: qual bucket e quem guarda a chave.
 - **Q8.** Staging deve se comportar como produção (rate limit no Redis, cookie
   `Secure`, `/docs` fechado)?
+  **Decidido (Ruben, 2026-12-22): não haverá staging**, porque o custo de infra
+  não compensa. Nada muda no código: `APP_ENV=staging` continua se comportando
+  como `development`, e a ARQUITETURA §11 avisa que um staging futuro precisa rever
+  essa lista. A homologação continua em produção, como hoje.
 - **Q9.** `alembic/versions_legacy/` (1.072 linhas): manter como registro ou
   deixar só no `git log`.
+  **Decidido (Ruben, 2026-12-22): só no git.** A pasta saiu; as 22 migrations
+  seguem no histórico, no commit do `000_baseline` (`7bbc2cf`).
+  `tests/test_decisoes_de_limpeza.py` reprova a pasta de volta.
 - **Q10.** Autorizar o C35 e indicar o médico que escreve a rubrica do item 6.
 
 ## O que este plano recomenda NÃO fazer

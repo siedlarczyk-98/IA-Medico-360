@@ -19,7 +19,6 @@ _PRODUCAO_OK = dict(
     database_url="postgresql+asyncpg://u:p@db.exemplo/medico360",
     jwt_secret_key="x" * 40,
     sendgrid_api_key="SG.x",
-    curseduca_validation_enabled=True,
     curseduca_api_base="https://exemplo",
     curseduca_api_key="k",
     dea_enabled=False,
