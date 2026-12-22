@@ -7,7 +7,7 @@
 >
 > **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 e C20 em aberto);
 > Fase 3 feita, falta o portão; Fase 4 com C30, C31, C33 e C34 feitos (falta o C32,
-> que espera o P4, e o portão); C43, C44, C45 e o item do NER do histórico feitos; C46 falta o `apply`. A lista curta do
+> que espera o P4, e o portão); C43 a C46 e o item do NER do histórico feitos. A lista curta do
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
@@ -91,7 +91,7 @@ Anotar o valor real de cada item; vários estão pendentes desde setembro.
 - [x] `SENTRY_DSN` definida (log: "Sentry ativo")
 - [ ] `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=90` (a variável existe no backend desde 2026-12-22, pelo `railway config pull`; o valor não foi lido)
 - [x] Healthcheck apontando para `/api/v1/health/ready` (2026-12-21). Exigiu `PORT=8000` no serviço: o healthcheck usa a porta da variável `PORT`, e o uvicorn escuta fixo na 8000
-- [ ] "Wait for CI" ligado (estava desligado nos 8 serviços do repo; liga no `apply` do C46)
+- [x] "Wait for CI" ligado nos 8 serviços do repo (estava desligado em todos; `railway config apply` do C46 em 2026-12-22)
 - [x] Revisão atual do banco no head `021_interno_atividade` (`/health/ready` com `schema` ok em 2026-12-21)
 - [x] Serviços do repositório antigo `medico360-news` (worker e API): não existem no projeto Médico 360 (2026-12-22; o serviço `News` é o `noticias-app` deste repo)
 - [ ] Limite de memória do serviço do backend (define a urgência de C1)
@@ -857,12 +857,13 @@ plano anterior.
   ao Sentry do backend. Sem SDK no navegador: o scrubbing é um só, nenhuma DSN
   nova no Railway. Só o caminho da tela vai (nunca a query), com teto por carga.
 - **C46 — Configuração do Railway versionada** e CI como portão.
-  **Feito no repo (2026-12-22), falta o `apply`:** `.railway/railway.ts` (IaC do
+  **Feito e aplicado (2026-12-22):** `.railway/railway.ts` (IaC do
   Railway) importado do projeto; o `plan` do arquivo importado deu zero mudança.
   A única mudança é `checkSuites: true` nos 8 serviços do repo (o "Wait for CI"
   estava desligado em todos), e o `plan` mostra só isso: 8 a mudar, 0 a criar, 0 a
-  remover. Regras de uso na ARQUITETURA §12.2. Falta rodar `railway config apply`
-  (com OK do Ruben). Opcional depois: a Action `railwayapp/config` (plan no PR,
+  remover. Regras de uso na ARQUITETURA §12.2. Aplicado depois do merge, pelo plan
+  gravado (`plan --out` + `apply --plan`); o plan seguinte deu zero mudança e os 8
+  serviços leem `checkSuites: true`. Opcional depois: a Action `railwayapp/config` (plan no PR,
   apply no merge), que pede um `RAILWAY_TOKEN` nos segredos do GitHub.
 - **C47 — Cache de conversa ao alternar** e casca desktop lazy.
 - **C48 — Pool de banco** (`pool_size=10, max_overflow=30, pool_recycle=1800`) e
