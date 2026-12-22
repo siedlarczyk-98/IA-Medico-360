@@ -110,7 +110,7 @@ async def test_base_fora_do_ar_avisa_e_marca_fallback_tambem_no_stream(
 
     pharmadb([{"raw": "Rivotril", "normalized": "clonazepam"}], buscar_receita=buscar_receita)
     monkeypatch.setattr(
-        "app.services.orquestrador_service.OrquestradorService._handle_ai_agent", _agente
+        "app.services.orquestrador_pharma.AtendimentoFarmacia._handle_ai_agent", _agente
     )
 
     eventos = await _coleta(servico, prompt="Rivotril precisa de receita?", mode="PHARMA_RECEITA")

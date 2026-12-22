@@ -14,8 +14,7 @@
 >   leem `gerencial.custo_ia`); portão da Fase 3 (os três números do topo do painel contra
 >   uma consulta independente); portão da Fase 4 (homologar o embed, o login e as
 >   LPs depois dos PRs do C34).
-> - **Código:** C32 (o P4 deu zero uso em 28 dias; seguir com 28 em vez de 90 é decisão
->   do Ruben); Fase 5 (C35 primeiro, depende da Q10;
+> - **Código:** Fase 5 (C35 primeiro, depende da Q10;
 >   C48: comparar o patamar de memória 24 h depois do deploy).
 > - **Decisões:** Q5 a Q10.
 
@@ -123,10 +122,9 @@ Nada da fase 5 foi visto num navegador; os testes rodam em jsdom.
 
 ### Fase 7
 
-- [ ] **Acompanhar o log `orquestrador_query_obsoleto`** por uma ou duas semanas. Sem
-      ocorrência, a rota `/orquestrador/query` pode sair (com o `OrquestradorService.query`,
-      o ramo `unsupported_mode` do chat e os testes de paridade). Com ocorrência, o log
-      diz quem chama: `user_id`, `origem`, `user_agent`.
+- [x] **Acompanhar o log `orquestrador_query_obsoleto`**: zero ocorrências nos ~28 dias
+      que o Railway guarda (2026-12-22). A rota saiu no C32 de `docs/plano-correcoes-2.md`,
+      com o `OrquestradorService`, o ramo `unsupported_mode` do chat e os testes de paridade.
 
 ### Fase 6
 
@@ -142,8 +140,7 @@ Nada da fase 5 foi visto num navegador; os testes rodam em jsdom.
 - [ ] **Formulários das páginas de captação na exclusão de conta**: nome, e-mail,
       telefone e faturamento hoje SOBREVIVEM à exclusão, só sem o vínculo. Decidir se o
       pedido de eliminação alcança o lead já entregue ao parceiro.
-- [ ] Rota `/orquestrador/query`: aposentar ou manter como coletor (fase 7; falta saber
-      se há chamador além do frontend).
+- [x] Rota `/orquestrador/query`: aposentada em 2026-12-22 (C32).
 - [ ] Agregador: as duas rotas sem chamador saem?
 - [ ] Telas para os direitos do titular (exportação, consentimentos, revogação existem
       só na API).
@@ -197,7 +194,7 @@ Nada da fase 5 foi visto num navegador; os testes rodam em jsdom.
   sensibilidade, com rate limit). Remover exige mexer nos três formulários.
 - Aviso de privacidade e link da política ao lado dos formulários de captação: falta o
   texto jurídico.
-- Item 17 (`/orquestrador/query` descarta citações) não foi feito: a rota sai na fase 7.
+- Item 17 (`/orquestrador/query` descarta citações): a rota saiu no C32, o item não se aplica mais.
 
 - **Formulário das páginas de captação some por até 30 s** quando a Waid não responde
   (`TIMEOUT_MS` de `shared/embed/identidade.ts`). Correção sugerida: em `lead.ts`, um
@@ -213,10 +210,10 @@ Nada da fase 5 foi visto num navegador; os testes rodam em jsdom.
 
 - Não pus `--limit-concurrency` no uvicorn: sem medição, um valor errado vira 503 para
   usuário legítimo. Decidir depois do ensaio de carga.
-- O `/orquestrador/query` (sem streaming) ainda espera o modelo DENTRO da transação. É o
-  motivo de o `idle_in_transaction_session_timeout` ser folgado (3 min). Some com o
-  `/query` na fase 7.
-- O ramo `unsupported_mode` do frontend ficou, inerte. Sai na fase 7.
+- O `idle_in_transaction_session_timeout` é folgado (3 min) porque o `/query` esperava o
+  modelo dentro da transação. A rota saiu no C32; dá para apertar depois de olhar o
+  `pg_stat_activity` em produção (não mexi: muda comportamento do banco).
+- O ramo `unsupported_mode` do frontend saiu no C32.
 - Não fiz o seed único de calculadoras (o CI roda 2 dos 6 seeds).
 
 - Identidade divergente no embed agora dá 403. O caso LEGÍTIMO (o LMS re-provisionou o

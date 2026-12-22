@@ -212,7 +212,7 @@ app/
     ├── orquestrador_modes.py        FONTE ÚNICA de modos, modelos, temperaturas, fallbacks, max_tokens
     ├── orquestrador_shared.py       decidir_rota, clarificação, contexto, pos_processar_interacao, cache
     ├── orquestrador_stream_service.py   pipeline SSE (o caminho do produto)
-    ├── orquestrador_service.py      /query (obsoleto) + handlers de farmácia usados pelo stream
+    ├── orquestrador_pharma.py       modos de farmácia (PharmaDB e o fallback com aviso), chamado pelo stream
     ├── triage_service.py            atalho de saudação + triagem (gpt-5.4-nano, cache 2 h)
     ├── conversation_history.py      histórico do banco (até 40 interações completed)
     ├── context_budget.py            orçamento de tokens (histórico 6000, anexos 12000)
@@ -234,8 +234,8 @@ app/
         pubmed_service.py, pubmed_eutils.py, news_pubmed.py
 ```
 
-Maiores arquivos: `ai_providers.py` (1208), `orquestrador_service.py` (841),
-`endpoints/auth.py` (766), `pharmadb_service.py` (752), `orquestrador_stream_service.py` (715).
+Maiores arquivos (2026-12-22): `ai_providers.py` (1280), `pharmadb_service.py` (1059),
+`endpoints/auth.py` (784), `orquestrador_stream_service.py` (744), `folder_context_service.py` (652).
 
 ### 3.3 Boot, middlewares e tarefas de fundo
 
@@ -286,7 +286,7 @@ expurgo 60 min, vigilância 15 min, cópia da Waid 30 min, notícias 30 min; est
 rodada é abandonada com `logger.error` e o laço segue para o próximo ciclo.
 
 Rodam em **qualquer** worker, sem liderança: envio de OTP em segundo plano, indexação de
-pasta, pós-processamento do `/query`, produtor do SSE.
+pasta, produtor do SSE.
 
 ### 3.4 Autenticação e sessão
 
@@ -385,7 +385,7 @@ aceite.
 
 ## 4. Rotas
 
-68 rotas, todas sob `/api/v1` (a lista completa e tipada está em `shared/api/openapi.json`). `/docs`, `/redoc` e `/openapi.json` só existem fora de
+67 rotas, todas sob `/api/v1` (a lista completa e tipada está em `shared/api/openapi.json`). `/docs`, `/redoc` e `/openapi.json` só existem fora de
 produção. Legenda de Auth: **user** = `get_current_user`; **admin** = user + checagem
 inline; **opcional** = aceita sem token; **pública** = sem dependency.
 
@@ -426,7 +426,6 @@ inline; **opcional** = aceita sem token; **pública** = sem dependency.
 | Método | Path | Auth | Limite | O que faz |
 |---|---|---|---|---|
 | POST | /orquestrador/stream | user | 30/min | **Caminho principal.** Pipeline via SSE (§5) |
-| POST | /orquestrador/query | user | 30/min | **OBSOLETA desde 21/09**, mas ainda funciona: loga `orquestrador_query_obsoleto` (com user_id, origin, user-agent) e devolve `Deprecation: true`. Sai quando o log ficar vazio por 1–2 semanas |
 
 Body (`OrquestradorRequest`): `prompt` (1–4000), `conversation_id?` (ausente = conversa
 nova), `mode?` (a UI sempre manda; padrão `QUICK_SEARCH`), `effort` (`rápido` 700 /
@@ -538,10 +537,11 @@ O slug `benefits` existe no catálogo e no model, mas não tem rota de submit (r
 
 ## 5. Pipeline do Orquestrador
 
-`/stream` é o caminho do produto. O que é comum com o `/query` vive em
-`orquestrador_shared.py` — os dois serviços nasceram como cópias e divergiram quatro vezes
-(`tests/test_orquestrador_paridade.py` existe por isso). **Mudança de regra quase sempre
-pertence a `orquestrador_shared.py`**, não a um dos dois serviços.
+`/stream` é o único caminho do orquestrador: o `/query` foi aposentado em 2026-12-22 (C32,
+zero chamadas nos ~28 dias de log). As peças que os dois compartilhavam continuam em
+`orquestrador_shared.py`, e os modos de farmácia em `orquestrador_pharma.py`. Os dois
+serviços tinham nascido como cópias e divergiram quatro vezes; **não crie um segundo
+caminho** sem levar as regras para `orquestrador_shared.py`.
 
 ```mermaid
 flowchart TD
@@ -572,7 +572,7 @@ comitada antes de chamar o modelo. Efeito colateral: a pergunta fica gravada com
 cadeia de fallback ou queda deixam a linha órfã para sempre** (item 66, aberto; §16).
 
 **Pós-processamento.** No stream ele é **inline** (depois do `text_done`, antes do `done`);
-o médico já pode digitar. Só o `/query` usa tarefa em background.
+o médico já pode digitar.
 
 ### 5.1 Roteamento (`orquestrador_modes.py` + `decidir_rota`)
 
@@ -846,8 +846,8 @@ upload em andamento. `/diagnostico-embed` mostra iframe/ponte, origem, `localSto
 flag da build e medidas da tela — é a primeira coisa a abrir num problema de embed.
 
 **Código morto** (remover depois do evento): `api/agregador.ts`, `EmptyStateAgregador`,
-`ModelSelector`, `ModeIntro`, `Logo`, `lib/modelDescriptions.ts`, e o ramo
-`unsupported_mode` do controller que chama `/orquestrador/query`.
+`ModelSelector`, `ModeIntro`, `Logo`, `lib/modelDescriptions.ts`. (O ramo
+`unsupported_mode` que chamava `/orquestrador/query` saiu no C32.)
 
 ### 9.5 `calculadoras-app/`
 
@@ -1352,7 +1352,7 @@ isentar. A exposição de custo é de até US$ 5 × médicos ativos por semana; 
 2. **Migrations partem de `000_baseline`**; `versions_legacy/` é arquivo morto. Ordem de subida: backup → migrations → código. Nunca `downgrade` em produção.
 3. **DLP**: os filtros anti-epônimo são calibrados por medição; todo provider passa pelo `DlpEnforcingProvider`; texto clínico novo que for para o banco passa pelo DLP **na escrita**.
 4. **Isolamento da pasta**: todo caminho de leitura filtra por `user_id` **e** `folder_id`.
-5. **`/query` e `/stream` precisam ficar equivalentes** enquanto o `/query` existir; regra nova vai para `orquestrador_shared.py`.
+5. **Um caminho só no orquestrador** (`/stream`, desde o C32); regra comum vai para `orquestrador_shared.py`, nunca copiada num serviço novo.
 6. **Modos se definem só em `orquestrador_modes.py`** (o mapa de prompts em `core/prompts.py` é o segundo lugar conhecido — débito 6).
 7. **Especialidade só se escreve por `identidade.aplicar_especialidade`**; renomear rótulo é migração de dados.
 8. **Autorização é rota a rota**: rota nova precisa de decisão em `tests/test_authorization.py`.

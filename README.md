@@ -26,7 +26,7 @@ Pipeline multi-agente com validação científica via PubMed e cache semântico.
 
 ## Visão Geral
 
-O Médico 360 expõe um endpoint principal (`/api/v1/orquestrador/query`) que recebe perguntas de médicos e:
+O Médico 360 expõe um endpoint principal (`/api/v1/orquestrador/stream`, em SSE) que recebe perguntas de médicos e:
 
 1. Faz triagem automática da pergunta (triage) para classificar o modo
 2. Roteia para o agente especializado correto
@@ -54,7 +54,7 @@ O Médico 360 expõe um endpoint principal (`/api/v1/orquestrador/query`) que re
 ## Arquitetura
 
 ```
-POST /api/v1/orquestrador/query
+POST /api/v1/orquestrador/stream
           │
           ▼
     ┌─────────────┐
@@ -105,7 +105,7 @@ POST /api/v1/orquestrador/query
 
 ### Orquestrador Multi-Agente
 
-**Arquivo:** `app/services/orquestrador_service.py`
+**Arquivos:** `app/services/orquestrador_stream_service.py` (o pipeline), `orquestrador_shared.py` (roteamento, contexto, cache) e `orquestrador_pharma.py` (modos de farmácia)
 
 Pipeline principal. Orquestra todos os módulos em sequência:
 
@@ -305,66 +305,19 @@ Todos os modelos são configurados via tabela `model_pricing` no banco — sem h
 
 ## Endpoints
 
-### `POST /api/v1/orquestrador/query`
-
-Endpoint principal. Requer JWT no header `Authorization: Bearer <token>`.
-
-**Request:**
-```json
-{
-  "prompt": "Quais betabloqueadores usar na ICFEr?",
-  "conversation_id": null
-}
-```
-
-**Response:**
-```json
-{
-  "status": "ok",
-  "cache_hit": false,
-  "interaction_id": "uuid",
-  "conversation_id": "uuid",
-  "mode": "QUICK_SEARCH",
-  "triage_confidence": 0.91,
-  "model_used": "sonar-pro",
-  "is_fallback": false,
-  "response_text": "...",
-  "tokens_in": 312,
-  "tokens_out": 580,
-  "cost_usd": 0.0021,
-  "specialty_detected": "Cardiologia",
-  "topic_detected": "betabloqueadores insuficiência cardíaca",
-  "confidence_score": 0.90,
-  "low_evidence_alert": false,
-  "outdated_alert": false,
-  "cited_guidelines_verified": [...],
-  "newer_guidelines_found": [],
-  "total_response_time_ms": 3241,
-  "disclaimer": "⚕️ ..."
-}
-```
-
-**Resposta com cache hit:**
-```json
-{
-  "cache_hit": true,
-  "response_text": "...",
-  "total_response_time_ms": 847
-}
-```
-
 ### `POST /api/v1/orquestrador/stream` — a rota principal
 
-É por aqui que o chat conversa com o backend: a mesma triagem e os mesmos agentes do
-`/query` acima, em Server-Sent Events. O contrato dos eventos (`start`, `token`,
+Endpoint principal, e o único do orquestrador. Requer JWT no header
+`Authorization: Bearer <token>`. Corpo: `{"prompt": "...", "conversation_id": null}`,
+mais `mode`, `effort`, `folder_id` e `file_ids` opcionais. A resposta vem em
+Server-Sent Events. O contrato dos eventos (`start`, `token`,
 `text_done`, `done`, `cache_hit`, `clarification`, `error`) vive em
 `shared/contrato-sse.ts` e é conferido por teste nas duas pontas. Os modos de
 farmácia também saem por aqui. A cada 15 s de silêncio o servidor manda um
 comentário `: ping`, para proxies não cortarem respostas longas.
 
-> `POST /api/v1/orquestrador/query` está **obsoleta** (2026-09-21) e em observação:
-> cada chamada gera o log `orquestrador_query_obsoleto`. Sem ocorrências por uma ou
-> duas semanas, sai.
+> `POST /api/v1/orquestrador/query` foi **aposentada** em 2026-12-22: zero chamadas
+> nos ~28 dias de log que o Railway guarda (C32 de `docs/plano-correcoes-2.md`).
 
 ### `POST /api/v1/agregador/stream`
 

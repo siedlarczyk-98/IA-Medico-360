@@ -3,7 +3,7 @@ Roteamento dos modos PharmaDB no orquestrador — e como eles DEGRADAM.
 
 POR QUE ESTE ARQUIVO EXISTE
 ---------------------------
-`orquestrador_service.py` estava em 61%, e o maior bloco descoberto era
+`orquestrador_service.py` (hoje `orquestrador_pharma.py`) estava em 61%, e o maior bloco descoberto era
 justamente o roteamento para o PharmaDB (`_handle_pharma_check` e
 `_handle_pharma`). É o caminho que decide o que o médico vê quando pergunta
 sobre interação, bula, receita ou genérico — incluindo o que ele vê quando a
@@ -29,7 +29,7 @@ from uuid import uuid4
 
 import pytest
 
-from app.services.orquestrador_service import OrquestradorService
+from app.services.orquestrador_pharma import AtendimentoFarmacia
 
 
 @pytest.fixture
@@ -47,7 +47,7 @@ def servico():
         def add(self, obj):
             self.adicionados.append(obj)
 
-    servico = OrquestradorService(db=DbFalso(), user_id=uuid4())
+    servico = AtendimentoFarmacia(db=DbFalso(), user_id=uuid4())
     return servico
 
 

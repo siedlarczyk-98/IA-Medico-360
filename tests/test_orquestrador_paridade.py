@@ -1,5 +1,6 @@
 """
-Paridade entre `/orquestrador/query` e `/orquestrador/stream`.
+Paridade entre `/orquestrador/query` e `/orquestrador/stream`. O `/query` foi
+aposentado (C32); o que ficou aqui trava o stream e a farmácia nas mesmas fontes.
 
 Os dois serviços nasceram como cópias um do outro e ja tinham divergido — a mais
 cara sendo o atalho de saudacao, que existia so no streaming. No `/query`, a
@@ -14,7 +15,12 @@ import pathlib
 
 import pytest
 
-from app.services import orquestrador_service, orquestrador_shared, orquestrador_stream_service
+from app.services import (
+    orquestrador_modes,
+    orquestrador_pharma,
+    orquestrador_shared,
+    orquestrador_stream_service,
+)
 from app.services.orquestrador_modes import (
     MODE_MODEL_MAP,
     VALID_MODES,
@@ -41,16 +47,16 @@ def test_modos_pharma_nao_roteiam_para_modelo():
         assert MODE_MODEL_MAP[modo] is None
 
 
-def test_os_dois_servicos_usam_o_mesmo_mapa_de_modelo():
-    """Antes eram dois dicionarios literais, e ja diferiam entre si."""
-    assert orquestrador_service.MODE_MODEL_MAP is orquestrador_stream_service.MODE_MODEL_MAP
+def test_stream_e_farmacia_usam_o_mesmo_mapa_de_modelo():
+    """Antes eram dois dicionarios literais, e ja diferiam entre si. O `/query`
+    saiu (C32); a farmacia, que cai para modelo quando a base falha, ficou."""
+    assert orquestrador_stream_service.MODE_MODEL_MAP is orquestrador_modes.MODE_MODEL_MAP
+    assert orquestrador_pharma.MODE_MODEL_MAP is orquestrador_modes.MODE_MODEL_MAP
 
 
-def test_os_dois_servicos_usam_a_mesma_temperatura():
-    assert (
-        orquestrador_service.MODE_TEMPERATURE_MAP
-        is orquestrador_stream_service.MODE_TEMPERATURE_MAP
-    )
+def test_stream_e_farmacia_usam_a_mesma_temperatura():
+    assert orquestrador_stream_service.MODE_TEMPERATURE_MAP is orquestrador_modes.MODE_TEMPERATURE_MAP
+    assert orquestrador_pharma.MODE_TEMPERATURE_MAP is orquestrador_modes.MODE_TEMPERATURE_MAP
 
 
 def test_enum_e_a_lista_de_modos_validos_nao_divergem():
@@ -79,55 +85,6 @@ def test_titulo_longo_e_truncado_com_reticencias():
 
 
 # ── Saudacao ─────────────────────────────────────────────────────────────────
-
-@pytest.mark.asyncio
-async def test_saudacao_no_query_nao_estoura_keyerror(db, user):
-    """A regressao: antes disto, "bom dia" no /query virava erro interno."""
-    servico = orquestrador_service.OrquestradorService(db=db, user_id=user.id)
-    resposta = await servico.query(prompt="bom dia")
-
-    assert resposta["status"] == "ok"
-    assert resposta["mode"] == "OFF_TOPIC"
-    assert resposta["model_used"] == "off_topic_shortcut"
-    assert resposta["cost_usd"] == 0.0
-
-
-@pytest.mark.asyncio
-async def test_saudacao_no_query_nao_gasta_chamada_de_modelo(db, user, monkeypatch):
-    """Responder "oi" com um LLM e custo puro."""
-    def explode(*args, **kwargs):
-        raise AssertionError("nenhum provider deveria ser chamado numa saudacao")
-
-    monkeypatch.setattr(orquestrador_service, "get_provider_by_type", explode)
-    # A triagem vive em `orquestrador_shared` desde que os dois caminhos
-    # passaram a compartilhar o roteamento.
-    monkeypatch.setattr(orquestrador_shared, "triage", explode)
-
-    servico = orquestrador_service.OrquestradorService(db=db, user_id=user.id)
-    resposta = await servico.query(prompt="olá")
-
-    assert resposta["mode"] == "OFF_TOPIC"
-
-
-@pytest.mark.asyncio
-async def test_saudacao_responde_o_mesmo_texto_nos_dois_caminhos(db, user):
-    """O médico nao deve receber respostas diferentes por causa do transporte."""
-    from app.services.orquestrador_modes import GREETING_REPLY
-
-    servico = orquestrador_service.OrquestradorService(db=db, user_id=user.id)
-    resposta = await servico.query(prompt="bom dia")
-
-    assert resposta["response_text"] == GREETING_REPLY
-
-
-@pytest.mark.asyncio
-async def test_saudacao_entra_no_historico(db, user):
-    servico = orquestrador_service.OrquestradorService(db=db, user_id=user.id)
-    resposta = await servico.query(prompt="oi")
-
-    assert resposta["conversation_id"]
-    assert resposta["interaction_id"]
-
 
 # ── Roteamento ───────────────────────────────────────────────────────────────
 # O bloco de triagem/roteamento era o mesmo código escrito duas vezes, com os
@@ -237,15 +194,12 @@ async def test_anexo_nao_promove_produtividade():
     assert decisao.mode == "PRODUCTIVITY"
 
 
-def test_os_dois_servicos_pedem_reformulacao_com_o_mesmo_texto():
-    """A divergência que este bloco veio consertar.
-
-    Um texto por transporte significa que o médico recebe respostas diferentes
-    para a mesma pergunta, dependendo de o frontend ter pedido streaming.
-    """
+def test_o_texto_de_reformulacao_vem_do_shared():
+    """A divergência que este bloco veio consertar: um texto por transporte.
+    O `/query` saiu (C32), mas o texto segue num lugar só."""
     assert (
-        orquestrador_service.MENSAGEM_PRECISA_REFINAR
-        is orquestrador_stream_service.MENSAGEM_PRECISA_REFINAR
+        orquestrador_stream_service.MENSAGEM_PRECISA_REFINAR
+        is orquestrador_shared.MENSAGEM_PRECISA_REFINAR
     )
 
 
@@ -254,7 +208,7 @@ def test_o_limiar_de_confianca_existe_num_lugar_so():
     from app.services.orquestrador_shared import CONFIANCA_MINIMA_TRIAGEM
 
     assert 0 < CONFIANCA_MINIMA_TRIAGEM < 1
-    for fonte in ("orquestrador_service", "orquestrador_stream_service"):
+    for fonte in ("orquestrador_pharma", "orquestrador_stream_service"):
         caminho = pathlib.Path("app/services") / f"{fonte}.py"
         assert "0.7" not in caminho.read_text(encoding="utf-8"), (
             f"{fonte} voltou a ter o limiar escrito à mão"
@@ -334,7 +288,7 @@ IMAGEM = [{"base64": "x", "media_type": "image/png", "file_name": "tc.png"}]
 
 
 @pytest.mark.asyncio
-async def test_fallback_do_query_nao_perde_a_imagem(monkeypatch):
+async def test_fallback_da_farmacia_nao_perde_a_imagem(monkeypatch):
     capturador = _ProviderQueCapturaImagem()
 
     class _Pricing:
@@ -347,11 +301,11 @@ async def test_fallback_do_query_nao_perde_a_imagem(monkeypatch):
         return _Res()
 
     monkeypatch.setattr(
-        orquestrador_service, "get_provider_by_type", lambda _t: capturador
+        orquestrador_pharma, "get_provider_by_type", lambda _t: capturador
     )
 
-    servico = orquestrador_service.OrquestradorService.__new__(
-        orquestrador_service.OrquestradorService
+    servico = orquestrador_pharma.AtendimentoFarmacia.__new__(
+        orquestrador_pharma.AtendimentoFarmacia
     )
     servico.db = type("DB", (), {"execute": staticmethod(_execute)})()
 
@@ -360,7 +314,7 @@ async def test_fallback_do_query_nao_perde_a_imagem(monkeypatch):
     )
 
     assert capturador.image_content == IMAGEM, (
-        "o fallback do /query chamou o modelo secundário sem a imagem"
+        "o fallback da farmácia chamou o modelo secundário sem a imagem"
     )
 
 
@@ -406,11 +360,11 @@ async def test_fallback_do_stream_nao_perde_a_imagem(monkeypatch):
 # (`interaction.token_cost_usd`) e fora do medidor.
 
 
-def test_os_dois_caminhos_registram_custo_no_medidor_semanal():
+def test_o_stream_registra_custo_no_medidor_semanal():
     """`check_limit` lê o que `record_cost` escreve. Um caminho que cobra sem
     registrar torna o limite inaplicável — e a divergência só aparece na fatura.
     """
-    for modulo in ("orquestrador_service", "orquestrador_stream_service"):
+    for modulo in ("orquestrador_stream_service",):
         fonte = (pathlib.Path(__file__).resolve().parents[1] / "app" / "services" / f"{modulo}.py").read_text(encoding="utf-8")
         assert "await record_cost(" in fonte, (
             f"{modulo} calcula custo mas não o soma ao medidor semanal"
@@ -444,8 +398,8 @@ def test_todo_produtor_de_custo_registra():
 # mesma interação.
 
 
-def test_os_dois_caminhos_usam_o_pos_processamento_compartilhado():
-    for modulo in ("orquestrador_service", "orquestrador_stream_service"):
+def test_o_stream_usa_o_pos_processamento_compartilhado():
+    for modulo in ("orquestrador_stream_service",):
         fonte = (pathlib.Path(__file__).resolve().parents[1] / "app" / "services" / f"{modulo}.py").read_text(encoding="utf-8")
         assert "pos_processar_interacao(" in fonte, f"{modulo} não usa o shared"
 
@@ -453,7 +407,7 @@ def test_os_dois_caminhos_usam_o_pos_processamento_compartilhado():
 def test_a_persistencia_do_pos_processamento_nao_voltou_a_ser_duplicada():
     """Trava a extração: se alguém recolar os laços de persistência num dos
     serviços, a divergência volta a ser possível."""
-    for modulo in ("orquestrador_service", "orquestrador_stream_service"):
+    for modulo in ("orquestrador_stream_service",):
         fonte = (pathlib.Path(__file__).resolve().parents[1] / "app" / "services" / f"{modulo}.py").read_text(encoding="utf-8")
         assert "PubmedValidation(" not in fonte, (
             f"{modulo} voltou a persistir PubmedValidation por conta própria"

@@ -32,7 +32,7 @@ from app.services.integracoes.pharmadb_service import (
     PharmaDBIndisponivelError,
     PharmaDBService,
 )
-from app.services.orquestrador_service import OrquestradorService
+from app.services.orquestrador_pharma import AtendimentoFarmacia
 
 PRODUTO = {
     "id": 77, "nome": "Rivotril", "laboratorio": "Roche", "tarja": "preta",
@@ -253,8 +253,8 @@ def orquestrador(monkeypatch):
         return {"text": f"[{mode}] resposta do modelo", "model_id": "modelo", "is_fallback": False}
 
     monkeypatch.setattr("app.services.medication_extractor.extract_medications", _extrair)
-    monkeypatch.setattr(OrquestradorService, "_handle_ai_agent", _agente)
-    return OrquestradorService(db=None, user_id=uuid4())
+    monkeypatch.setattr(AtendimentoFarmacia, "_handle_ai_agent", _agente)
+    return AtendimentoFarmacia(db=None, user_id=uuid4())
 
 
 @pytest.mark.parametrize("modo", ["PHARMA_RECEITA", "PHARMA_BULA", "PHARMA_GENERICO"])

@@ -1135,52 +1135,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/orquestrador/query": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Orquestrador Query
-         * @deprecated
-         * @description OBSOLETA desde 2026-09-21 — use `/stream`. Em observação antes de sair.
-         *
-         *     Era o caminho dos modos de farmácia, que o stream recusava. O stream passou a
-         *     atendê-los, e o único chamador conhecido (o ramo `unsupported_mode` do chat)
-         *     nunca mais é acionado. Manter os dois caminhos do orquestrador em paralelo já
-         *     causou três bugs de divergência num dia.
-         *
-         *     Não foi apagada de uma vez porque NÃO SE SABE se existe chamador de fora do
-         *     monorepo. Cada chamada agora deixa rastro (`orquestrador_query_obsoleto` no
-         *     log, com origem e user-agent): uma ou duas semanas sem nenhuma ocorrência é o
-         *     sinal para remover a rota, o `OrquestradorService.query` e os testes de
-         *     paridade. Os handlers de farmácia do serviço FICAM — o stream os usa.
-         *
-         *     Orquestrador Multi-Agente.
-         *     Faz triagem automática da pergunta e roteia pro agente especializado:
-         *     - QUICK_SEARCH → Perplexity (respostas rápidas com fontes)
-         *     - CLINICAL_REASONING → Claude Sonnet (raciocínio clínico avançado)
-         *     - PHARMA_CHECK → PharmaDB (interações medicamentosas entre 2+ fármacos)
-         *     - PHARMA_BULA → PharmaDB (bula completa de um medicamento)
-         *     - PHARMA_RECEITA → PharmaDB (receituário e dispensação — Portaria 344)
-         *     - PHARMA_GENERICO → PharmaDB (genéricos e similares intercambiáveis)
-         *     - PRODUCTIVITY → GPT-5.4 Nano (tarefas não clínicas)
-         *     - DATA_OCEAN → Sabiá 4 Thinking (bases públicas brasileiras: DATASUS, CNES,
-         *       ANVISA, InfoDengue, IBGE). Só por escolha explícita do médico. Não
-         *       streama de verdade e pode levar dezenas de segundos: o fluxo agêntico
-         *       roda inteiro na Maritaca antes de devolver a resposta.
-         */
-        post: operations["orquestrador_query_api_v1_orquestrador_query_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/orquestrador/stream": {
         parameters: {
             query?: never;
@@ -1203,8 +1157,20 @@ export interface paths {
          *     - done       → metadados finais (PubMed, custo, specialty, etc.)
          *     - error      → erro fatal
          *
-         *     Os modos de farmácia também são atendidos aqui: a base responde de uma vez,
-         *     então o texto chega num único evento `token`.
+         *     Modos (triagem automática, ou o escolhido pelo médico):
+         *     - QUICK_SEARCH → Perplexity (respostas rápidas com fontes)
+         *     - CLINICAL_REASONING → Claude Sonnet (raciocínio clínico avançado)
+         *     - PHARMA_CHECK → PharmaDB (interações medicamentosas entre 2+ fármacos)
+         *     - PHARMA_BULA → PharmaDB (bula completa de um medicamento)
+         *     - PHARMA_RECEITA → PharmaDB (receituário e dispensação — Portaria 344)
+         *     - PHARMA_GENERICO → PharmaDB (genéricos e similares intercambiáveis)
+         *     - PRODUCTIVITY → GPT-5.4 Nano (tarefas não clínicas)
+         *     - DATA_OCEAN → Sabiá 4 Thinking (bases públicas brasileiras). Só por escolha
+         *       explícita do médico; o fluxo agêntico roda inteiro na Maritaca antes do texto.
+         *
+         *     Os modos de farmácia são atendidos por `orquestrador_pharma`: a base responde
+         *     de uma vez, então o texto chega num único evento `token`. É o único caminho
+         *     do orquestrador desde que o `/query` foi aposentado (C32).
          */
         post: operations["orquestrador_stream_api_v1_orquestrador_stream_post"];
         delete?: never;
@@ -4466,39 +4432,6 @@ export interface operations {
                 };
                 content: {
                     "text/html": string;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    orquestrador_query_api_v1_orquestrador_query_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OrquestradorRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

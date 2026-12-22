@@ -52,7 +52,6 @@ vi.mock('../../api/usage', () => ({
 vi.mock('../../api/orquestrador', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/orquestrador')>()),
   streamQuery: vi.fn(),
-  queryOrquestrador: vi.fn(),
 }));
 
 vi.mock('../../api/uploads', async (importOriginal) => ({
