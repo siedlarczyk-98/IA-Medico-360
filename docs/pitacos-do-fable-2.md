@@ -1,5 +1,10 @@
 # Pitacos do Fable 2 — Segunda varredura e plano até o evento
 
+> **HISTÓRICO — não é mais a lista do que falta.** Varredura de 2026-09-24; o evento a que o plano se refere já passou. O que está aberto hoje
+> está em `docs/pendencias.md` (resumo no topo) e, com detalhe, em
+> `docs/plano-correcoes-2.md`. Mantido como registro: código, testes e outros
+> documentos citam os itens daqui pelo número.
+
 Data: 2026-09-24. Cópia em Markdown do documento
 https://claude.ai/code/artifact/8dc958fd-32cc-411a-80de-39b592a66805
 Complementa `docs/pitacos-do-fable.md` (18/09); não o substitui. **Nada foi alterado no código.**

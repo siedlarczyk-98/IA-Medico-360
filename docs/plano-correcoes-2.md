@@ -5,9 +5,10 @@
 > módulo de notícias) mais o diagnóstico da Waid, todas somente leitura, sobre o
 > commit `98f3a3d`. Este documento é o plano de execução, não a análise.
 >
-> **Status (2026-12-21):** P1 (parte de código) e C1–C7 no ar (PR #5); C9 e C10
-> no ar; C12, C13, C15, C18 e C19 na branch `fase-2-radar-kortex`. O resto: nada implementado.
-> Atualize o estado no próprio item ao concluir.
+> **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 e C20 em aberto);
+> Fase 3 feita, falta o portão; Fase 4 com C30, C31 e C33 feitos. A lista curta do
+> que está aberto fica no topo de `docs/pendencias.md`.
+> Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
 > Não substitui `docs/plano-correcoes.md` (dois testes leem aquele arquivo pelo
 > caminho). As tarefas daqui usam o prefixo **C** e as decisões o prefixo **Q**,
@@ -626,9 +627,9 @@ Conferir um mês contra as faturas (Q4).
 > O medidor semanal do beta não muda: continua sobre o custo da resposta.
 > **Ficam de fora:** embeddings (centavos por mês, sem preço em `model_pricing`)
 > e a tentativa que falha no meio antes do fallback (o provedor não devolve os
-> tokens de uma chamada que caiu). **Falta:** rodar a 023 em produção antes do
-> merge, trocar os cards 13863 e 13869 para `gerencial.custo_ia` e conferir um
-> mês completo contra as faturas.
+> tokens de uma chamada que caiu). A 023 rodou em produção em 2026-12-22, antes
+> do merge. **Falta:** trocar os cards 13863 e 13869 para `gerencial.custo_ia` e
+> conferir um mês completo contra as faturas.
 
 ### C29 — Deriva entre repositório e painel detectada · P · código
 
@@ -716,6 +717,18 @@ que está aberto. Corrigir `ARQUITETURA_TECNICA.md` (migrations até 021, quatro
 agendadores, role `test`, staging). Teste que confere que o doc cita o head do
 Alembic e cada agendador de `main.py` (mesmo padrão de
 `test_links_dos_emails.py`).
+
+> **Feito (2026-12-22, branch `fase-4-docs`).** `pendencias.md` e os dois `pitacos`
+> marcados como históricos; a lista curta do que está aberto fica no topo de
+> `pendencias.md`. No `ARQUITETURA_TECNICA.md`: migrations até a `023_custos_ia` (a
+> auditoria dizia 021; a 022 e a 023 entraram depois) com uma linha cada; schemas
+> `gerencial` e `interno`; tabelas `membros_waid`, `emails_fora_do_painel` e
+> `custos_ia`; a cópia da Waid como quarto agendador, com `AGENDADORES_ATIVOS` e os
+> tetos do C3; `test` em `users.role`; o que `staging` faz hoje (igual a
+> `development`, Q8); `.env.example` deixou de constar como desatualizado (o
+> `test_configuracao_perigosa.py` o confere). `tests/test_documentacao_em_dia.py`
+> reprova se o doc ficar atrás do head do Alembic, de uma migration, de um agendador
+> do `main.py` ou dos papéis que as views tiram do painel.
 
 ### C34 — Duplicação entre frontends · M a G · código
 

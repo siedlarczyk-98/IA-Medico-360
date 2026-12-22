@@ -22,8 +22,9 @@ Documentos irmãos, que este não duplica:
 | `docs/debitos.md` | 17 débitos técnicos, com status e justificativa de cada um |
 | `docs/runbook.md` | Operação: health, incidentes, rotação de segredos, backup/restore medido, retenção |
 | `docs/subir-para-producao.md` | Roteiro de subida: backup → migrations → código, e a reversão |
-| `docs/pendencias.md` | Inventário do que falta e de quem é (painel, homologação, decisões de produto) |
-| `docs/pitacos-do-fable.md` / `pitacos-do-fable-2.md` | Varreduras de 18/09 e 24/09: itens numerados 1–93, placar e plano até o evento |
+| `docs/plano-correcoes-2.md` | Plano vigente (auditoria de 2026-12-21): cada item com o próprio estado |
+| `docs/pendencias.md` | No topo, a lista curta do que está aberto; abaixo, o inventário histórico de setembro |
+| `docs/pitacos-do-fable.md` / `pitacos-do-fable-2.md` | **Históricos.** Varreduras de 18/09 e 24/09: itens numerados 1–93, citados pelo número no código |
 | `docs/inventario-tratamento-de-dados.md` | Inventário LGPD contra o código real |
 | `docs/teste-e2e.md` | Roteiro manual de E2E e o E2E com chamada real aos provedores |
 | `docs/juridico/` | Rascunhos de termos de uso, política de privacidade e de cookies |
@@ -118,9 +119,9 @@ código comum entra por alias de Vite (`@shared`).
 IA-Medico-360/
 ├── app/                   BACKEND (FastAPI). Ver §3.2
 ├── alembic/               migrations
-│   ├── versions/            cadeia ativa: 000_baseline … 015_otp_code_hmac
+│   ├── versions/            cadeia ativa: 000_baseline … 023_custos_ia
 │   └── versions_legacy/     ARQUIVO MORTO — não alterar nem referenciar
-├── tests/                 suíte do backend (107 arquivos test_*.py, ~1600 testes)
+├── tests/                 suíte do backend (121 arquivos test_*.py, ~2.000 testes)
 ├── scripts/               operação: backup, restore, seeds, medições (§14)
 │   └── dados/model_pricing.json   preços dos modelos (fonte da verdade de model_pricing)
 ├── shared/                código comum aos frontends (§9.2)
@@ -139,7 +140,7 @@ IA-Medico-360/
 ├── Dockerfile             imagem do BACKEND (cada frontend tem o seu, em <app>/Dockerfile)
 ├── .dockerignore          obrigatório: exclui venv, node_modules, .env, backups/, docs/
 ├── requirements.txt / requirements-dev.txt / pytest.ini / .coveragerc / ruff.toml / alembic.ini
-└── .env.example           ⚠ desatualizado — ver §16.3
+└── .env.example           modelo do .env; carrega e não traz variável inexistente (test_configuracao_perigosa.py)
 ```
 
 **Fora do git, mas na pasta de trabalho** (não confundir com código): `backups/` (dumps
@@ -273,6 +274,14 @@ assumiu 60 s depois. Sobreposição máxima: um intervalo (60 s).
 | Expurgo LGPD | `expurgo_agendado.py` | 90 s após assumir | 24 h; grava `audit_logs.action='expurgo.rodada'` |
 | Vigilância | `vigilancia_agendada.py` | 900 s (tem de ser > expurgo) | 6 h; alarme no Sentry, 1 por tag por dia |
 | Notícias | `news_agendado.py` | 120 s | dorme até a virada da hora (+30 s); coleta às `NEWS_RUN_HOUR` (11 UTC); digest a cada hora conforme a agenda de cada médico; recupera até 3 horas perdidas |
+| Cópia da Waid | `membros_waid_service.py` | 180 s | 24 h; depois de falha, 1 h. Copia os membros (e grupos) para `membros_waid`, que alimenta o painel de acesso × uso; a idade da cópia aparece em `gerencial.sincronizacao` |
+
+São **quatro agendadores**, ligados em `app/main.py` (`subir_agendadores`). Só sobem onde
+`settings.agendadores_ligados`: em produção, ou com `AGENDADORES_ATIVOS=true` — a variável,
+quando presente, vence o `APP_ENV` (C2). O lock da liderança leva o ambiente no nome, para
+um staging no mesmo banco não disputar com produção. Cada rodada tem teto de tempo (C3):
+expurgo 60 min, vigilância 15 min, cópia da Waid 30 min, notícias 30 min; estourou, a
+rodada é abandonada com `logger.error` e o laço segue para o próximo ciclo.
 
 Rodam em **qualquer** worker, sem liderança: envio de OTP em segundo plano, indexação de
 pasta, pós-processamento do `/query`, produtor do SSE.
@@ -857,17 +866,26 @@ React Router + DOMPurify, sem TanStack Query. `App.tsx` é uma máquina de fases
 
 ## 10. Banco de dados
 
-PostgreSQL com a extensão `vector` (pgvector). Um banco físico, **cinco schemas**; as FKs
+PostgreSQL com a extensão `vector` (pgvector). Um banco físico, **cinco schemas com tabelas**
+mais dois só de views (`gerencial` e `interno`, abaixo); as FKs
 cruzam schemas livremente (separação lógica, não física).
 
 | Schema | Tabelas | FKs | Model | Nasceu em |
 |---|---|---|---|---|
-| `public` | 19 | 22 | `app/models/models.py` | `000_baseline` |
+| `public` | 22 | 23 | `app/models/models.py` | `000_baseline` |
 | `calculators` | 6 | 10 (4 para `public`) | `app/models/calculators.py` | `000_baseline` |
 | `landing_pages` | 9 | 9 (1 para `users`) | `app/models/landing_pages.py` | `000a`–`000h` |
 | `news` | 9 | 12 (5 para `users`) | `app/models/news.py` | `004`–`006` |
 | `dea` | 3 | 2 | `app/models/dea.py` | `012` |
-| **Total versionado** | **46** | **55** | | |
+| **Total versionado** | **49** | **56** | | |
+
+Schemas **só de views**, sem model (o `create_all` do teste não os cria; os testes rodam o
+SQL da migration):
+
+| Schema | O que é | Quem lê | Nasceu em |
+|---|---|---|---|
+| `gerencial` | Views agregadas do painel da diretoria, sem texto clínico nem dado pessoal; tiram `admin`, `test` e os e-mails de `emails_fora_do_painel` | role `gerencial_leitura` (Metabase) | `016`, refeitas até `023` |
+| `interno` | `interno.atividade`: o que cada pessoa fez, **com o texto da pergunta** | só o DBeaver, com login próprio; o `gerencial_leitura` não tem USAGE | `021` |
 
 Em produção existem ainda `public.legacy_user_mapping` e `public.company_legacy_mapping`
 (vazias, sem model nem migration — resíduo de antes do baseline) e `alembic_version`.
@@ -885,7 +903,7 @@ sem regra explícita, a FK é **NO ACTION**.
 | Tabela | Colunas | Chaves e índices |
 |---|---|---|
 | `company` | name, slug, settings JSONB, company_status, legacy_company_id | `slug` UNIQUE. Nada popula a tabela hoje |
-| `users` | email, name, phone_number, company_id → company, **waid_uuid**, **token_version** INT (0), role (`beta_user`), status BOOL (ativo), med_status, crm, crm_state, specialty, specialty_slug, specialties JSONB, specialty_source, specialty_updated_at, specialty_rqe, crm_verified_at, profissao, crm_status, cadastro_externo_id, cfm_payload JSONB, enrollment_date, onboarding_complete, legacy_user_id | `email` UNIQUE; `uq_users_waid_uuid` e `uq_users_cadastro_externo_id` (únicos **parciais**, só na migration); `ix_users_specialty_slug`. Mortas: profissao, crm_status, cadastro_externo_id, cfm_payload, legacy_user_id |
+| `users` | email, name, phone_number, company_id → company, **waid_uuid**, **token_version** INT (0), role (`beta_user`), status BOOL (ativo), med_status, crm, crm_state, specialty, specialty_slug, specialties JSONB, specialty_source, specialty_updated_at, specialty_rqe, crm_verified_at, waid_grupos JSONB, canal_entrada, profissao, crm_status, cadastro_externo_id, cfm_payload JSONB, enrollment_date, onboarding_complete, legacy_user_id | `email` UNIQUE; `uq_users_waid_uuid` e `uq_users_cadastro_externo_id` (únicos **parciais**, só na migration); `ix_users_specialty_slug`. Mortas: profissao, crm_status, cadastro_externo_id, cfm_payload, legacy_user_id |
 | `user_preferences` | user_id → users (UNIQUE, 1:1), selected_models, ui_settings, notification_prefs (JSONB) | |
 | `user_weekly_usage` | user_id → users **CASCADE** (UNIQUE), week_start, total_cost_usd NUMERIC(10,6) | alvo do `ON CONFLICT` de `record_cost` |
 | `folders` | user_id → users, name, **folder_kind** (`clinical`/`general`), **clinical_context** TEXT | `ck_folders_folder_kind` (NOT VALID); `ix_folders_user_created_at` |
@@ -903,6 +921,9 @@ sem regra explícita, a FK é **NO ACTION**.
 | `message_embeddings` | interaction_id, conversation_id, user_id (todas **CASCADE**), role, content, embedding VECTOR(1536) | `(user_id, conversation_id)` — é a garantia de isolamento; **sem índice vetorial**, de propósito |
 | `file_extractions` | user_id → users **CASCADE**, interaction_id → interactions **SET NULL**, file_name, file_type, extracted_text, image_base64 (expurgada em 30 dias), image_media_type | |
 | `invite_tokens` | token UUID, email, created_by → users, expires_at, used | `token` UNIQUE |
+| `membros_waid` | **waid_uuid** (PK), waid_id, email, nome, grupos JSONB, canal_entrada, profissao, entrou_em, tem_acesso, sincronizado_em | Cópia da Waid (agendador do §3.3); sem FK para `users` — tem membro sem conta no app |
+| `emails_fora_do_painel` | **email** (PK, minúsculo por CHECK), motivo, criado_em | Equipe com e-mail pessoal, fora das views do `gerencial` (migration 020) |
+| `custos_ia` | origem, modelo, tokens_in, tokens_out, cache_leitura, cache_escrita, custo_usd NUMERIC(12,6), user_id → users **SET NULL**, criado_em | `ix_custos_ia_criado_em`. Uma linha por chamada paga a modelo, de qualquer origem (`app/services/custo_ia.py`) |
 
 ### 10.2 Dicionário — demais schemas
 
@@ -1003,8 +1024,11 @@ erDiagram
 ### 10.4 Migrations
 
 Cadeia linear em `alembic/versions/`. `alembic/versions_legacy/` é arquivo morto.
-**Produção deve estar em `015_otp_code_hmac`** — conferir com
-`SELECT version_num FROM alembic_version;` antes de qualquer subida.
+**Produção deve estar em `023_custos_ia`** — conferir com
+`SELECT version_num FROM alembic_version;` antes de qualquer subida, ou em
+`/api/v1/health/ready`, que responde `schema: desatualizado` quando o banco está atrás da
+imagem (C4). `tests/test_documentacao_em_dia.py` reprova se esta frase ou a tabela abaixo
+ficarem para trás do head.
 
 | Revisão | O que faz |
 |---|---|
@@ -1025,6 +1049,14 @@ Cadeia linear em `alembic/versions/`. `alembic/versions_legacy/` é arquivo mort
 | `013_consent_anonimizavel` | `consent_logs.user_id` nullable — `DELETE /auth/me` falhava para todo usuário com onboarding |
 | `014_token_version` | `users.token_version` NOT NULL default 0 — logout real. **Sem ela, toda rota autenticada dá 500** |
 | `015_otp_code_hmac` | `otp_codes.code` VARCHAR(6) → (64), guarda HMAC; invalida códigos pendentes. **Sem ela, pedir código dá 500** |
+| `016_schema_gerencial` | Schema `gerencial` com as views do painel e o role `gerencial_leitura`, que não lê as tabelas do app |
+| `017_gerencial_sem_contas_teste` | Contas com `role = 'test'` saem de todas as views, custo inclusive |
+| `018_canal_e_acesso` | `users.waid_grupos` e `users.canal_entrada`; tabela `membros_waid`; views de acesso × uso |
+| `019_prevent_conta_como_uso` | Quem conta como usuário (grupos da Waid), por qual porta entrou, e a PREVENT como uso |
+| `020_emails_fora_do_painel` | Tabela `emails_fora_do_painel`: equipe com e-mail pessoal fora das views |
+| `021_interno_atividade` | Schema `interno` e a view `interno.atividade` (com texto clínico; fora do alcance do Metabase) |
+| `022_gerencial_uso_sincronizacao` | `gerencial.uso` (um evento por linha, com as marcas `conta` e `equipe`) e `gerencial.sincronizacao` (idade da cópia da Waid) |
+| `023_custos_ia` | Tabela `custos_ia` e view `gerencial.custo_ia`: todo gasto com modelo, com o histórico de `interactions.token_cost_usd` antes dela |
 
 As migrations são escritas para rodar **antes** do código novo e serem compatíveis com o
 antigo: a ordem de subida é **backup → migrations → código**, e reverter é reverter
@@ -1036,7 +1068,7 @@ código, nunca `downgrade` em produção.
 |---|---|---|
 | `interactions.status` | `completed`, `pending_clarification`, `resolved`, **`em_andamento`** | `orquestrador_stream_service.STATUS_EM_ANDAMENTO`; o histórico lê só `completed`. **Não existe "interrompida"** (item 66) |
 | `interactions.mode` | os 10 modos do §5.1 | `orquestrador_modes.VALID_MODES` |
-| `users.role` | `beta_user` (padrão, com teto), `admin` | `usage_service.BETA_ROLE` |
+| `users.role` | `beta_user` (padrão, com teto), `admin`, `test` (equipe: usa o produto sem o teto semanal e fica fora do painel; marcada à mão, ver `docs/dashboard-gerencial.md`) | `usage_service.BETA_ROLE`; `test` só existe no SQL das views (migration 017) |
 | `users.specialty_source` | `declarado` < `waid_grupo` < `cfm` < `cadastro` < `admin` | `medicina/identidade.py` |
 | `users.med_status` | `graduando`, `generalista`, `residente`, `especialista` | `schemas/auth.py` |
 | `folders.folder_kind` | `clinical`, `general` | CHECK + `Literal` na API |
@@ -1069,7 +1101,7 @@ variável obsoleta ali derruba o startup. Variável obsoleta **no painel** é ig
 
 | Variável | Padrão | Produção |
 |---|---|---|
-| `APP_ENV` | **sem padrão** (`development`/`staging`/`production`) | obrigatória; decide todo o endurecimento |
+| `APP_ENV` | **sem padrão** (`development`/`staging`/`production`) | obrigatória; decide todo o endurecimento (ver `staging` abaixo) |
 | `DATABASE_URL`, `JWT_SECRET_KEY` | — | obrigatórias (a chave JWT também é a chave do HMAC do OTP) |
 | `JWT_ALGORITHM` / `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | HS256 / 60 | |
 | `SESSION_MAX_AGE_HOURS` | 24 | teto da sessão desde o login |
@@ -1084,6 +1116,7 @@ variável obsoleta ali derruba o startup. Variável obsoleta **no painel** é ig
 | `LANDING_PAGES_ORIGINS` | `["http://localhost:5175"]` | aceita JSON, CSV ou URL única (`NoDecode`) |
 | `COOKIE_DOMAIN` | None | sem valor útil no Railway (Public Suffix List) |
 | `ALLOW_PUBLIC_REGISTRATION` / `INVITE_TOKEN_EXPIRE_HOURS` / `OTP_EXPIRE_MINUTES` | false / 72 / 10 | |
+| `AGENDADORES_ATIVOS` | não definida (segue o `APP_ENV`: só produção liga) | `true`/`false` força; ver §3.3 |
 | `REDIS_URL` | redis://localhost:6379/0 | **precisa existir**: contador do rate limit e readiness |
 | `SEMANTIC_CACHE_ENABLED` | false | §6.4 |
 | `INTERCOM_IDENTITY_SECRET` | "" | HMAC do `user_hash` |
@@ -1100,6 +1133,14 @@ variável obsoleta ali derruba o startup. Variável obsoleta **no painel** é ig
 JWT, banco e SendGrid não vazios; sal do DEA se o DEA estiver ligado; validação da
 Curseduca ligada e configurada. Sem ela, `/auth/embed/token` confiaria só no `Origin`,
 que é forjável.
+
+**`staging` hoje se comporta como `development`.** Tudo que endurece depende de
+`settings.is_production`, que só é verdadeiro com `production`. Em `staging`, portanto:
+`/docs` e `/redoc` abertos; cookie sem `Secure` e com `SameSite=lax`; rate limit em
+memória, por worker, e não no Redis; sem HSTS; log em texto; sem a validação fail-closed
+acima nem o alarme de configuração perigosa (C5); origens `localhost`/`127.0.0.1` aceitas
+no CORS; agendadores desligados, salvo `AGENDADORES_ATIVOS=true`. Se staging deve imitar
+produção é a **Q8** do `docs/plano-correcoes-2.md`, em aberto.
 
 Fora do `Settings`: `WEB_CONCURRENCY` (workers, padrão 2) e
 `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` (painel; deve ser 90).
@@ -1161,8 +1202,8 @@ O push na `main` **dispara o deploy de todos os serviços**. Roteiro completo em
 
 | Parte | Tamanho | Runner |
 |---|---|---|
-| Backend | 107 arquivos, ~1600 testes, **83% de cobertura** (linhas 86%, ramos 71%) | pytest + pytest-asyncio |
-| frontend-app | 45 arquivos, ~364 testes | Vitest + Testing Library + jsdom |
+| Backend | 121 arquivos, ~2.000 testes (2026-12-22); cobertura medida em setembro: **83%** (linhas 86%, ramos 71%) | pytest + pytest-asyncio |
+| frontend-app | 58 arquivos, ~470 testes | Vitest + Testing Library + jsdom |
 | dea-app | 2 arquivos, ~34 testes (lógica pura) | Vitest |
 | calculadoras-app | 1 E2E Playwright (~20 casos) contra backend real | Playwright |
 | noticias-app, LPs, `shared/` | **sem suíte própria** (`shared/` é testado de dentro do frontend-app) | — |

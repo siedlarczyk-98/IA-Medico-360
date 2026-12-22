@@ -1,5 +1,10 @@
 # Pitacos do Fable — Médico 360: relatório da varredura e plano de implementação
 
+> **HISTÓRICO — não é mais a lista do que falta.** Varredura de 2026-09-18, executada até a fase 7 (ver `docs/debitos.md`). O que está aberto hoje
+> está em `docs/pendencias.md` (resumo no topo) e, com detalhe, em
+> `docs/plano-correcoes-2.md`. Mantido como registro: código, testes e outros
+> documentos citam os itens daqui pelo número.
+
 Data: 2026-09-18. Cópia em Markdown do documento
 https://claude.ai/code/artifact/0ae33dee-6f53-4d0c-bf2b-93756240aa8d
 
