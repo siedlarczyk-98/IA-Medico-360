@@ -79,6 +79,14 @@ INTERVALO_SEGUNDOS = 60
 # na primeira tentativa, o boot inteiro.
 TIMEOUT_SEGUNDOS = 10
 
+# Quanto `parar()` espera a ida ao banco em curso terminar antes de cancelá-la.
+# Cancelar no meio do fechamento de uma conexão não perde nada (o asyncpg aborta
+# a conexão e o lock vai junto), mas o SQLAlchemy registra como erro e o Sentry
+# alarma — foi o que aconteceu com dois deploys seguidos em 2026-12-22. Cobre uma
+# tentativa inteira (`TIMEOUT_SEGUNDOS`) mais o fechamento, e cabe com folga nos
+# 90 s de desligamento do deploy.
+ESPERA_AO_PARAR_SEGUNDOS = 2 * TIMEOUT_SEGUNDOS
+
 
 def chave_do_lock(nome: str) -> int:
     """Nome → inteiro de 64 bits com sinal, que é o que o Postgres aceita."""
@@ -123,6 +131,7 @@ class Lideranca:
         self._engine: AsyncEngine | None = None
         self._conexao: AsyncConnection | None = None
         self._tarefa: asyncio.Task | None = None
+        self._parando = asyncio.Event()
         # Para logar só as MUDANÇAS de estado: um "não sou o líder" a cada minuto,
         # pela vida inteira do processo, enterraria o log.
         self._ultimo_aviso: str | None = None
@@ -139,16 +148,26 @@ class Lideranca:
 
     async def parar(self) -> None:
         if self._tarefa is not None and not self._tarefa.done():
-            self._tarefa.cancel()
+            # Pede para sair em vez de cancelar: a tarefa termina a ida ao banco
+            # em curso e sai no próximo ponto seguro. Só cancela se passar do teto.
+            self._parando.set()
             try:
-                await self._tarefa
-            except asyncio.CancelledError:
-                pass
+                await asyncio.wait_for(asyncio.shield(self._tarefa), ESPERA_AO_PARAR_SEGUNDOS)
+            except TimeoutError:
+                self._tarefa.cancel()
+                try:
+                    await self._tarefa
+                except asyncio.CancelledError:
+                    pass
         await self._abdicar()
 
     async def _laco(self) -> None:
         while True:
-            await asyncio.sleep(self._intervalo)
+            try:
+                await asyncio.wait_for(self._parando.wait(), self._intervalo)
+                return
+            except TimeoutError:
+                pass
             try:
                 if self.sou_lider:
                     await self._conferir()

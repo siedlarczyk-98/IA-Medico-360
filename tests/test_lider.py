@@ -228,3 +228,70 @@ async def test_o_lock_e_visivel_no_postgres(db):
         await lideranca.parar()
 
     assert achados >= 1
+
+
+# ── desligamento no meio de uma ida ao banco ─────────────────────────────────
+#
+# 2026-12-22: dois merges com 49 s de diferença, dois deploys, e o container do
+# primeiro desligado logo depois de subir. O `parar()` cancelava a tarefa no meio
+# do fechamento de uma conexão; o SQLAlchemy registrou "Exception closing
+# connection" (CancelledError) e o Sentry abriu um alerta. Nada se perdeu — o
+# asyncpg aborta a conexão e o lock vai junto —, mas alarme falso ensina a
+# ignorar o Sentry. Agora `parar()` pede para a tarefa sair e espera a ida ao
+# banco em curso terminar; só cancela se ela passar do teto.
+
+
+def _tentativa_lenta(lideranca: Lideranca, segundos: float) -> dict:
+    """Troca `_pegar_lock` por uma versão que demora, e conta o que aconteceu."""
+    original = lideranca._pegar_lock
+    estado = {"comecou": False, "terminou": False, "cancelada": False}
+
+    async def _devagar():
+        estado["comecou"] = True
+        try:
+            await asyncio.sleep(segundos)
+            await original()
+        except asyncio.CancelledError:
+            estado["cancelada"] = True
+            raise
+        estado["terminou"] = True
+
+    lideranca._pegar_lock = _devagar
+    return estado
+
+
+async def test_parar_espera_a_ida_ao_banco_em_curso():
+    lider_ag = Agendadores()
+    dono = _lideranca("teste-parar-no-meio", lider_ag)
+    seguidor = _lideranca("teste-parar-no-meio", Agendadores())
+    await dono.iniciar()
+    await seguidor.iniciar()
+    try:
+        estado = _tentativa_lenta(seguidor, 0.2)
+        assert await _esperar(lambda: estado["comecou"])
+
+        await seguidor.parar()
+
+        assert estado["terminou"] and not estado["cancelada"], estado
+        assert not seguidor.sou_lider
+        assert dono.sou_lider and lider_ag.rodando
+    finally:
+        await dono.parar()
+
+
+async def test_ida_ao_banco_travada_nao_segura_o_desligamento(monkeypatch):
+    """O teto existe: um banco pendurado não pode segurar o deploy."""
+    monkeypatch.setattr(lider, "ESPERA_AO_PARAR_SEGUNDOS", 0.2)
+    lideranca = _lideranca("teste-parar-travado", Agendadores())
+    await lideranca.iniciar()
+    estado = _tentativa_lenta(lideranca, 30)
+    if lideranca.sou_lider:
+        # Já é líder: o laço vai conferir, não tentar. Força a tentativa.
+        await lideranca._abdicar()
+    assert await _esperar(lambda: estado["comecou"])
+
+    inicio = asyncio.get_running_loop().time()
+    await lideranca.parar()
+
+    assert asyncio.get_running_loop().time() - inicio < 2
+    assert estado["cancelada"]
