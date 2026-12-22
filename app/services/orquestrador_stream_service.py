@@ -44,6 +44,7 @@ from app.services.orquestrador_modes import (
     MODE_TEMPERATURE_MAP,
     PHARMA_MODES,
 )
+from app.services.orquestrador_pharma import AtendimentoFarmacia
 from app.services.orquestrador_shared import (
     MENSAGEM_PRECISA_REFINAR,
     check_clarification,
@@ -302,9 +303,9 @@ class OrquestradorStreamService:
                     # Os modos de farmácia eram RECUSADOS aqui ("unsupported_mode")
                     # e o frontend refazia a pergunta inteira em `/query`: DLP,
                     # triagem e extração de medicamento pagos DUAS vezes, no
-                    # segundo modo mais usado do produto. Agora o stream atende —
-                    # com os mesmos handlers do `/query`, para os dois caminhos não
-                    # divergirem — e o texto sai num evento só, porque a base
+                    # segundo modo mais usado do produto. Agora o stream atende
+                    # (`orquestrador_pharma`; o `/query` foi aposentado no C32)
+                    # e o texto sai num evento só, porque a base
                     # responde de uma vez. Todo o resto (custo, auditoria,
                     # `text_done`, `done`) é o pipeline normal, abaixo.
                     await db.commit()  # mesma regra: sem conexão presa durante a espera
@@ -656,27 +657,18 @@ class OrquestradorStreamService:
                 yield _sse("error", {"message": "Erro interno. Tente novamente."})
 
     async def _responder_pharma(self, db, mode: str, prompt: str, interaction_id) -> dict:
-        """Atende PHARMA_CHECK / BULA / RECEITA / GENERICO com os handlers do `/query`.
+        """Atende PHARMA_CHECK / BULA / RECEITA / GENERICO (`orquestrador_pharma`).
 
-        Importado aqui dentro para não criar ciclo entre os dois serviços. Devolve o
-        mesmo dicionário dos handlers: `text`, `model_id` (`"pharmadb"` quando veio
-        da base, o id do modelo quando caiu para o aviso de indisponibilidade) e
-        `is_fallback`.
+        Devolve `text`, `model_id` (`"pharmadb"` quando veio da base, o id do
+        modelo quando caiu para o aviso de indisponibilidade) e `is_fallback`.
         """
-        from app.services.orquestrador_service import PHARMA_MODE_CONFIG, OrquestradorService
-
-        servico = OrquestradorService(
+        atendimento = AtendimentoFarmacia(
             db=db,
             user_id=self.user_id,
-            company_id=self.company_id,
             user_specialty=self.user_specialty,
             user_med_status=self.user_med_status,
         )
-        if mode == "PHARMA_CHECK":
-            return await servico._handle_pharma_check(prompt, interaction_id)
-        if mode in PHARMA_MODE_CONFIG:
-            return await servico._handle_pharma(prompt, mode)
-        raise ValueError(f"modo de farmácia sem handler: {mode}")
+        return await atendimento.responder(mode, prompt, interaction_id)
 
     async def _fallback_complete(
         self,
