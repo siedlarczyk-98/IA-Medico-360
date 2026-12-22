@@ -1,0 +1,10 @@
+{"id": "c01", "texto": "A conduta segue a Diretriz Brasileira de Insuficiência Cardíaca Crônica e Aguda de 2018. Os iSGLT2 reduziram internação (McMurray et al. NEJM 2019).", "esperadas": [["diretriz", "insuficiencia cardiaca", "2018"], ["mcmurray", "2019"]], "nao_esperadas": []}
+{"id": "c02", "texto": "Segundo as diretrizes da Surviving Sepsis Campaign 2021, iniciar antibiótico na primeira hora.", "esperadas": [["surviving sepsis", "2021"]], "nao_esperadas": []}
+{"id": "c03", "texto": "Estudos mostram que a atividade física faz bem ao coração. Muitos especialistas concordam.", "esperadas": [], "nao_esperadas": [["estudos"]]}
+{"id": "c04", "texto": "Para encefalite autoimune, usar os critérios de Graus et al. (Lancet Neurol 2016).", "esperadas": [["graus", "2016"]], "nao_esperadas": []}
+{"id": "c05", "texto": "A meta pressórica abaixo de 130/80 vem da diretriz AHA/ACC de 2017 e foi reforçada pelo SPRINT (Wright et al. NEJM 2015).", "esperadas": [["aha", "acc", "2017"], ["wright", "2015"]], "nao_esperadas": []}
+{"id": "c06", "texto": "O rastreamento com mamografia bienal dos 50 aos 69 anos é recomendação do Ministério da Saúde.", "esperadas": [["ministerio da saude"]], "nao_esperadas": []}
+{"id": "c07", "texto": "Referências:\n1. GINA 2024 — Global Strategy for Asthma Management and Prevention.\n2. Diretriz da SBPT para manejo da asma 2020.", "esperadas": [["gina", "2024"], ["sbpt", "2020"]], "nao_esperadas": []}
+{"id": "c08", "texto": "A dapagliflozina reduz progressão da DRC (Heerspink et al. NEJM 2020), conforme incorporado no KDIGO 2024.", "esperadas": [["heerspink", "2020"], ["kdigo", "2024"]], "nao_esperadas": []}
+{"id": "c09", "texto": "Paciente estável, manter conduta. Reavaliar em 48 horas.", "esperadas": [], "nao_esperadas": []}
+{"id": "c10", "texto": "A diretriz ESC 2023 de síndromes coronarianas agudas recomenda estratégia invasiva precoce no NSTEMI de alto risco.", "esperadas": [["esc", "2023"]], "nao_esperadas": []}

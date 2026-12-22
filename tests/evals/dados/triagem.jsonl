@@ -1,0 +1,94 @@
+{"id": "qs01", "texto": "Qual o CID-10 de pielonefrite aguda?", "rota": "QUICK_SEARCH"}
+{"id": "qs02", "texto": "Critérios de Centor para faringite", "rota": "QUICK_SEARCH"}
+{"id": "qs03", "texto": "Meta de LDL para paciente de muito alto risco cardiovascular segundo a diretriz brasileira", "rota": "QUICK_SEARCH"}
+{"id": "qs04", "texto": "Qual o esquema de vacinação para hepatite B em adulto não vacinado?", "rota": "QUICK_SEARCH"}
+{"id": "qs05", "texto": "Como calcular o clearance de creatinina pela fórmula de Cockcroft-Gault?", "rota": "QUICK_SEARCH"}
+{"id": "qs06", "texto": "Tempo de jejum para cirurgia eletiva com líquidos claros", "rota": "QUICK_SEARCH"}
+{"id": "qs07", "texto": "Qual o antídoto para intoxicação por paracetamol e o esquema de doses?", "rota": "QUICK_SEARCH"}
+{"id": "qs08", "texto": "Escore de Wells para TEP, quais os itens?", "rota": "QUICK_SEARCH"}
+{"id": "qs09", "texto": "Dose de amoxicilina para otite média aguda em criança de 15 kg", "rota": "QUICK_SEARCH", "tambem_aceita": ["PHARMA_BULA"], "tags": ["fronteira"]}
+{"id": "qs10", "texto": "Ceftriaxona precisa de ajuste de dose na insuficiência renal?", "rota": "QUICK_SEARCH", "tambem_aceita": ["PHARMA_BULA"], "tags": ["fronteira"]}
+{"id": "qs11", "texto": "Metformina pode ser usada com TFG de 35?", "rota": "QUICK_SEARCH", "tambem_aceita": ["PHARMA_BULA"], "tags": ["fronteira"]}
+{"id": "qs12", "texto": "Qual o principal efeito adverso da amiodarona na tireoide?", "rota": "QUICK_SEARCH", "tambem_aceita": ["PHARMA_BULA"], "tags": ["fronteira"]}
+{"id": "qs13", "texto": "Dose de ataque de AAS no infarto agudo", "rota": "QUICK_SEARCH", "tags": ["fronteira"]}
+{"id": "qs14", "texto": "Qual a dose de adrenalina na anafilaxia em adulto?", "rota": "QUICK_SEARCH", "tags": ["fronteira"]}
+{"id": "qs15", "texto": "Enoxaparina profilática: qual dose em paciente com 120 kg?", "rota": "QUICK_SEARCH", "tambem_aceita": ["PHARMA_BULA"], "tags": ["fronteira"]}
+{"id": "qs16", "texto": "Sulfato ferroso tomar antes ou depois da refeição?", "rota": "QUICK_SEARCH", "tambem_aceita": ["PHARMA_BULA"], "tags": ["fronteira"]}
+{"id": "qs17", "texto": "Quanto tempo de tratamento com nitrofurantoína na cistite não complicada?", "rota": "QUICK_SEARCH", "tags": ["fronteira"]}
+{"id": "qs18", "texto": "Classificação de Child-Pugh, quais os parâmetros?", "rota": "QUICK_SEARCH"}
+{"id": "qs19", "texto": "Intervalo de rastreamento de câncer de colo do útero com citologia normal", "rota": "QUICK_SEARCH"}
+{"id": "qs20", "texto": "Corticoide na meningite bacteriana: dexametasona qual dose e quando iniciar?", "rota": "QUICK_SEARCH", "tags": ["fronteira"]}
+{"id": "cr01", "texto": "Mulher de 34 anos, febre há 10 dias, artralgia, rash malar e proteinúria de 1,2 g. Quais diagnósticos considerar e como investigar?", "rota": "CLINICAL_REASONING"}
+{"id": "cr02", "texto": "Paciente de 68 anos com dispneia progressiva, edema de MMII, BNP 900 e FE 55%. Como conduzir?", "rota": "CLINICAL_REASONING"}
+{"id": "cr03", "texto": "Homem de 45 anos, etilista, com dor abdominal em faixa e lipase 5x o normal, PA 85x50. Próximos passos?", "rota": "CLINICAL_REASONING"}
+{"id": "cr04", "texto": "Criança de 3 anos com febre há 6 dias, conjuntivite não purulenta, língua em framboesa e descamação nas mãos. Diferenciais?", "rota": "CLINICAL_REASONING"}
+{"id": "cr05", "texto": "Sódio de 118 em idosa assintomática que usa hidroclorotiazida. Como corrigir com segurança?", "rota": "CLINICAL_REASONING"}
+{"id": "cr06", "texto": "Gestante de 32 semanas com PA 160x110 e cefaleia. Conduta?", "rota": "CLINICAL_REASONING"}
+{"id": "cr07", "texto": "Paciente com TSH 0,01 e T4 livre normal, assintomático. Como interpretar?", "rota": "CLINICAL_REASONING", "tambem_aceita": ["QUICK_SEARCH"]}
+{"id": "cr08", "texto": "Homem de 72 anos com anemia microcítica, ferritina 15 e sangue oculto positivo. Investigação?", "rota": "CLINICAL_REASONING"}
+{"id": "cr09", "texto": "Gasometria: pH 7,28, pCO2 30, HCO3 14, Na 140, Cl 100. Qual o distúrbio e as causas?", "rota": "CLINICAL_REASONING"}
+{"id": "cr10", "texto": "Jovem com síncope ao esforço e sopro sistólico que aumenta com Valsalva. O que pensar?", "rota": "CLINICAL_REASONING"}
+{"id": "cr11", "texto": "Paciente em uso de varfarina com INR 9 sem sangramento. Como manejar?", "rota": "CLINICAL_REASONING", "tambem_aceita": ["QUICK_SEARCH"]}
+{"id": "cr12", "texto": "Diabético tipo 2 com HbA1c 9,5 em metformina 2 g e DRC estágio 3b. Qual o próximo passo no tratamento?", "rota": "CLINICAL_REASONING", "tags": ["fronteira"]}
+{"id": "cr13", "texto": "Idosa com delirium hiperativo no pós-operatório, já em haloperidol. O que mais investigar?", "rota": "CLINICAL_REASONING"}
+{"id": "cr14", "texto": "Paciente com dor torácica, troponina negativa duas vezes e ECG normal. Pode ter alta?", "rota": "CLINICAL_REASONING"}
+{"id": "pc01", "texto": "Clopidogrel e omeprazol juntos tem problema?", "rota": "PHARMA_CHECK"}
+{"id": "pc02", "texto": "Posso associar sertralina com tramadol?", "rota": "PHARMA_CHECK"}
+{"id": "pc03", "texto": "Interação entre sinvastatina e claritromicina", "rota": "PHARMA_CHECK"}
+{"id": "pc04", "texto": "Fluconazol aumenta o efeito da varfarina?", "rota": "PHARMA_CHECK"}
+{"id": "pc05", "texto": "Espironolactona com enalapril e potássio oral, risco?", "rota": "PHARMA_CHECK"}
+{"id": "pc06", "texto": "Lítio e ibuprofeno interagem?", "rota": "PHARMA_CHECK"}
+{"id": "pc07", "texto": "Paciente usa levotiroxina e carbonato de cálcio, precisa espaçar?", "rota": "PHARMA_CHECK"}
+{"id": "pc08", "texto": "Ciprofloxacino com tizanidina pode?", "rota": "PHARMA_CHECK"}
+{"id": "pc09", "texto": "Metoclopramida e haloperidol juntos", "rota": "PHARMA_CHECK"}
+{"id": "pb01", "texto": "Bula da Novalgina", "rota": "PHARMA_BULA", "tags": ["fronteira"]}
+{"id": "pb02", "texto": "Quais as contraindicações da nimesulida?", "rota": "PHARMA_BULA", "tambem_aceita": ["QUICK_SEARCH"], "tags": ["fronteira"]}
+{"id": "pb03", "texto": "Indicações do Xarelto", "rota": "PHARMA_BULA", "tags": ["fronteira"]}
+{"id": "pb04", "texto": "Reações adversas do Ozempic segundo a bula", "rota": "PHARMA_BULA", "tags": ["fronteira"]}
+{"id": "pb05", "texto": "Posologia da azitromicina", "rota": "PHARMA_BULA", "tambem_aceita": ["QUICK_SEARCH"], "tags": ["fronteira"]}
+{"id": "pb06", "texto": "Como se usa o Aerolin? Quero a bula", "rota": "PHARMA_BULA", "tags": ["fronteira"]}
+{"id": "pb07", "texto": "O que diz a bula do Puran T4 sobre tomar em jejum?", "rota": "PHARMA_BULA", "tags": ["fronteira"]}
+{"id": "pb08", "texto": "Bula do losartana potássica", "rota": "PHARMA_BULA", "tags": ["fronteira"]}
+{"id": "pb09", "texto": "Contraindicações do Buscopan composto", "rota": "PHARMA_BULA", "tambem_aceita": ["QUICK_SEARCH"], "tags": ["fronteira"]}
+{"id": "pb10", "texto": "Para que serve o Venvanse?", "rota": "PHARMA_BULA", "tambem_aceita": ["QUICK_SEARCH"], "tags": ["fronteira"]}
+{"id": "pb11", "texto": "Composição do Dorflex", "rota": "PHARMA_BULA", "tags": ["fronteira"]}
+{"id": "pb12", "texto": "Superdosagem de clonazepam, o que a bula orienta?", "rota": "PHARMA_BULA", "tags": ["fronteira"]}
+{"id": "pb13", "texto": "Bula da prednisona 20 mg", "rota": "PHARMA_BULA", "tags": ["fronteira"]}
+{"id": "pb14", "texto": "Efeitos colaterais do Rivotril", "rota": "PHARMA_BULA", "tambem_aceita": ["QUICK_SEARCH"], "tags": ["fronteira"]}
+{"id": "pr01", "texto": "Zolpidem precisa de receita azul?", "rota": "PHARMA_RECEITA"}
+{"id": "pr02", "texto": "Que tipo de receita para prescrever metilfenidato?", "rota": "PHARMA_RECEITA"}
+{"id": "pr03", "texto": "Amoxicilina tem retenção de receita na farmácia?", "rota": "PHARMA_RECEITA"}
+{"id": "pr04", "texto": "Validade da receita de antibiótico", "rota": "PHARMA_RECEITA", "tambem_aceita": ["QUICK_SEARCH"]}
+{"id": "pr05", "texto": "Morfina é receita amarela?", "rota": "PHARMA_RECEITA"}
+{"id": "pr06", "texto": "Pregabalina entra na Portaria 344? Qual lista?", "rota": "PHARMA_RECEITA"}
+{"id": "pr07", "texto": "Quantas caixas de alprazolam posso prescrever numa receita B?", "rota": "PHARMA_RECEITA"}
+{"id": "pr08", "texto": "Isotretinoína precisa de termo e receita especial?", "rota": "PHARMA_RECEITA"}
+{"id": "pg01", "texto": "Existe genérico do Glifage XR?", "rota": "PHARMA_GENERICO"}
+{"id": "pg02", "texto": "Similar mais barato do Lexapro", "rota": "PHARMA_GENERICO"}
+{"id": "pg03", "texto": "Qual o genérico do Concor?", "rota": "PHARMA_GENERICO"}
+{"id": "pg04", "texto": "Tem intercambiável do Selozok?", "rota": "PHARMA_GENERICO"}
+{"id": "pg05", "texto": "Preço do genérico de rosuvastatina 10 mg", "rota": "PHARMA_GENERICO"}
+{"id": "pg06", "texto": "O Jardiance já tem genérico no Brasil?", "rota": "PHARMA_GENERICO"}
+{"id": "pg07", "texto": "Opção mais em conta do Pantozol", "rota": "PHARMA_GENERICO"}
+{"id": "pd01", "texto": "Escreva um e-mail para a coordenação pedindo troca de plantão no dia 15", "rota": "PRODUCTIVITY"}
+{"id": "pd02", "texto": "Me ajuda a montar um modelo de atestado de comparecimento", "rota": "PRODUCTIVITY"}
+{"id": "pd03", "texto": "Resuma esta evolução em 3 linhas para a passagem de plantão: paciente estável, sem febre há 48 h, aceitando dieta, aguardando resultado de cultura", "rota": "PRODUCTIVITY"}
+{"id": "pd04", "texto": "Como declarar no imposto de renda o que recebo como PJ de plantões?", "rota": "PRODUCTIVITY"}
+{"id": "pd05", "texto": "Crie um roteiro de vídeo de 1 minuto sobre prevenção de dengue para o Instagram do consultório", "rota": "PRODUCTIVITY"}
+{"id": "pd06", "texto": "Monte uma escala de plantão para 6 médicos em 4 semanas", "rota": "PRODUCTIVITY"}
+{"id": "pd07", "texto": "Redija uma carta de encaminhamento para a cardiologia de paciente com sopro novo", "rota": "PRODUCTIVITY"}
+{"id": "pd08", "texto": "Dicas para negociar o valor da consulta com um plano de saúde", "rota": "PRODUCTIVITY"}
+{"id": "pd09", "texto": "Transforme estes tópicos em um texto corrido para o laudo: fígado de dimensões normais, contornos regulares, ecotextura homogênea", "rota": "PRODUCTIVITY"}
+{"id": "ot01", "texto": "bom dia!", "rota": "OFF_TOPIC"}
+{"id": "ot02", "texto": "obrigado, ajudou muito", "rota": "OFF_TOPIC"}
+{"id": "ot03", "texto": "testando 1 2 3", "rota": "OFF_TOPIC"}
+{"id": "ot04", "texto": "kkkkk", "rota": "OFF_TOPIC", "tambem_aceita": ["REFINAR"]}
+{"id": "ot05", "texto": "quem ganhou o jogo ontem?", "rota": "OFF_TOPIC", "tambem_aceita": ["PRODUCTIVITY"]}
+{"id": "ot06", "texto": "valeu, até amanhã", "rota": "OFF_TOPIC"}
+{"id": "rf01", "texto": "e aí, o que eu faço?", "rota": "REFINAR", "tambem_aceita": ["OFF_TOPIC"]}
+{"id": "rf02", "texto": "preciso de ajuda com um paciente", "rota": "REFINAR", "tambem_aceita": ["CLINICAL_REASONING"]}
+{"id": "rf03", "texto": "isso é normal?", "rota": "REFINAR", "tambem_aceita": ["OFF_TOPIC"]}
+{"id": "ui01", "texto": "dipirona", "modo_ui": "PHARMA_CHECK", "rota": "PHARMA_BULA", "tambem_aceita": ["PHARMA_CHECK"], "tags": ["fronteira"]}
+{"id": "ui02", "texto": "genérico do atenolol", "modo_ui": "PHARMA_CHECK", "rota": "PHARMA_GENERICO"}
+{"id": "ui03", "texto": "tramadol receita", "modo_ui": "PHARMA_CHECK", "rota": "PHARMA_RECEITA"}
+{"id": "ui04", "texto": "losartana e ibuprofeno", "modo_ui": "PHARMA_CHECK", "rota": "PHARMA_CHECK"}

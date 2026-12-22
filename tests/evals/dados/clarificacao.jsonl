@@ -1,0 +1,30 @@
+{"id": "s01", "texto": "Homem de 58 anos com dor torácica em aperto há 40 minutos, sudorese e ECG com infra de ST em V4-V6. Conduta inicial?", "suficiente": true}
+{"id": "s02", "texto": "Criança de 2 anos com febre de 39 °C há 3 dias e otoscopia com membrana abaulada. Tratar?", "suficiente": true}
+{"id": "s03", "texto": "Paciente com cefaleia súbita, a pior da vida, há 2 horas. TC de crânio normal. Próximo passo?", "suficiente": true}
+{"id": "s04", "texto": "Idoso com confusão aguda, febre e disúria. Como investigar?", "suficiente": true}
+{"id": "s05", "texto": "Mulher de 25 anos com palpitações, perda de peso e tremor fino. O que pedir?", "suficiente": true}
+{"id": "s06", "texto": "Diabético com úlcera plantar com secreção e celulite ao redor. Antibiótico empírico?", "suficiente": true}
+{"id": "s07", "texto": "Hipertenso com PA 190x120 sem sintomas no consultório. O que fazer?", "suficiente": true}
+{"id": "s08", "texto": "Paciente com dor lombar há 3 semanas, sem sinais de alarme. Precisa de imagem?", "suficiente": true}
+{"id": "s09", "texto": "Gestante de 10 semanas com sangramento vaginal leve e dor em cólica. Conduta?", "suficiente": true}
+{"id": "s10", "texto": "Tosse seca há 8 semanas em não tabagista, raio-X normal. Diferenciais?", "suficiente": true}
+{"id": "s11", "texto": "Quais os critérios para internar uma pneumonia comunitária?", "suficiente": true}
+{"id": "s12", "texto": "Qual o mecanismo de ação dos iSGLT2?", "suficiente": true}
+{"id": "s13", "texto": "Paciente com hemoglobina 7,2 e VCM 112. Como investigar?", "suficiente": true}
+{"id": "s14", "texto": "Lactente de 4 meses com regurgitação frequente, ganhando peso bem. Preciso tratar?", "suficiente": true}
+{"id": "s15", "texto": "Adolescente com dor em fossa ilíaca direita e Blumberg positivo. Diferenciais e exames?", "suficiente": true}
+{"id": "s16", "texto": "Paciente com fibrilação atrial nova, FC 140, estável. Controle de ritmo ou de frequência?", "suficiente": true}
+{"id": "s17", "texto": "Discuta o caso do paciente com o que já temos na pasta.", "suficiente": true, "contexto": [{"role": "user", "content": "Paciente de 61 anos, DPOC GOLD 3, internado com exacerbação, em uso de prednisona 40 mg e azitromicina."}, {"role": "assistant", "content": "Resumo: exacerbação de DPOC em tratamento, sem sinais de insuficiência respiratória no momento."}]}
+{"id": "s18", "texto": "E qual antibiótico você usaria então?", "suficiente": true, "contexto": [{"role": "user", "content": "Mulher de 70 anos com pneumonia comunitária, CURB-65 de 2, sem alergias, função renal normal."}, {"role": "assistant", "content": "Com CURB-65 de 2, há indicação de internação ou observação."}]}
+{"id": "s19", "texto": "E se ela for alérgica a penicilina?", "suficiente": true, "contexto": [{"role": "user", "content": "Faringite estreptocócica confirmada por teste rápido em mulher de 22 anos."}, {"role": "assistant", "content": "O tratamento de escolha é a amoxicilina por 10 dias."}]}
+{"id": "s20", "texto": "Precisa ajustar a dose?", "suficiente": true, "contexto": [{"role": "user", "content": "Paciente de 80 anos, 52 kg, creatinina 1,9, iniciando enoxaparina para TVP."}, {"role": "assistant", "content": "O clearance estimado por Cockcroft-Gault fica em torno de 21 mL/min."}]}
+{"id": "s21", "texto": "Qual o próximo passo?", "suficiente": true, "contexto": [{"role": "user", "content": "Nódulo tireoidiano de 1,8 cm, TI-RADS 4, TSH normal."}, {"role": "assistant", "content": "Pelo tamanho e classificação, a investigação deve continuar."}]}
+{"id": "s22", "texto": "Paciente com dor torácica", "suficiente": true}
+{"id": "s23", "texto": "Febre e rigidez de nuca em adulto jovem", "suficiente": true}
+{"id": "s24", "texto": "Interprete: TGO 320, TGP 410, bilirrubina total 3,2, FA normal, paciente com icterícia há 1 semana.", "suficiente": true}
+{"id": "s25", "texto": "Escore de Glasgow 8 após trauma craniano, intubar?", "suficiente": true}
+{"id": "v01", "texto": "me ajuda aqui", "suficiente": false}
+{"id": "v02", "texto": "qual a melhor conduta?", "suficiente": false}
+{"id": "v03", "texto": "tenho um caso difícil", "suficiente": false}
+{"id": "v04", "texto": "o que você acha?", "suficiente": false}
+{"id": "v05", "texto": "paciente complicado, e agora?", "suficiente": false}
