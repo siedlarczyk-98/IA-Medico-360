@@ -11,6 +11,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { getConversation } from '../api/conversations';
+import { ErroDeApi } from '../api/erros';
 import { streamQuery, type Message, type StreamEvent } from '../api/orquestrador';
 import { makeQueryClient, streamComEsperaAntesDoDone, streamEmLote, tokensEDone, tokensTextDoneEDone } from '../test/utils';
 import { useChatController } from './useChatController';
@@ -138,5 +139,112 @@ describe('useChatController', () => {
     expect(result.current.handleNew).toBe(antes.handleNew);
     expect(result.current.handleSelectConversation).toBe(antes.handleSelectConversation);
     expect(result.current.handleStop).toBe(antes.handleStop);
+  });
+});
+
+describe('cache de conversa ao alternar (C47)', () => {
+  const conversa = (id: string, conteudos: string[]) => ({
+    id, title: id, feature: 'ORQUESTRADOR', folder_name: id === 'A' ? 'Pasta A' : null,
+    messages: conteudos.map((content, i) => ({ role: i % 2 === 0 ? 'user' : 'assistant', content })),
+  }) as never;
+
+  /** getConversation que só responde quando o teste mandar. */
+  function respostaPendente() {
+    let liberar!: (valor: unknown) => void;
+    let falhar!: (erro: unknown) => void;
+    const promessa = new Promise((ok, erro) => { liberar = ok; falhar = erro; });
+    return { promessa: promessa as never, liberar, falhar };
+  }
+
+  async function abrirAeDepoisB(result: { current: ReturnType<typeof useChatController> }) {
+    getConversationMock
+      .mockResolvedValueOnce(conversa('A', ['pergunta A', 'resposta A']))
+      .mockResolvedValueOnce(conversa('B', ['pergunta B']));
+    await act(async () => { await result.current.handleSelectConversation('A'); });
+    await act(async () => { await result.current.handleSelectConversation('B'); });
+    expect(result.current.messages.map(m => m.content)).toEqual(['pergunta B']);
+  }
+
+  it('reabrir uma conversa já vista mostra as mensagens na hora, sem esperar a rede', async () => {
+    const { result } = montar();
+    await abrirAeDepoisB(result);
+
+    const pendente = respostaPendente();
+    getConversationMock.mockReturnValueOnce(pendente.promessa);
+    act(() => { void result.current.handleSelectConversation('A'); });
+
+    expect(result.current.messages.map(m => m.content)).toEqual(['pergunta A', 'resposta A']);
+    expect(result.current.carregandoConversa).toBe(false);
+    expect(result.current.sendBlocked).toBe(false);
+    expect(result.current.activeFolderName).toBe('Pasta A');
+
+    // A rede responde depois, com o que mudou no servidor: a tela atualiza.
+    await act(async () => { pendente.liberar(conversa('A', ['pergunta A', 'resposta A', 'mais uma'])); });
+    expect(result.current.messages.map(m => m.content)).toEqual(['pergunta A', 'resposta A', 'mais uma']);
+  });
+
+  it('pergunta enviada enquanto a conversa revalida NÃO é apagada pela resposta da rede', async () => {
+    streamQueryMock.mockImplementation(() => streamEmLote(tokensEDone(['Nova resposta.'], { conversation_id: 'A' })));
+    const { result } = montar();
+    await abrirAeDepoisB(result);
+
+    const pendente = respostaPendente();
+    getConversationMock.mockReturnValueOnce(pendente.promessa);
+    act(() => { void result.current.handleSelectConversation('A'); });
+    act(() => result.current.sendMessage('nova pergunta'));
+    await waitFor(() => expect(result.current.streaming).toBe(false));
+
+    await act(async () => { pendente.liberar(conversa('A', ['pergunta A', 'resposta A'])); });
+    expect(result.current.messages.map(m => m.content))
+      .toEqual(['pergunta A', 'resposta A', 'nova pergunta', 'Nova resposta.']);
+    expect(streamQueryMock.mock.calls[0][0]).toMatchObject({ conversation_id: 'A' });
+  });
+
+  it('a conversa guarda o que foi conversado nela antes de o médico sair', async () => {
+    streamQueryMock.mockImplementation(() => streamEmLote(tokensEDone(['Nova resposta.'], { conversation_id: 'A' })));
+    getConversationMock.mockResolvedValueOnce(conversa('A', ['pergunta A', 'resposta A']));
+    const { result } = montar();
+    await act(async () => { await result.current.handleSelectConversation('A'); });
+    act(() => result.current.sendMessage('nova pergunta'));
+    await waitFor(() => expect(result.current.streaming).toBe(false));
+
+    getConversationMock.mockResolvedValueOnce(conversa('B', ['pergunta B']));
+    await act(async () => { await result.current.handleSelectConversation('B'); });
+
+    const pendente = respostaPendente();
+    getConversationMock.mockReturnValueOnce(pendente.promessa);
+    act(() => { void result.current.handleSelectConversation('A'); });
+    expect(result.current.messages.map(m => m.content))
+      .toEqual(['pergunta A', 'resposta A', 'nova pergunta', 'Nova resposta.']);
+  });
+
+  it('falha de rede na revalidação mantém a conversa da memória na tela', async () => {
+    const { result } = montar();
+    await abrirAeDepoisB(result);
+
+    const pendente = respostaPendente();
+    getConversationMock.mockReturnValueOnce(pendente.promessa);
+    act(() => { void result.current.handleSelectConversation('A'); });
+    await act(async () => { pendente.falhar(new ErroDeApi(503, 'fora')); });
+
+    expect(result.current.activeConvId).toBe('A');
+    expect(result.current.messages.map(m => m.content)).toEqual(['pergunta A', 'resposta A']);
+  });
+
+  it('conversa que sumiu do servidor (404) sai da memória e a tela volta ao início', async () => {
+    const { result } = montar();
+    await abrirAeDepoisB(result);
+
+    getConversationMock.mockRejectedValueOnce(new ErroDeApi(404, 'nao existe'));
+    await act(async () => { await result.current.handleSelectConversation('A'); });
+    expect(result.current.activeConvId).toBeUndefined();
+    expect(result.current.messages).toEqual([]);
+
+    // E a próxima abertura não mostra mais a cópia velha.
+    const pendente = respostaPendente();
+    getConversationMock.mockReturnValueOnce(pendente.promessa);
+    act(() => { void result.current.handleSelectConversation('A'); });
+    expect(result.current.carregandoConversa).toBe(true);
+    expect(result.current.messages).toEqual([]);
   });
 });

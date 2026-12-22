@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { instalarMatchMedia } from './viewport';
 import { reiniciarRascunho } from '../chat/rascunho';
@@ -11,6 +11,13 @@ import { reiniciarCamadas } from '../shell/mobile/camadas';
 // TypeError que nada tem a ver com o que ele verifica.
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.scrollTo = vi.fn();
+
+// As duas cascas são `lazy` no App (C47). Na primeira renderização de cada
+// arquivo o código da casca ainda é transformado pelo Vite, e com a suíte em
+// paralelo isso passava do 1 s padrão do `findBy`/`waitFor` — o teste falhava
+// pela máquina, não pelo app. Carregar as cascas aqui não serve: chegaria antes
+// dos `vi.mock` de cada arquivo e furaria os mocks.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom nao reseta entre arquivos de teste. localStorage carrega preferencia de
 // modo e de sidebar (ver MODE_PREFERENCE_KEY / 'sidebarCollapsed'), entao sem a

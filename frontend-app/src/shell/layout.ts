@@ -163,6 +163,11 @@ export function aplicarLayoutAgora(): void {
 
 reiniciarLayout();
 
+/** A casca que vai aparecer agora, fora do React (para pré-carregar o código dela). */
+export function layoutAtual(): Layout {
+  return efetivo();
+}
+
 // ── Hooks ─────────────────────────────────────────────────────────────────
 
 export function useLayout(): Layout {

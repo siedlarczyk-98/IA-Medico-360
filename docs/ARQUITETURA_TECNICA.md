@@ -822,12 +822,14 @@ Testing Library (45 arquivos, ~364 testes).
 src/
 ├── App.tsx            rotas /cadastro /login /invite /onboarding /embed-auth /diagnostico-embed /;
 │                      RequireAuth; OnboardingGate "bloquear"; MainApp com useChatController ACIMA da casca
-├── chat/              useChatController (estado + stream, sem UI), useComposer (campo, anexos,
+├── chat/              useChatController (estado + stream, sem UI; memória das últimas 20 conversas,
+│                      mostra na hora e revalida), useComposer (campo, anexos,
 │                      consentimento de imagem), rascunho (store de módulo), transformacoes (puras)
 ├── shell/
 │   ├── layout.ts      desktop ou mobile na MESMA URL, por espaço (matchMedia, histerese 720/820 px);
 │   │                  flag VITE_SHELL_MOVEL off|qa|on; override ?layout= na sessionStorage
-│   ├── desktop/       DesktopShell: Sidebar + Topbar + ChatView + InputBar
+│   ├── desktop/       DesktopShell (lazy, pedida na carga quando o layout é desktop):
+│   │                  Sidebar + Topbar + ChatView + InputBar
 │   └── mobile/        MobileShell (lazy): cabeçalho 52 px + gaveta (dentro da Waid) ou barra de abas
 │                      (fora); camadas.ts (pilha ligada ao history — voltar fecha a camada de cima);
 │                      useTeclado (detecta teclado pela maior altura vista por largura); folhas de ação
