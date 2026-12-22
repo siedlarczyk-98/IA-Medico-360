@@ -203,11 +203,18 @@ def _texto_sem_liberar(content: bytes) -> str:
     return "\n\n".join(t for t in partes if t)
 
 
-def test_extract_pdf_libera_paginas_e_mantem_o_texto():
+def test_extract_pdf_libera_paginas_e_mantem_o_texto(monkeypatch):
     import gc
     import tracemalloc
 
+    from app.services import file_extractor_service as fes
     from app.services.file_extractor_service import extract_pdf
+
+    # Este teste mede memória, não tempo. Sob o tracemalloc a extração fica
+    # várias vezes mais lenta, e no runner da CI as 8 páginas passavam do
+    # orçamento de 10 s: a leitura parava na 7ª e o texto não batia. O
+    # orçamento tem teste próprio (o que o zera, logo abaixo).
+    monkeypatch.setattr(fes, "PDF_ORCAMENTO_SEGUNDOS", float("inf"))
 
     pdf = _pdf_vetorial(paginas=8, retangulos=1000)
 
