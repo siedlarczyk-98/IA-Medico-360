@@ -6,7 +6,8 @@
 > commit `98f3a3d`. Este documento é o plano de execução, não a análise.
 >
 > **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 e C20 em aberto);
-> Fase 3 feita, falta o portão; Fase 4 com C30, C31 e C33 feitos. A lista curta do
+> Fase 3 feita, falta o portão; Fase 4 com C30, C31, C33 e C34 feitos (falta o C32,
+> que espera o P4, e o portão). A lista curta do
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
