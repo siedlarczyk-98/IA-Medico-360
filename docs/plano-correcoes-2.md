@@ -764,6 +764,16 @@ Nesta ordem, uma por vez:
 > do chat e das calculadoras: fica igual ao do Radar. `login-compartilhado.test.tsx`
 > fixa o destino e o token de cada app (passava antes da troca) e reprova formulário
 > próprio numa `LoginPage`.
+>
+> **Passo 3 feito (2026-12-22, branch `fase-4-embed`).** `shared/embed/EntradaPelaWaid`
+> com a troca de identidade, o descarte da sessão dentro do iframe, a sessão do
+> aparelho fora dele e o cartão de erro; sem react-router (o app passa `sessao`,
+> `destino` e `ir`). As duas `EmbedAuthPage` viraram envelopes: o chat manda para o
+> onboarding quem não terminou, as calculadoras voltam para a tela pedida. A origem
+> da Waid saiu das duas páginas (ainda está repetida nas LPs, no notícias e no
+> diagnóstico). O cartão de erro passa a ter o visual do login compartilhado.
+> `entrada-pela-waid.test.tsx` fixa destino, token e cartão de erro de cada app
+> (passava antes da troca); as regras de sessão seguem em `sessao-reentrada.test.tsx`.
 
 **Portão da Fase 4:** suíte verde, sete builds verdes, homologação de embed.
 
