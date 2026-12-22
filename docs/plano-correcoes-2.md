@@ -5,8 +5,8 @@
 > módulo de notícias) mais o diagnóstico da Waid, todas somente leitura, sobre o
 > commit `98f3a3d`. Este documento é o plano de execução, não a análise.
 >
-> **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 e C20 em aberto);
-> Fase 3 feita, falta o portão; Fase 4 com C30 a C34 feitos (falta o portão); C43 a C47 e o item do NER do histórico feitos; C48 no repo, falta comparar a memória. A lista curta do
+> **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 em aberto; C20 fechado sem fazer);
+> Fase 3 feita, falta o portão; Fase 4 com C30 a C34 feitos (falta o portão); C43 a C47 e o item do NER do histórico feitos; C48 no repo, falta comparar a memória; Q5, Q6, Q8 e Q9 decididas (Q5, Q6 e Q9 já executadas), faltam Q7 e Q10. A lista curta do
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
@@ -1021,6 +1021,10 @@ conta no painel. Os grupos a ajustar acima não usam esses prefixos.
 - **Q7.** Backup: qual bucket e quem guarda a chave.
 - **Q8.** Staging deve se comportar como produção (rate limit no Redis, cookie
   `Secure`, `/docs` fechado)?
+  **Decidido (Ruben, 2026-12-22): não haverá staging**, porque o custo de infra
+  não compensa. Nada muda no código: `APP_ENV=staging` continua se comportando
+  como `development`, e a ARQUITETURA §11 avisa que um staging futuro precisa rever
+  essa lista. A homologação continua em produção, como hoje.
 - **Q9.** `alembic/versions_legacy/` (1.072 linhas): manter como registro ou
   deixar só no `git log`.
   **Decidido (Ruben, 2026-12-22): só no git.** A pasta saiu; as 22 migrations

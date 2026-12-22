@@ -1153,8 +1153,10 @@ que é forjável.
 `/docs` e `/redoc` abertos; cookie sem `Secure` e com `SameSite=lax`; rate limit em
 memória, por worker, e não no Redis; sem HSTS; log em texto; sem a validação fail-closed
 acima nem o alarme de configuração perigosa (C5); origens `localhost`/`127.0.0.1` aceitas
-no CORS; agendadores desligados, salvo `AGENDADORES_ATIVOS=true`. Se staging deve imitar
-produção é a **Q8** do `docs/plano-correcoes-2.md`, em aberto.
+no CORS; agendadores desligados, salvo `AGENDADORES_ATIVOS=true`. Não há ambiente de
+staging, por decisão (Q8 do `docs/plano-correcoes-2.md`, 2026-12-22: o custo de infra
+não compensa). O valor existe para uso local; quem subir um staging um dia precisa
+rever esta lista antes.
 
 Fora do `Settings`: `WEB_CONCURRENCY` (workers, padrão 2) e
 `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` (painel; deve ser 90).
