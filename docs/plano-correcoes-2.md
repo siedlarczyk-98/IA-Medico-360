@@ -7,7 +7,7 @@
 >
 > **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 e C20 em aberto);
 > Fase 3 feita, falta o portão; Fase 4 com C30, C31, C33 e C34 feitos (falta o C32,
-> que espera o P4, e o portão); C43 a C46 e o item do NER do histórico feitos. A lista curta do
+> que espera o P4, e o portão); C43 a C47 e o item do NER do histórico feitos. A lista curta do
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
@@ -866,6 +866,18 @@ plano anterior.
   serviços leem `checkSuites: true`. Opcional depois: a Action `railwayapp/config` (plan no PR,
   apply no merge), que pede um `RAILWAY_TOKEN` nos segredos do GitHub.
 - **C47 — Cache de conversa ao alternar** e casca desktop lazy.
+  **Feito (2026-12-22).** `useChatController` guarda em memória as últimas 20
+  conversas abertas (nunca no `localStorage`: computador compartilhado). Voltar a
+  uma delas mostra o conteúdo na hora, sem "carregando" e com o campo liberado, e
+  revalida pela rede em segundo plano. A resposta da rede só substitui a tela se
+  nada foi enviado desde o clique, e não mexe em nada se veio igual. Rede fora
+  mantém a cópia; 404 tira a conversa da memória. Ao sair, guarda o que estava na
+  tela, sem o aviso de "Tentar novamente" e sem resposta pela metade. A
+  `DesktopShell` passou a ser `lazy`, pedida já na carga do módulo quando o layout
+  é desktop (sem cascata). Pacote de entrada: 371,6 kB (108,9 kB gzip) → 216,1 kB
+  (67,9 kB gzip); a casca desktop virou um pedaço de 59,8 kB (13,5 kB gzip) que o
+  celular não baixa. A troca para conversa já aberta deixa de esperar um GET:
+  medir no navegador de produção fica para depois do deploy.
 - **C48 — Pool de banco** (`pool_size=10, max_overflow=30, pool_recycle=1800`) e
   `MALLOC_ARENA_MAX=2`, comparando o gráfico de memória 24 h antes e depois.
 

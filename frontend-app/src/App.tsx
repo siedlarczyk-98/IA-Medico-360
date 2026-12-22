@@ -7,8 +7,7 @@ import { consumirRetomada, getToken, isAuthenticated, isTokenExpired, sessaoExpi
 import { useSessaoViva } from './lib/useSessaoViva';
 import { alterarRascunho, lerRascunho } from './chat/rascunho';
 import { useChatController } from './chat/useChatController';
-import { DesktopShell } from './shell/desktop/DesktopShell';
-import { cascaMovelDisponivel, useLayout } from './shell/layout';
+import { cascaMovelDisponivel, layoutAtual, useLayout } from './shell/layout';
 import { API_BASE } from '@shared/http/base';
 
 // Mesma convenção dos módulos de `api/`: o backend por env, sem barra final.
@@ -26,6 +25,16 @@ const DiagnosticoEmbedPage = lazy(() => import('./pages/DiagnosticoEmbedPage').t
 // Casca mobile sob demanda: quem só usa no computador não baixa o código dela.
 const carregarCascaMovel = () => import('./shell/mobile/MobileShell');
 const MobileShell = lazy(carregarCascaMovel);
+
+// E o contrário (C47): quem usa no celular não baixa a casca desktop. Quem usa
+// no computador pede o código dela AGORA, na carga deste módulo, em paralelo com
+// o resto — esperar o React montar para descobrir que precisa dela seria uma
+// ida à rede a mais antes da primeira tela.
+const carregarCascaDesktop = () => import('./shell/desktop/DesktopShell').then(m => ({ default: m.DesktopShell }));
+const DesktopShell = lazy(carregarCascaDesktop);
+if (typeof window !== 'undefined' && layoutAtual() === 'desktop') {
+  void carregarCascaDesktop();
+}
 
 // Pré-carrega quando o navegador estiver ocioso. Sem isto, a primeira rotação
 // do celular (ou o primeiro redimensionar da janela) mostraria a tela em branco
@@ -58,8 +67,8 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
  * de `useChatController`: a casca pode ser trocada (desktop ↔ mobile) sem que a
  * resposta em andamento morra junto.
  *
- * O `Suspense` também fica aqui, ABAIXO do controller. Sem ele, a casca mobile
- * (carregada sob demanda) suspenderia até o `Suspense` das rotas, que esconde o
+ * O `Suspense` também fica aqui, ABAIXO do controller. Sem ele, a casca
+ * (as duas são carregadas sob demanda) suspenderia até o `Suspense` das rotas, que esconde o
  * app inteiro — conversa e stream incluídos — até o código chegar.
  */
 function MainApp() {

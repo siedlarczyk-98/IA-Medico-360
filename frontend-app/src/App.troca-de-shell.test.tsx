@@ -93,7 +93,8 @@ describe('troca de casca', () => {
     const stream = streamPausadoNoMeio();
     streamQueryMock.mockImplementation(() => stream.gerador());
     renderComProvedores(<App />);
-    expect(casca()).toBe('desktop');
+    // A casca desktop também chega sob demanda (C47): espera o código dela.
+    await waitFor(() => expect(casca()).toBe('desktop'));
 
     await enviar('DOAC em FA com ClCr 25');
     await waitFor(() => expect(screen.getByTestId('assistant-message')).toHaveTextContent('Apixabana 2,5 mg'));
