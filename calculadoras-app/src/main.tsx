@@ -7,6 +7,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import '@fontsource-variable/plus-jakarta-sans'
 import './index.css'
 import App from './App.tsx'
+import { API_BASE } from './api/base'
+import { LimiteDeErro } from '@shared/erro/LimiteDeErro'
+import { instalarRelatoDeErros } from '@shared/erro/relatar'
+
+// C45: tela quebrada vira cartao com "Recarregar", e o erro vai ao Sentry pelo
+// backend. Ver `shared/erro/`.
+instalarRelatoDeErros('calculadoras', API_BASE)
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -20,10 +27,12 @@ const queryClient = new QueryClient({
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </QueryClientProvider>
+    <LimiteDeErro>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </QueryClientProvider>
+    </LimiteDeErro>
   </StrictMode>,
 )

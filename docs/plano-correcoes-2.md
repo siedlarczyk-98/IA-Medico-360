@@ -7,7 +7,7 @@
 >
 > **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 e C20 em aberto);
 > Fase 3 feita, falta o portão; Fase 4 com C30, C31, C33 e C34 feitos (falta o C32,
-> que espera o P4, e o portão); C43, C44 e o item do NER do histórico feitos. A lista curta do
+> que espera o P4, e o portão); C43, C44, C45 e o item do NER do histórico feitos. A lista curta do
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
@@ -850,6 +850,12 @@ plano anterior.
   forem tocados.
 - **C45 — `ErrorBoundary` e telemetria de erro nos apps**, com scrubbing desde o
   início.
+  **Feito (2026-12-22):** `shared/erro/LimiteDeErro.tsx` em volta dos cinco apps
+  (chat, calculadoras, notícias, DEA e LPs); a tela quebrada vira cartão com
+  "Recarregar". O erro, inclusive o solto (`error`, `unhandledrejection`), vai a
+  `POST /telemetria/erro-do-app`, que passa mensagem e pilha pelo DLP e repassa
+  ao Sentry do backend. Sem SDK no navegador: o scrubbing é um só, nenhuma DSN
+  nova no Railway. Só o caminho da tela vai (nunca a query), com teto por carga.
 - **C46 — Configuração do Railway versionada** e CI como portão.
 - **C47 — Cache de conversa ao alternar** e casca desktop lazy.
 - **C48 — Pool de banco** (`pool_size=10, max_overflow=30, pool_recycle=1800`) e

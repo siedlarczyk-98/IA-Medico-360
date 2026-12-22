@@ -6,6 +6,13 @@ import { BrowserRouter } from 'react-router-dom'
 import '@fontsource-variable/plus-jakarta-sans'
 import './index.css'
 import App from './App.tsx'
+import { API_BASE } from '@shared/http/base'
+import { LimiteDeErro } from '@shared/erro/LimiteDeErro'
+import { instalarRelatoDeErros } from '@shared/erro/relatar'
+
+// C45: tela quebrada vira cartao com "Recarregar", e o erro vai ao Sentry pelo
+// backend. Ver `shared/erro/`.
+instalarRelatoDeErros('noticias', API_BASE)
 
 // O roteador existe por causa dos links do digest por e-mail: `/artigo/:id` e
 // `/preferencias`. Antes o app navegava só por estado interno, então esses dois
@@ -16,8 +23,10 @@ import App from './App.tsx'
 // index.html, então não é preciso mexer no servidor.
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
+    <LimiteDeErro>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </LimiteDeErro>
   </StrictMode>,
 )

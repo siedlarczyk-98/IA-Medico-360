@@ -427,6 +427,23 @@ export interface paths {
         patch: operations["rename_conversation_api_v1_conversations__conversation_id__patch"];
         trace?: never;
     };
+    "/api/v1/telemetria/erro-do-app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Relatar Erro Do App */
+        post: operations["relatar_erro_do_app_api_v1_telemetria_erro_do_app_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/folders": {
         parameters: {
             query?: never;
@@ -1818,6 +1835,41 @@ export interface components {
             /** Email */
             email?: string | null;
         };
+        /** ErroDoApp */
+        ErroDoApp: {
+            /**
+             * App
+             * @enum {string}
+             */
+            app: "chat" | "calculadoras" | "noticias" | "dea" | "lp-financas" | "lp-contabilidade" | "lp-parceiros";
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "render" | "erro_solto" | "promessa_rejeitada";
+            /**
+             * Nome
+             * @default Error
+             */
+            nome: string;
+            /**
+             * Mensagem
+             * @default
+             */
+            mensagem: string;
+            /**
+             * Pilha
+             * @default
+             */
+            pilha: string;
+            /**
+             * Rota
+             * @default /
+             */
+            rota: string;
+            /** Versao */
+            versao?: string | null;
+        };
         /** ExtractResponse */
         ExtractResponse: {
             /**
@@ -3111,6 +3163,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConversationSummary"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    relatar_erro_do_app_api_v1_telemetria_erro_do_app_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ErroDoApp"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

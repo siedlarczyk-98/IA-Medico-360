@@ -853,6 +853,40 @@
         }
       }
     },
+    "/api/v1/telemetria/erro-do-app": {
+      "post": {
+        "tags": [
+          "telemetria"
+        ],
+        "summary": "Relatar Erro Do App",
+        "operationId": "relatar_erro_do_app_api_v1_telemetria_erro_do_app_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErroDoApp"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/folders": {
       "get": {
         "tags": [
@@ -4360,6 +4394,75 @@
         "type": "object",
         "title": "EmbedTokenRequest",
         "description": "Um dos dois: `token` (Waid, verificável) ou `email` (legado, em migração).\n\nO `email` não prova identidade — quem souber o e-mail de um colega recebe a\nsessão dele. Ele só continua aceito enquanto os apps migram, e apenas com\n`embed_email_fallback_enabled`."
+      },
+      "ErroDoApp": {
+        "properties": {
+          "app": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "calculadoras",
+              "noticias",
+              "dea",
+              "lp-financas",
+              "lp-contabilidade",
+              "lp-parceiros"
+            ],
+            "title": "App"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "render",
+              "erro_solto",
+              "promessa_rejeitada"
+            ],
+            "title": "Tipo"
+          },
+          "nome": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Nome",
+            "default": "Error"
+          },
+          "mensagem": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Mensagem",
+            "default": ""
+          },
+          "pilha": {
+            "type": "string",
+            "maxLength": 8000,
+            "title": "Pilha",
+            "default": ""
+          },
+          "rota": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^/",
+            "title": "Rota",
+            "default": "/"
+          },
+          "versao": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Versao"
+          }
+        },
+        "type": "object",
+        "required": [
+          "app",
+          "tipo"
+        ],
+        "title": "ErroDoApp"
       },
       "ExtractResponse": {
         "properties": {
