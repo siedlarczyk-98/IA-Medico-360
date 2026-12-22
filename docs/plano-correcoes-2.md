@@ -1003,6 +1003,9 @@ conta no painel. Os grupos a ajustar acima não usam esses prefixos.
   `Secure`, `/docs` fechado)?
 - **Q9.** `alembic/versions_legacy/` (1.072 linhas): manter como registro ou
   deixar só no `git log`.
+  **Decidido (Ruben, 2026-12-22): só no git.** A pasta saiu; as 22 migrations
+  seguem no histórico, no commit do `000_baseline` (`7bbc2cf`).
+  `tests/test_decisoes_de_limpeza.py` reprova a pasta de volta.
 - **Q10.** Autorizar o C35 e indicar o médico que escreve a rubrica do item 6.
 
 ## O que este plano recomenda NÃO fazer

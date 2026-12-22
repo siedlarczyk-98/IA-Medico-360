@@ -10,8 +10,9 @@ seguintes eram apenas ALTERs em cima de tabelas que nenhuma migration criava.
 `alembic upgrade head` num banco vazio falhava em "relation users does not exist".
 
 Esta migration captura o schema inteiro no estado em que ele estava, e as
-migrations historicas foram arquivadas em `alembic/versions_legacy/` (mantidas
-no repositorio como registro, fora do caminho lido pelo Alembic).
+migrations historicas foram arquivadas em `alembic/versions_legacy/`, fora do
+caminho lido pelo Alembic. Em 2026-12-22 (Q9 do plano-correcoes-2) a pasta saiu do
+repositorio: elas seguem no historico do git, no commit 7bbc2cf.
 
 Bancos que ja existiam foram marcados com `alembic stamp 000_baseline`, sem
 re-executar nada.

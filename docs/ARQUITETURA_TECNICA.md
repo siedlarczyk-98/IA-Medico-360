@@ -119,8 +119,7 @@ código comum entra por alias de Vite (`@shared`).
 IA-Medico-360/
 ├── app/                   BACKEND (FastAPI). Ver §3.2
 ├── alembic/               migrations
-│   ├── versions/            cadeia ativa: 000_baseline … 024_news_datas_not_null
-│   └── versions_legacy/     ARQUIVO MORTO — não alterar nem referenciar
+│   └── versions/            cadeia ativa: 000_baseline … 024_news_datas_not_null
 ├── tests/                 suíte do backend (121 arquivos test_*.py, ~2.000 testes)
 ├── scripts/               operação: backup, restore, seeds, medições (§14)
 │   └── dados/model_pricing.json   preços dos modelos (fonte da verdade de model_pricing)
@@ -1036,7 +1035,7 @@ erDiagram
 
 ### 10.4 Migrations
 
-Cadeia linear em `alembic/versions/`. `alembic/versions_legacy/` é arquivo morto.
+Cadeia linear em `alembic/versions/`. As migrations de antes do baseline saíram do repositório (Q9) e ficam só no histórico do git.
 **Produção deve estar em `024_news_datas_not_null`** — conferir com
 `SELECT version_num FROM alembic_version;` antes de qualquer subida, ou em
 `/api/v1/health/ready`, que responde `schema: desatualizado` quando o banco está atrás da
@@ -1349,7 +1348,7 @@ isentar. A exposição de custo é de até US$ 5 × médicos ativos por semana; 
 ## 17. Armadilhas permanentes
 
 1. **Nunca rode `pytest` sem a trava de banco.** O `.env` aponta para o banco hospedado.
-2. **Migrations partem de `000_baseline`**; `versions_legacy/` é arquivo morto. Ordem de subida: backup → migrations → código. Nunca `downgrade` em produção.
+2. **Migrations partem de `000_baseline`**; as anteriores estão só no histórico do git. Ordem de subida: backup → migrations → código. Nunca `downgrade` em produção.
 3. **DLP**: os filtros anti-epônimo são calibrados por medição; todo provider passa pelo `DlpEnforcingProvider`; texto clínico novo que for para o banco passa pelo DLP **na escrita**.
 4. **Isolamento da pasta**: todo caminho de leitura filtra por `user_id` **e** `folder_id`.
 5. **Um caminho só no orquestrador** (`/stream`, desde o C32); regra comum vai para `orquestrador_shared.py`, nunca copiada num serviço novo.
