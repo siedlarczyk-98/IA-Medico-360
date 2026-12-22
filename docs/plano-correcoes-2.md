@@ -686,6 +686,19 @@ notícias e no chat.
 **Não mexer.** `shared/contrato-sse.ts` (lido por teste do backend), o filtro
 `feature !== 'AGREGADOR'` e os exports usados só por teste de propósito.
 
+> **Feito (2026-12-22, branch `fase-4-limpeza`).** Chat: saíram `api/agregador.ts`,
+> `EmptyStateAgregador`, `ModelSelector`, `modelDescriptions`, `ModeIntro`,
+> `appModes`, `Logo` e `tokens.ts`, que só se referenciavam entre si, e a
+> asserção sobre `APP_MODES`. O teste segue afirmando que o Agregador não
+> aparece na tela. Calculadoras: `ResultPanel`, `WizardStepper` e
+> `checkVisibleCond`, `isVisibleSection` e `buildVisibleInputs`. O `tokens.ts`
+> das calculadoras FICA: é dele que vem o `DISCLAIMER`. Favicon: o raio roxo do
+> template Vite virou o símbolo do "M" da marca no chat e nas notícias (o chat
+> nem declarava favicon), e o `icons.svg` do template, sem uso, saiu. Builds dos
+> três apps e 472 testes do chat verdes. **Achado:** no Windows, com
+> `core.autocrlf=true`, o `primeiro-desenho.test.ts` falha nos 7 `index.html`,
+> porque compara um trecho LF com o arquivo em CRLF. No CI (Linux) passa.
+
 ### C32 — Aposentar `/orquestrador/query` (~600 linhas + ~1.000 de teste) · M · código
 
 Passos: (1) mover os handlers de farmácia para `orquestrador_pharma.py`
