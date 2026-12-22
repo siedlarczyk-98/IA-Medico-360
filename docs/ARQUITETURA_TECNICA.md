@@ -584,8 +584,7 @@ Regras de `decidir_rota`, na ordem em que importam:
 4. Confiança < 0,7 sem anexo → "reformule". Sub-modo de farmácia < 0,90 → busca genérica.
 
 A interface **sempre** manda um modo (chip selecionado; padrão `QUICK_SEARCH`), então a
-triagem automática só roda para farmácia e para chamadores sem modo. `ModeEnum` em
-`app/models/models.py` **não** é a fonte dos modos — é resíduo do ERD original.
+triagem automática só roda para farmácia e para chamadores sem modo.
 
 ### 5.2 DLP
 
@@ -1207,7 +1206,6 @@ Sempre `python -m scripts.<nome>` (a forma com caminho quebra os imports de `app
 | `verificar_sentry` / `simular_erro_de_usuario` | Confere o scrubbing de PII no Sentry real |
 | `medir_cache_semantico` / `medir_conexoes_presas` | Diagnóstico do cache / conexões `idle in transaction` sob uso real |
 | `seed_models` + `dados/model_pricing.json` | Preços dos 10 modelos (fonte da verdade de `model_pricing`) |
-| `add_claude_haiku_4_5`, `add_claude_sonnet_5`, `add_gemini_2_5_flash`, `add_sabia_4_thinking`, `deactivate_gemini_3_flash` | Manutenção pontual de preços (histórico; prefira `seed_models`) |
 | `seed_calculators`, `seed_cha2ds2vasc_hasbled`, `seed_cockcroft_gault`, `seed_curb65`, `seed_prevent`, `seed_risco_cv_sbc2025` | Catálogo de calculadoras (o CI roda só 2 dos seeds de fórmula) |
 | `seed_usuario_e2e` | Usuário fixo que o Playwright usa para assinar token |
 | `normalizar_especialidades` / `taggear_acervo_noticias` | Backfills revisáveis (dry-run por padrão) |

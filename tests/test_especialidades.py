@@ -493,7 +493,7 @@ def test_aceite_e_pendencia_mesmo_com_perfil_cheio():
         specialty_slug="cardiologia",
     )
     assert identidade.pendencias(user, aceite_vigente=False) == ["aceite_termos"]
-    assert identidade.perfil_completo(user, aceite_vigente=True)
+    assert identidade.pendencias(user, aceite_vigente=True) == []
 
 
 # ── Opções de carreira derivadas ──────────────────────────────────────────

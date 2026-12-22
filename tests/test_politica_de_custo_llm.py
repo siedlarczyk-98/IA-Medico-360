@@ -288,7 +288,8 @@ def test_todo_model_id_do_codigo_tem_pricing_declarado():
 
     Este teste não consulta o banco — ele trava a lista de modelos que o código
     usa, para que acrescentar um obrigue a decidir sobre o preço. Quando um
-    modelo entra aqui, o `scripts/add_*.py` correspondente precisa existir.
+    modelo entra aqui, o preço dele entra em `scripts/dados/model_pricing.json`,
+    que `scripts/seed_models.py` aplica.
     """
     modelos_conhecidos = {
         # clínicos e auxiliares

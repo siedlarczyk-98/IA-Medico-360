@@ -664,6 +664,16 @@ para apagar: ligar o primeiro no `/health/ready` e o segundo em
 
 **Verificar.** `ruff` limpo e suíte verde.
 
+> **Feito (2026-12-22, branch `fase-4-limpeza`).** Saíram `ModeEnum`,
+> `PESO_CORE`, `ERRO_DE_MODELO_PARA_O_CLIENTE`, `_get_models_info` (com o import
+> de `Pricing`), `termos_mais_cadastrados()`, `perfil_completo()` e os cinco
+> scripts de preço: a fonte agora é `scripts/dados/model_pricing.json`, que cobre
+> os cinco modelos. `.claude/settings.local.json` saiu do índice (o arquivo
+> local fica, e já estava no `.gitignore`). **Variáveis do `.env.example`:**
+> nenhuma morta. As duas candidatas, `OPENINFERENCE_HIDE_INPUTS` e `_OUTPUTS`,
+> são lidas pela biblioteca de telemetria (`TraceConfig`), não pelo nosso código.
+> Os dois disjuntores ficaram, como pede o cuidado acima.
+
 ### C31 — Código morto dos frontends, parte segura (~1.040 linhas) · P · código
 
 Chat: `api/agregador.ts`, `EmptyStateAgregador.tsx`, `ModelSelector.tsx`,

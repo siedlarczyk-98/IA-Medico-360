@@ -3,7 +3,6 @@ Médico 360 — Modelos SQLAlchemy baseados no ERD (medico360_erd_final.mermaid)
 Cobre todas as entidades necessárias para o Agregador + auditoria.
 """
 
-import enum
 import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -35,17 +34,6 @@ def utcnow() -> datetime:
 
 def new_uuid() -> uuid.UUID:
     return uuid.uuid4()
-
-
-# ── Enums ────────────────────────────────────────────────────
-
-
-class ModeEnum(str, enum.Enum):
-    BIZU = "BIZU"
-    SHERLOCK = "SHERLOCK"
-    FARMACIA = "FARMACIA"
-    INTERACOES = "INTERACOES"
-    PRODUTIVIDADE = "PRODUTIVIDADE"
 
 
 # ── Company - ok ──────────────────────────────────────────────────

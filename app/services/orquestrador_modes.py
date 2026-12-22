@@ -5,11 +5,6 @@ Antes isto vivia replicado em quatro lugares: `triage_service` (VALID_MODES),
 `orquestrador_service` e `orquestrador_stream_service` (um jogo de mapas cada) e
 `core/prompts` (um terceiro mapa modo→prompt). Acrescentar um modo exigia achar
 os quatro, e esquecer um deles falhava em runtime, não no import.
-
-`ModeEnum` em `app/models/models.py` NÃO é isto: aquele é resíduo do ERD
-original (BIZU, SHERLOCK, FARMACIA...), com valores que nunca corresponderam aos
-modos reais e que nenhum código do orquestrador lê. Foi deixado onde está —
-mexer nele é mudança de schema, não de serviço.
 """
 
 from enum import StrEnum
