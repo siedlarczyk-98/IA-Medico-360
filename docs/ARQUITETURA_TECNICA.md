@@ -385,7 +385,7 @@ aceite.
 
 ## 4. Rotas
 
-65 rotas, todas sob `/api/v1`. `/docs`, `/redoc` e `/openapi.json` só existem fora de
+68 rotas, todas sob `/api/v1` (a lista completa e tipada está em `shared/api/openapi.json`). `/docs`, `/redoc` e `/openapi.json` só existem fora de
 produção. Legenda de Auth: **user** = `get_current_user`; **admin** = user + checagem
 inline; **opcional** = aceita sem token; **pública** = sem dependency.
 
@@ -411,7 +411,7 @@ inline; **opcional** = aceita sem token; **pública** = sem dependency.
 | GET | /auth/me/export | user | 5/h | Portabilidade (LGPD art. 18, V) |
 | DELETE | /auth/me | user | 10/min | Exclusão de conta (exige `confirm_name`); cascata em `auth_repository.apagar_dados_do_usuario` |
 
-### 4.2 `/meta`, `/users`, `/health`
+### 4.2 `/meta`, `/users`, `/health`, `/telemetria`
 
 | Método | Path | Auth | Limite | O que faz |
 |---|---|---|---|---|
@@ -419,6 +419,7 @@ inline; **opcional** = aceita sem token; **pública** = sem dependency.
 | GET | /users/usage | user | — | `{has_limit, usage_percentage, week_reset_at}` |
 | GET | /health | pública | — | Liveness puro, não toca dependência |
 | GET | /health/ready | pública | — | Postgres (`SELECT 1`) + Redis (`PING`), 3 s cada; 503 se algo falhar |
+| POST | /telemetria/erro-do-app | **pública** | 20/min | Erro de tela dos apps (C45): passa mensagem e pilha pelo DLP e repassa ao Sentry com as tags `origem=frontend`, `app_frontend`, `tipo_erro`, `rota` (só o caminho). Pública porque a tela de login também quebra |
 
 ### 4.3 `/orquestrador` — o produto
 
@@ -785,6 +786,7 @@ Limite honesto: o laço não vigia a si mesmo.
 | `http/base.ts` | `API_BASE` (sem `VITE_API_URL`, `localhost:8000`), `baseDaApi`, `bearer(token)` e `cabecalhosJson(token)`. O token vem do `lib/auth.ts` de cada app | os sete apps; o calculadoras-app tem a própria base em `src/api/base.ts`, relativa por causa do proxy do Vite. `base-da-api.test.ts` reprova um terceiro leitor de `VITE_API_URL` ou um `Authorization` montado à mão |
 | `documentos.ts` | URLs e versão dos documentos jurídicos | onboarding, cadastro, conta, LPs |
 | `contrato-sse.ts` | Nomes dos eventos do stream | teste do chat + `tests/test_contrato_sse.py` |
+| `erro/LimiteDeErro.tsx`, `erro/relatar.ts` | Tela quebrada vira cartão com "Recarregar"; erro de render, `error` e `unhandledrejection` vão a `/telemetria/erro-do-app` (só o caminho da tela, sem query; teto de 5 por carga, repetido uma vez só, queda de conexão ignorada). Sem SDK no navegador: o scrubbing é o do backend (C45) | os cinco apps, no `main.tsx`; `limite-de-erro.test.tsx` cobra a ligação |
 | `api/openapi.json`, `api/esquema.ts` | OpenAPI da API e os tipos TypeScript **gerados** dele (C44). Mudou schema no backend: `python scripts/exportar_openapi.py` e `npm run gerar-tipos` no frontend-app. `tests/test_openapi_em_dia.py` reprova o JSON atrás da API; o passo "tipos da API em dia" do CI, os tipos atrás do JSON. Não editar `esquema.ts` à mão | `UserResponse` e `TokenResponse` do chat e das calculadoras; o resto migra conforme cada tipo for tocado |
 
 ### 9.3 Identidade, sessão e reentrada — o fluxo que decide o evento
@@ -864,7 +866,7 @@ React Router + DOMPurify, sem TanStack Query. `App.tsx` é uma máquina de fases
 
 ### 9.7 `dea-app/` e LPs
 
-- **DEA**: CSS puro, hash router (`#/metronomo`, `#/mapa`), Leaflet carregado só na aba do mapa; testes de lógica pura (metrônomo, localização). Não usa `shared/`.
+- **DEA**: CSS puro, hash router (`#/metronomo`, `#/mapa`), Leaflet carregado só na aba do mapa; testes de lógica pura (metrônomo, localização). Do `shared/`, só a base da API e o limite de erro.
 - **LPs**: um app só, `lp/` (C34), Tailwind 4 + shadcn + zod. O comum fica em `src/` (`lib/lead.ts`, `utils.ts`, `ui/*`, estilos); cada página em `src/paginas/<nome>/` (App, formulário, esquema, `api.ts`, imagem). O build escolhe a página pela variável `LP` (`@pagina` aponta para ela, e o bundle leva só ela); título e descrições entram no `index.html` pelos `%LP_...%` do `vite.config.ts`, que recusa `LP` vazia ou desconhecida. Cada serviço do Railway segue com `lp-<nome>/Dockerfile`, que só fixa a `LP` (`lp-app-unico.test.ts` confere o elo). Dev: `LP=financas npm run dev`.
 
 ---

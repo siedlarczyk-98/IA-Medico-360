@@ -77,6 +77,8 @@ export default defineConfig(() => {
   const nome = paginaEscolhida()
   return {
     plugins: [react(), tailwindcss(), metadados(nome)],
+    // Qual página este build é, para o relato de erro (`lp/src/main.tsx`).
+    define: { __LP_PAGINA__: JSON.stringify(nome) },
     resolve: {
       alias: {
         '@pagina': path.resolve(import.meta.dirname, `./src/paginas/${nome}`),

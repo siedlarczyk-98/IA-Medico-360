@@ -96,6 +96,9 @@ ROUTE_POLICY: dict[tuple[str, str], str] = {
     # tela de cadastro precisa dela ANTES de existir sessão — exigir token aqui
     # devolveria a lista para dentro do TSX, que é o que este trabalho desfez.
     ("GET", "/api/v1/meta/especialidades"): PUBLICA,
+    # Erro de tela dos apps (C45): a tela de login também quebra. Teto por IP
+    # e formato fechado; a guarda de origem do v1 vale.
+    ("POST", "/api/v1/telemetria/erro-do-app"): PUBLICA,
     # Sem login de propósito: o token assinado na query é a autorização.
     ("GET", "/api/v1/news/digest/sair"): PUBLICA,
     ("POST", "/api/v1/news/digest/sair"): PUBLICA,
