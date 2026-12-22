@@ -7,7 +7,7 @@
 >
 > **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 e C20 em aberto);
 > Fase 3 feita, falta o portão; Fase 4 com C30, C31, C33 e C34 feitos (falta o C32,
-> que espera o P4, e o portão). A lista curta do
+> que espera o P4, e o portão); C43 feito. A lista curta do
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
@@ -832,6 +832,10 @@ plano anterior.
   legibilidade com 5 a 10 exames reais.
 - **C43 — `alembic check` de verdade**: `include_schemas` em `env.py:47`, rodar
   sem bloquear, corrigir a deriva, tornar bloqueante.
+  **Feito (2026-12-22):** a deriva eram 7 índices só de migration, 3 nomes de
+  índice do `news` e 9 colunas de data do `news` sem NOT NULL. Os índices (e o
+  CHECK de `folder_kind`, que o check não compara) foram para os models; as
+  colunas, para a migration 024. `alembic check` bloqueia no CI.
 - **C44 — Tipos TypeScript gerados do OpenAPI** (`UserResponse` já existe em
   três versões divergentes).
 - **C45 — `ErrorBoundary` e telemetria de erro nos apps**, com scrubbing desde o

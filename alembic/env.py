@@ -27,6 +27,19 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
+# Schemas que os models declaram (None = o padrão, `public`). Com
+# `include_schemas`, o autogenerate e o `alembic check` passam a ver
+# news/landing_pages/calculators/dea/... — antes tudo isso aparecia como
+# "tabela nova" a cada check. Schema que nenhum model declara (o `gerencial`,
+# só de views para o Metabase) fica de fora: não é o ORM que o descreve.
+_SCHEMAS_DOS_MODELS = {tabela.schema for tabela in target_metadata.tables.values()}
+
+
+def _incluir_nome(nome, tipo, _pais) -> bool:
+    if tipo == "schema":
+        return nome in _SCHEMAS_DOS_MODELS
+    return True
+
 
 def run_migrations_offline() -> None:
     url = config.get_main_option("sqlalchemy.url")
@@ -41,7 +54,12 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection):
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        include_schemas=True,
+        include_name=_incluir_nome,
+    )
     with context.begin_transaction():
         context.run_migrations()
 

@@ -31,6 +31,7 @@ class Submission(Base):
     __tablename__ = "submissions"
     __table_args__ = (
         Index("ix_submissions_email", "email"),
+        Index("ix_lp_submissions_user_id", "user_id"),  # migration 000f
         {"schema": SCHEMA},
     )
 
