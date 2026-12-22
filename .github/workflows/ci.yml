@@ -118,6 +118,15 @@ jobs:
           cache: npm
           cache-dependency-path: frontend-app/package-lock.json
       - run: npm ci
+      # Tipos da API gerados do OpenAPI versionado (C44). Regenera e reprova se
+      # o arquivo commitado ficou atrás do `shared/api/openapi.json`; o elo
+      # anterior (o JSON atrás da API) é o `tests/test_openapi_em_dia.py`.
+      # Via npx, e não devDependency: o openapi-typescript pede TypeScript 5
+      # como peer, e o projeto está no 6.
+      - name: tipos da API em dia
+        run: |
+          npm run gerar-tipos
+          git diff --exit-code -- ../shared/api/esquema.ts
       - run: npm run lint
       - run: npx tsc -b --noEmit
       # Vitest + jsdom. Roda antes do build: falha de teste deve aparecer como

@@ -11,12 +11,12 @@
 >   destrava C20 e C32); P5 (três consultas de conferência); C8 (backup cifrado com
 >   ensaio de restore, depende da Q7).
 > - **Ruben, homologação e painel:** C25 (funil depois da próxima cópia da Waid);
->   C28 (trocar os cards 13863 e 13869 para `gerencial.custo_ia` e conferir um mês
->   contra as faturas); portão da Fase 3 (os três números do topo do painel contra
+>   C28 (conferir janeiro de 2027 contra as faturas; os cards já
+>   leem `gerencial.custo_ia`); portão da Fase 3 (os três números do topo do painel contra
 >   uma consulta independente); portão da Fase 4 (homologar o embed, o login e as
 >   LPs depois dos PRs do C34).
 > - **Código:** C20 e C32 (esperam o P4); Fase 5 (C35 primeiro, depende da Q10;
->   C44 a C48 conforme medição).
+>   C45 a C48 conforme medição).
 > - **Decisões:** Q5 a Q10.
 
 Atualizado em 2026-09-21. Plano completo em `docs/pitacos-do-fable.md`; resultado da
@@ -190,9 +190,6 @@ Nada da fase 5 foi visto num navegador; os testes rodam em jsdom.
 - Na máquina do Ruben: um dos dois ambientes virtuais (~430 MB cada) e a pasta
   `medico-360/` (28 MB de protótipo) podem sair da pasta do projeto.
 
-- **Leads sem e-mail fora do iframe (item 15).** Os formulários das três páginas não
-  têm campo de e-mail: sem a identidade da Waid o lead chega sem contato. É mudança de
-  tela em três arquivos idênticos sem teste.
 - **Origem do LMS parceiro continua com credenciais de CORS.** Falta confirmar com a
   Curseduca se a página deles chama a nossa API diretamente; se não chama, sai da lista.
 - `GET /landing-pages/{slug}/check` ainda revela se um e-mail já se cadastrou (baixa

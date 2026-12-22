@@ -1,34 +1,14 @@
 import { conferirSessao, getToken } from '../lib/auth';
 import { API_BASE, bearer } from '@shared/http/base';
+import type { components } from '@shared/api/esquema';
 
-export interface TokenResponse {
-  access_token: string;
-  token_type: string;
-  onboarding_complete: boolean;
-}
-
-export interface UserResponse {
-  id: string;
-  email: string;
-  name: string | null;
-  crm: string | null;
-  crm_state: string | null;
-  phone_number: string | null;
-  role: string;
-  med_status: string | null;
-  onboarding_complete: boolean;
-  intercom_user_hash?: string | null;
-  // Identidade profissional. `specialty_source` diz de onde veio
-  // (`cadastro` | `waid_grupo` | `cfm` | `declarado` | `admin`) e
-  // `specialty_editavel` é FALSO quando veio de fonte automática — aí o campo
-  // reflete o que foi contratado e verificado, não uma preferência.
-  specialty?: string | null;
-  specialty_slug?: string | null;
-  specialty_source?: string | null;
-  profissao?: string | null;
-  specialty_editavel?: boolean;
-  onboarding_pendencias?: string[];
-}
+// Gerados do OpenAPI da API (C44): ver `scripts/exportar_openapi.py`. Antes
+// eram escritos à mão aqui e no calculadoras-app, e as duas cópias divergiam
+// entre si e do backend. `specialty_source` diz de onde veio a especialidade
+// (`cadastro` | `waid_grupo` | `cfm` | `declarado` | `admin`) e
+// `specialty_editavel` é FALSO quando veio de fonte automática.
+export type TokenResponse = components['schemas']['TokenResponse'];
+export type UserResponse = components['schemas']['UserResponse'];
 
 export interface OnboardingData {
   name: string;
