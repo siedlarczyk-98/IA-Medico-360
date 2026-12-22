@@ -6,7 +6,8 @@
 > commit `98f3a3d`. Este documento é o plano de execução, não a análise.
 >
 > **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 e C20 em aberto);
-> Fase 3 feita, falta o portão; Fase 4 com C30, C31 e C33 feitos. A lista curta do
+> Fase 3 feita, falta o portão; Fase 4 com C30, C31, C33 e C34 feitos (falta o C32,
+> que espera o P4, e o portão). A lista curta do
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
@@ -774,6 +775,17 @@ Nesta ordem, uma por vez:
 > diagnóstico). O cartão de erro passa a ter o visual do login compartilhado.
 > `entrada-pela-waid.test.tsx` fixa destino, token e cartão de erro de cada app
 > (passava antes da troca); as regras de sessão seguem em `sessao-reentrada.test.tsx`.
+>
+> **Passo 4 feito (2026-12-22, branch `fase-4-lp`).** As três LPs viraram um app,
+> `lp/`: o comum em `src/`, cada página em `src/paginas/<nome>/`, e o build escolhe a
+> página pela `LP` (o bundle leva só ela; conferido nos três). Saíram as duas cópias
+> de configuração, `lead.ts`, `ui/*`, estilos e `public/`, e dois lockfiles. **Nada
+> muda no painel do Railway:** cada serviço segue com `lp-<nome>/Dockerfile`, que só
+> fixa a `LP`. CI: um job com matriz por página. `lp-app-unico.test.ts` confere que
+> cada Dockerfile aponta para uma página que existe.
+>
+> **C34 fechado.** Fica de fora, de propósito: os três `lib/auth.ts` (ver "Não fazer")
+> e a origem da Waid ainda repetida nas LPs, no notícias e no diagnóstico.
 
 **Portão da Fase 4:** suíte verde, sete builds verdes, homologação de embed.
 

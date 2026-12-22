@@ -19,7 +19,8 @@ import MedicoLogoAnimada from '@shared/design/MedicoLogoAnimada';
 
 const APPS = [
   'frontend-app', 'calculadoras-app', 'noticias-app', 'dea-app',
-  'lp-contabilidade', 'lp-financas', 'lp-parceiros',
+  // As três páginas de captação: um app só, um `index.html` (C34).
+  'lp',
 ];
 
 function html(app: string): string {
@@ -38,7 +39,7 @@ describe.each(APPS)('%s/index.html', (app) => {
     // Cópia literal do que o componente desenha: se a logo mudar, este teste
     // aponta os index.html que ficaram para trás. As landing pages têm fundo
     // escuro.
-    const variante = app.startsWith('lp-') ? 'escuro' : 'claro';
+    const variante = app === 'lp' ? 'escuro' : 'claro';
     const logo = renderToStaticMarkup(createElement(MedicoLogoAnimada, {
       idBase: 'm360-espera', girando: true, width: 200, variante,
     }));

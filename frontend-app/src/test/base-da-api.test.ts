@@ -58,8 +58,7 @@ describe('cabeçalhos', () => {
 // ── varredura ──────────────────────────────────────────────────────────────
 
 const APPS = [
-  'frontend-app', 'calculadoras-app', 'noticias-app', 'dea-app',
-  'lp-contabilidade', 'lp-financas', 'lp-parceiros',
+  'frontend-app', 'calculadoras-app', 'noticias-app', 'dea-app', 'lp',
 ];
 const QUEM_PODE_LER = new Set(['shared/http/base.ts', 'calculadoras-app/src/api/base.ts']);
 

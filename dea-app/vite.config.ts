@@ -18,8 +18,8 @@ export default defineConfig({
     // unica copia do React (duas quebrariam os hooks).
     dedupe: ['react', 'react-dom'],
   },
-  // 5173 app principal, 5174 calculadoras, 5175/5176/5177 as tres LPs, 5176
-  // noticias (que ja colide com lp-contabilidade — divida pre-existente).
-  // 5179 para nao colidir com lp-parceiros, que ocupa a 5177.
+  // 5173 app principal, 5174 calculadoras, 5175/5176/5177 as tres LPs (`lp/`,
+  // uma por `LP`), 5176 noticias (que ja colide com a LP de contabilidade —
+  // divida pre-existente). 5179 para nao colidir com a LP de parceiros (5177).
   server: { port: 5179 },
 })

@@ -45,5 +45,6 @@
               "src/test/noticias-feed-adiantado.test.ts",
               "src/test/lp-lead-sem-esperar.test.ts", "src/test/base-da-api.test.ts",
               "src/test/login-compartilhado.test.tsx", "src/test/entrada-pela-waid.test.tsx",
+              "src/test/lp-app-unico.test.ts",
               "src/test/login-com-logo.test.tsx"]
 }
