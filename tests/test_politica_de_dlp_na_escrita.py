@@ -226,7 +226,6 @@ def test_politica_nao_referencia_campo_inexistente():
 ARQUIVOS_QUE_ESCREVEM_TEXTO_CLINICO = (
     "api/v1/endpoints/uploads.py",
     "api/v1/endpoints/folders.py",
-    "services/orquestrador_service.py",
     "services/orquestrador_stream_service.py",
     "services/agregador_service.py",
 )
@@ -261,7 +260,6 @@ def test_saida_de_modelo_e_sanitizada_sem_ner():
     teste de retomada clínica cobre pelo efeito; esta é a trava estrutural.
     """
     arquivos_de_saida = (
-        "services/orquestrador_service.py",
         "services/orquestrador_stream_service.py",
         "services/agregador_service.py",
     )

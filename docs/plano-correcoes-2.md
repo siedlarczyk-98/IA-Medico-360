@@ -6,8 +6,7 @@
 > commit `98f3a3d`. Este documento é o plano de execução, não a análise.
 >
 > **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 e C20 em aberto);
-> Fase 3 feita, falta o portão; Fase 4 com C30, C31, C33 e C34 feitos (falta o C32,
-> que espera o P4, e o portão); C43 a C47 e o item do NER do histórico feitos; C48 no repo, falta comparar a memória. A lista curta do
+> Fase 3 feita, falta o portão; Fase 4 com C30 a C34 feitos (falta o portão); C43 a C47 e o item do NER do histórico feitos; C48 no repo, falta comparar a memória. A lista curta do
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
@@ -729,7 +728,18 @@ rota, método e testes de paridade; migrar as quatro chamadas de
 **Depende de:** P4 sem ocorrência no log. O passo 1 pode ir antes.
 
 **P4 (2026-12-22): zero chamadas em 28 dias**, o máximo que o Railway guarda (o
-plano pedia 90). Seguir com os 28 dias é decisão do Ruben.
+plano pedia 90). Ruben decidiu seguir com os 28.
+
+**Feito (2026-12-22).** Os três passos, um commit cada:
+1. `orquestrador_pharma.AtendimentoFarmacia` com os handlers de farmácia, sem mudança
+   de comportamento; o stream importa no topo, sem o import tardio contra o ciclo.
+2. Sai o ramo `unsupported_mode` do chat e o `queryOrquestrador`; erro do stream vira
+   só o aviso (teste novo no `useChatController`).
+3. Saem a rota, o `orquestrador_service.py` (888 linhas), `test_pos_processamento_background`
+   e `test_query_obsoleta`. Os testes de paridade ficaram travando o stream e a farmácia
+   nas mesmas fontes; três testes E2E foram para o `/stream`, e o quarto (clínico pelo
+   `/query`) saiu porque o arquivo já tinha o par pelo stream. `test_query_aposentada`
+   impede a volta da rota. Fica para depois: apertar o `idle_in_transaction_session_timeout`.
 
 ### C33 — Documentação em dia e travada · P · código
 

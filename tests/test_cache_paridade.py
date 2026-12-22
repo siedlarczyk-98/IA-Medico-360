@@ -23,9 +23,9 @@ estrutura dos dois caminhos, e exercitar o fluxo inteiro exigiria simular
 provider, cache e banco — um teste que passaria por motivo errado.
 """
 
-import pytest
-
 # ── Paridade /query ↔ /stream no cache hit ───────────────────────────────────
+# O `/query` foi aposentado (C32). O registro compartilhado do hit e o gate ficam
+# travados no `/stream`, para nenhum caminho novo voltar a divergir.
 # O docstring deste arquivo descrevia o bug com precisão, mas a correção só
 # tinha sido aplicada ao `/stream`. O `/query` seguiu devolvendo o dicionário
 # do cache cru — com o `conversation_id` de outro médico — por todo esse tempo.
@@ -33,26 +33,6 @@ import pytest
 def _fonte(modulo) -> str:
     import inspect
     return inspect.getsource(modulo)
-
-
-@pytest.mark.filterwarnings("ignore::pytest.PytestWarning")
-def test_query_sobrescreve_os_ids_do_cache():
-    """O `/query` não pode devolver o payload do cache cru.
-
-    Os ids de lá são da interação que POPULOU o cache, de outro usuário.
-    """
-    from app.services import orquestrador_service
-
-    fonte = _fonte(orquestrador_service)
-    i = fonte.find("if cached is not None:")
-    assert i != -1
-    trecho = fonte[i:i + 4000]
-
-    assert 'return {**cached, "cache_hit": True}' not in trecho, (
-        "o /query voltou a devolver o payload do cache sem sobrescrever os ids"
-    )
-    assert '"conversation_id": str(conv_id)' in trecho
-    assert '"interaction_id": str(cached_interaction.id)' in trecho
 
 
 def test_o_registro_do_hit_grava_interaction_e_response():
@@ -80,12 +60,10 @@ def test_os_dois_caminhos_usam_o_registro_compartilhado():
     outro não. Foi exatamente o que aconteceu: o `/stream` sobrescrevia os ids
     desde sempre e o `/query` seguiu devolvendo os de outro médico.
     """
-    from app.services import orquestrador_service, orquestrador_stream_service
+    from app.services import orquestrador_stream_service
 
-    for modulo, nome in (
-        (orquestrador_service, "/query"),
-        (orquestrador_stream_service, "/stream"),
-    ):
+    # O `/query` saiu (C32); a trava segue no caminho que ficou.
+    for modulo, nome in ((orquestrador_stream_service, "/stream"),):
         fonte = _fonte(modulo)
         assert "registrar_hit_de_cache(" in fonte, (
             f"{nome} não usa o registro compartilhado de cache hit"
@@ -211,12 +189,9 @@ def test_flag_desligada_vence_tudo(monkeypatch):
 def test_os_dois_caminhos_aplicam_o_gate_na_leitura_e_na_gravacao():
     """Bloquear só a leitura não bastaria: a resposta condicionada entraria no
     cache e vazaria na próxima leitura de outro médico."""
-    from app.services import orquestrador_service, orquestrador_stream_service
+    from app.services import orquestrador_stream_service
 
-    for modulo, nome in (
-        (orquestrador_service, "/query"),
-        (orquestrador_stream_service, "/stream"),
-    ):
+    for modulo, nome in ((orquestrador_stream_service, "/stream"),):
         fonte = _fonte(modulo)
         # A CHAMADA, não o import: um `import` órfão continua no arquivo depois
         # de alguém remover a checagem, e o teste passaria por engano — foi o

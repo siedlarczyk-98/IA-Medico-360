@@ -58,7 +58,7 @@ class InteracoesIndisponiveisError(RuntimeError):
     recebia um 🟢 "nenhuma interação conhecida" com a base fora do ar — uma
     afirmação falsa sobre risco de prescrição.
 
-    Quem trata é `OrquestradorService._handle_pharma_check`, que avisa o médico e
+    Quem trata é `AtendimentoFarmacia._handle_pharma_check`, que avisa o médico e
     cai para CLINICAL_REASONING marcado como `is_fallback`.
     """
 
@@ -77,7 +77,7 @@ class PharmaDBIndisponivelError(RuntimeError):
     `None` agora significa UMA coisa: a base respondeu e não achou (lista vazia ou
     404). Todo o resto — timeout, erro de conexão, 5xx, circuito aberto, 401 que
     sobrevive à renovação do token, resposta malformada — levanta esta exceção,
-    e `OrquestradorService._handle_pharma` cai para o modelo COM o aviso de que a
+    e `AtendimentoFarmacia._handle_pharma` cai para o modelo COM o aviso de que a
     base está indisponível. Aquele ramo já existia; só nunca era alcançado.
     """
 

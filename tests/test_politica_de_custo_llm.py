@@ -46,7 +46,6 @@ NAO_GASTA = "nao_gasta_llm"
 # erro de hoje.
 POLITICA_DE_CUSTO: dict[tuple[str, str], str] = {
     # ── Gastam LLM com o médico na frente ────────────────────────────────
-    ("POST", "/api/v1/orquestrador/query"): DESCONTA,
     ("POST", "/api/v1/orquestrador/stream"): DESCONTA,
     ("POST", "/api/v1/agregador/stream"): DESCONTA,
     # Caminho de imagem chama o Haiku para descrever o anexo.
@@ -204,10 +203,6 @@ def _chamadas_no_arquivo(caminho: pathlib.Path) -> set[str]:
 # o par precisa ser inspecionado junto — olhar só o service acusaria falsamente
 # as quatro rotas do orquestrador e do agregador.
 ARQUIVOS_POR_ROTA: dict[tuple[str, str], tuple[str, ...]] = {
-    ("POST", "/api/v1/orquestrador/query"): (
-        "api/v1/endpoints/orquestrador.py",
-        "services/orquestrador_service.py",
-    ),
     ("POST", "/api/v1/orquestrador/stream"): (
         "api/v1/endpoints/orquestrador.py",
         "services/orquestrador_stream_service.py",

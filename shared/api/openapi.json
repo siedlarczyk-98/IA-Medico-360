@@ -2782,59 +2782,13 @@
         }
       }
     },
-    "/api/v1/orquestrador/query": {
-      "post": {
-        "tags": [
-          "Orquestrador Multi-Agente"
-        ],
-        "summary": "Orquestrador Query",
-        "description": "OBSOLETA desde 2026-09-21 — use `/stream`. Em observação antes de sair.\n\nEra o caminho dos modos de farmácia, que o stream recusava. O stream passou a\natendê-los, e o único chamador conhecido (o ramo `unsupported_mode` do chat)\nnunca mais é acionado. Manter os dois caminhos do orquestrador em paralelo já\ncausou três bugs de divergência num dia.\n\nNão foi apagada de uma vez porque NÃO SE SABE se existe chamador de fora do\nmonorepo. Cada chamada agora deixa rastro (`orquestrador_query_obsoleto` no\nlog, com origem e user-agent): uma ou duas semanas sem nenhuma ocorrência é o\nsinal para remover a rota, o `OrquestradorService.query` e os testes de\nparidade. Os handlers de farmácia do serviço FICAM — o stream os usa.\n\nOrquestrador Multi-Agente.\nFaz triagem automática da pergunta e roteia pro agente especializado:\n- QUICK_SEARCH → Perplexity (respostas rápidas com fontes)\n- CLINICAL_REASONING → Claude Sonnet (raciocínio clínico avançado)\n- PHARMA_CHECK → PharmaDB (interações medicamentosas entre 2+ fármacos)\n- PHARMA_BULA → PharmaDB (bula completa de um medicamento)\n- PHARMA_RECEITA → PharmaDB (receituário e dispensação — Portaria 344)\n- PHARMA_GENERICO → PharmaDB (genéricos e similares intercambiáveis)\n- PRODUCTIVITY → GPT-5.4 Nano (tarefas não clínicas)\n- DATA_OCEAN → Sabiá 4 Thinking (bases públicas brasileiras: DATASUS, CNES,\n  ANVISA, InfoDengue, IBGE). Só por escolha explícita do médico. Não\n  streama de verdade e pode levar dezenas de segundos: o fluxo agêntico\n  roda inteiro na Maritaca antes de devolver a resposta.",
-        "operationId": "orquestrador_query_api_v1_orquestrador_query_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OrquestradorRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "deprecated": true,
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
     "/api/v1/orquestrador/stream": {
       "post": {
         "tags": [
           "Orquestrador Multi-Agente"
         ],
         "summary": "Orquestrador Stream",
-        "description": "Orquestrador Multi-Agente com streaming SSE (Server-Sent Events).\nRetorna tokens em tempo real conforme o modelo gera a resposta.\n\nEventos SSE:\n- start      → modo e confiança da triagem\n- cache_hit  → resposta completa cacheada (encerra stream)\n- token      → fragmento de texto do modelo\n- text_done  → texto completo; o cliente já pode liberar a digitação\n- done       → metadados finais (PubMed, custo, specialty, etc.)\n- error      → erro fatal\n\nOs modos de farmácia também são atendidos aqui: a base responde de uma vez,\nentão o texto chega num único evento `token`.",
+        "description": "Orquestrador Multi-Agente com streaming SSE (Server-Sent Events).\nRetorna tokens em tempo real conforme o modelo gera a resposta.\n\nEventos SSE:\n- start      → modo e confiança da triagem\n- cache_hit  → resposta completa cacheada (encerra stream)\n- token      → fragmento de texto do modelo\n- text_done  → texto completo; o cliente já pode liberar a digitação\n- done       → metadados finais (PubMed, custo, specialty, etc.)\n- error      → erro fatal\n\nModos (triagem automática, ou o escolhido pelo médico):\n- QUICK_SEARCH → Perplexity (respostas rápidas com fontes)\n- CLINICAL_REASONING → Claude Sonnet (raciocínio clínico avançado)\n- PHARMA_CHECK → PharmaDB (interações medicamentosas entre 2+ fármacos)\n- PHARMA_BULA → PharmaDB (bula completa de um medicamento)\n- PHARMA_RECEITA → PharmaDB (receituário e dispensação — Portaria 344)\n- PHARMA_GENERICO → PharmaDB (genéricos e similares intercambiáveis)\n- PRODUCTIVITY → GPT-5.4 Nano (tarefas não clínicas)\n- DATA_OCEAN → Sabiá 4 Thinking (bases públicas brasileiras). Só por escolha\n  explícita do médico; o fluxo agêntico roda inteiro na Maritaca antes do texto.\n\nOs modos de farmácia são atendidos por `orquestrador_pharma`: a base responde\nde uma vez, então o texto chega num único evento `token`. É o único caminho\ndo orquestrador desde que o `/query` foi aposentado (C32).",
         "operationId": "orquestrador_stream_api_v1_orquestrador_stream_post",
         "requestBody": {
           "content": {

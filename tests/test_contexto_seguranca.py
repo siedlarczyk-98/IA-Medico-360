@@ -19,6 +19,7 @@ import pytest
 
 from app.models.models import Interaction, InteractionResponse
 from app.services.orquestrador_shared import load_context_messages
+from tests.conftest import fabrica_sobre
 
 pytestmark = pytest.mark.asyncio
 
@@ -76,7 +77,7 @@ async def test_contexto_de_conversa_alheia_nao_e_montado(
 
 
 async def test_cliente_antigo_que_ainda_manda_history_nao_quebra(
-    as_user, db, user, conversation_factory
+    as_user, db, db_conn, user, conversation_factory, monkeypatch
 ):
     """
     O campo `history` foi REMOVIDO do schema em 2026-08-27, depois que o
@@ -90,8 +91,15 @@ async def test_cliente_antigo_que_ainda_manda_history_nao_quebra(
     conv = await conversation_factory(user)
     await _gravar_troca(db, conv, user, "pergunta real", "resposta real")
 
+    # Pelo `/stream`, o único caminho desde o C32. A sessão própria do stream é
+    # presa à conexão do teste: sem isto ela não enxerga o `user` da fixture, o
+    # stream emite `error` e ainda assim responde 200 — o teste passaria à toa.
+    monkeypatch.setattr(
+        "app.api.v1.endpoints.orquestrador.async_session_factory",
+        fabrica_sobre(db_conn),
+    )
     resp = await as_user.post(
-        "/api/v1/orquestrador/query",
+        "/api/v1/orquestrador/stream",
         json={
             "prompt": "bom dia",
             "conversation_id": str(conv.id),
@@ -104,4 +112,6 @@ async def test_cliente_antigo_que_ainda_manda_history_nao_quebra(
     # Saudação responde pelo atalho local, sem chamar modelo — o ponto aqui é
     # que a requisição com `history` no corpo continua sendo aceita.
     assert resp.status_code == 200
+    assert "event: done" in resp.text, resp.text
+    assert "event: error" not in resp.text, resp.text
     assert "prescricao controlada" not in resp.text

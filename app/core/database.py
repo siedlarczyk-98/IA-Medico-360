@@ -38,8 +38,9 @@ engine = create_async_engine(
             # parada — o stream solta a conexão antes de chamar o modelo (ver
             # `orquestrador_stream_service`). Se um caminho novo voltar a prender
             # conexão ociosa, o Postgres a derruba em 3 min em vez de deixá-la
-            # segurando bloqueio indefinidamente. Folgado de propósito: o `/query`
-            # ainda espera o modelo dentro da transação.
+            # segurando bloqueio indefinidamente. Folgado porque o `/query` esperava o
+            # modelo dentro da transação; a rota saiu no C32 e dá para apertar depois
+            # de medir (`docs/pendencias.md`).
             "idle_in_transaction_session_timeout": "180000",
         },
     },

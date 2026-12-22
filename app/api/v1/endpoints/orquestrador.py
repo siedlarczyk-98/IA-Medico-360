@@ -1,7 +1,7 @@
 import logging
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,7 +12,6 @@ from app.core.limiter import limiter
 from app.core.sse import com_heartbeat
 from app.models.models import User
 from app.services.file_extractor_service import resolve_files_context
-from app.services.orquestrador_service import OrquestradorService
 from app.services.orquestrador_stream_service import OrquestradorStreamService
 from app.services.usage_service import check_limit
 
@@ -89,82 +88,6 @@ class OrquestradorRequest(BaseModel):
         return ids
 
 
-@router.post("/query", deprecated=True)
-@limiter.limit("30/minute")
-async def orquestrador_query(
-    request: Request,
-    response: Response,
-    body: OrquestradorRequest,
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """
-    OBSOLETA desde 2026-09-21 — use `/stream`. Em observação antes de sair.
-
-    Era o caminho dos modos de farmácia, que o stream recusava. O stream passou a
-    atendê-los, e o único chamador conhecido (o ramo `unsupported_mode` do chat)
-    nunca mais é acionado. Manter os dois caminhos do orquestrador em paralelo já
-    causou três bugs de divergência num dia.
-
-    Não foi apagada de uma vez porque NÃO SE SABE se existe chamador de fora do
-    monorepo. Cada chamada agora deixa rastro (`orquestrador_query_obsoleto` no
-    log, com origem e user-agent): uma ou duas semanas sem nenhuma ocorrência é o
-    sinal para remover a rota, o `OrquestradorService.query` e os testes de
-    paridade. Os handlers de farmácia do serviço FICAM — o stream os usa.
-
-    Orquestrador Multi-Agente.
-    Faz triagem automática da pergunta e roteia pro agente especializado:
-    - QUICK_SEARCH → Perplexity (respostas rápidas com fontes)
-    - CLINICAL_REASONING → Claude Sonnet (raciocínio clínico avançado)
-    - PHARMA_CHECK → PharmaDB (interações medicamentosas entre 2+ fármacos)
-    - PHARMA_BULA → PharmaDB (bula completa de um medicamento)
-    - PHARMA_RECEITA → PharmaDB (receituário e dispensação — Portaria 344)
-    - PHARMA_GENERICO → PharmaDB (genéricos e similares intercambiáveis)
-    - PRODUCTIVITY → GPT-5.4 Nano (tarefas não clínicas)
-    - DATA_OCEAN → Sabiá 4 Thinking (bases públicas brasileiras: DATASUS, CNES,
-      ANVISA, InfoDengue, IBGE). Só por escolha explícita do médico. Não
-      streama de verdade e pode levar dezenas de segundos: o fluxo agêntico
-      roda inteiro na Maritaca antes de devolver a resposta.
-    """
-    logger.warning(
-        "orquestrador_query_obsoleto: rota /orquestrador/query ainda em uso",
-        extra={
-            "user_id": str(user.id),
-            "origem": request.headers.get("origin"),
-            "referer": request.headers.get("referer"),
-            "user_agent": request.headers.get("user-agent"),
-            "modo": body.mode,
-        },
-    )
-    # Cabeçalhos padrão (RFC 9745 / 8594): um cliente bem-comportado os registra.
-    response.headers["Deprecation"] = "true"
-    response.headers["Link"] = '</api/v1/orquestrador/stream>; rel="successor-version"'
-
-    await check_limit(db, user)
-    prompt, images, extractions = await resolve_files_context(body.prompt, body.anexos(), user.id, db)
-
-    service = OrquestradorService(
-        db=db,
-        user_id=user.id,
-        company_id=user.company_id,
-        user_specialty=user.specialty,
-        user_med_status=user.med_status,
-    )
-    return await service.query(
-        prompt=prompt,
-        conversation_id=body.conversation_id,
-        force=body.force,
-        clarification_answers=body.clarification_answers,
-        mode=body.mode,
-        folder_id=body.folder_id,
-        image_content=images,
-        # Ids, e não os objetos: o serviço de streaming abre a própria sessão,
-        # e um objeto ORM preso a outra sessão não sobrevive à travessia.
-        # Manter os dois caminhos iguais evita que só um deles quebre.
-        attachment_ids=[e.id for e in extractions],
-    )
-
-
 @router.post("/stream")
 @limiter.limit("30/minute")
 async def orquestrador_stream(
@@ -185,8 +108,20 @@ async def orquestrador_stream(
     - done       → metadados finais (PubMed, custo, specialty, etc.)
     - error      → erro fatal
 
-    Os modos de farmácia também são atendidos aqui: a base responde de uma vez,
-    então o texto chega num único evento `token`.
+    Modos (triagem automática, ou o escolhido pelo médico):
+    - QUICK_SEARCH → Perplexity (respostas rápidas com fontes)
+    - CLINICAL_REASONING → Claude Sonnet (raciocínio clínico avançado)
+    - PHARMA_CHECK → PharmaDB (interações medicamentosas entre 2+ fármacos)
+    - PHARMA_BULA → PharmaDB (bula completa de um medicamento)
+    - PHARMA_RECEITA → PharmaDB (receituário e dispensação — Portaria 344)
+    - PHARMA_GENERICO → PharmaDB (genéricos e similares intercambiáveis)
+    - PRODUCTIVITY → GPT-5.4 Nano (tarefas não clínicas)
+    - DATA_OCEAN → Sabiá 4 Thinking (bases públicas brasileiras). Só por escolha
+      explícita do médico; o fluxo agêntico roda inteiro na Maritaca antes do texto.
+
+    Os modos de farmácia são atendidos por `orquestrador_pharma`: a base responde
+    de uma vez, então o texto chega num único evento `token`. É o único caminho
+    do orquestrador desde que o `/query` foi aposentado (C32).
     """
     await check_limit(db, user)
     prompt, images, extractions = await resolve_files_context(body.prompt, body.anexos(), user.id, db)

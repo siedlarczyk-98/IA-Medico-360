@@ -1,5 +1,7 @@
 """
-Peças comuns a `/orquestrador/query` e `/orquestrador/stream`.
+Peças do orquestrador que já foram comuns a `/orquestrador/query` e
+`/orquestrador/stream`. O `/query` foi aposentado (C32); ficaram aqui porque
+separadas do serviço de stream são testáveis sem simular o stream inteiro.
 
 Os dois serviços nasceram como cópias quase literais um do outro: título de
 conversa, resolução de posse da conversa, consolidação de clarificação e

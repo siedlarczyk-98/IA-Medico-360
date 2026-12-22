@@ -153,5 +153,5 @@ def test_httpx_nao_loga_urls():
 def test_o_log_da_aplicacao_continua_em_info():
     """Contraprova: silenciar biblioteca não pode silenciar a aplicação."""
     setup_logging(level="INFO", json_output=True)
-    assert logging.getLogger("app.services.orquestrador_service").isEnabledFor(logging.INFO)
+    assert logging.getLogger("app.services.orquestrador_stream_service").isEnabledFor(logging.INFO)
     setup_logging(level="WARNING", json_output=False)

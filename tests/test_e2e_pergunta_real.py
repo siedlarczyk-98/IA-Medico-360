@@ -36,6 +36,7 @@ Precisa das chaves reais no ambiente (as mesmas do `.env`). Vale rodar antes de
 um deploy, não a cada commit.
 """
 
+import json
 import os
 
 import pytest
@@ -63,8 +64,47 @@ pytestmark = [
 PERGUNTA = "Qual a dose usual de amoxicilina para sinusite bacteriana em adultos?"
 
 
+async def _perguntar_pelo_stream(client, user, monkeypatch, db_conn, corpo, timeout=90):
+    """POST em `/orquestrador/stream`, o único caminho desde que o `/query` foi
+    aposentado (C32). Devolve `[(evento, dados), ...]`.
+
+    A fábrica de sessão é presa à conexão do teste pelo mesmo motivo explicado em
+    `test_modo_clinico_streama_no_sonnet_5`: o stream abre a própria sessão, e sem
+    isto ela não enxerga o `user` da fixture.
+    """
+    monkeypatch.setattr(
+        "app.api.v1.endpoints.orquestrador.async_session_factory",
+        fabrica_sobre(db_conn),
+    )
+    eventos: list[tuple[str, dict]] = []
+    evento: str | None = None
+    async with client.stream(
+        "POST",
+        "/api/v1/orquestrador/stream",
+        json=corpo,
+        headers=auth_headers(user),
+        timeout=timeout,
+    ) as resp:
+        assert resp.status_code == 200, (await resp.aread()).decode()
+        async for linha in resp.aiter_lines():
+            if linha.startswith("event: "):
+                evento = linha[7:].strip()
+            elif linha.startswith("data: ") and evento is not None:
+                eventos.append((evento, json.loads(linha[6:])))
+                evento = None
+    erros = [dados for nome, dados in eventos if nome == "error"]
+    assert not erros, f"o stream emitiu erro: {erros}"
+    return eventos
+
+
+def _done(eventos: list[tuple[str, dict]]) -> dict:
+    finais = [dados for nome, dados in eventos if nome == "done"]
+    assert finais, f"o stream terminou sem `done`: {[nome for nome, _ in eventos]}"
+    return finais[-1]
+
+
 async def test_pergunta_de_ponta_a_ponta_devolve_resposta_e_grava_no_banco(
-    client, user, db, model_pricing_factory
+    client, user, db, db_conn, model_pricing_factory, monkeypatch
 ):
     """O fluxo inteiro: HTTP → DLP → triagem → provedor → persistência.
 
@@ -77,18 +117,14 @@ async def test_pergunta_de_ponta_a_ponta_devolve_resposta_e_grava_no_banco(
         input_per_million="1.00", output_per_million="1.00",
     )
 
-    resp = await client.post(
-        "/api/v1/orquestrador/query",
-        json={"prompt": PERGUNTA, "mode": "QUICK_SEARCH"},
-        headers=auth_headers(user),
-        timeout=90,
+    eventos = await _perguntar_pelo_stream(
+        client, user, monkeypatch, db_conn, {"prompt": PERGUNTA, "mode": "QUICK_SEARCH"},
     )
-
-    assert resp.status_code == 200, resp.text
-    corpo = resp.json()
+    corpo = _done(eventos)
 
     # A resposta chegou e não está vazia.
-    assert corpo.get("response_text"), "o médico receberia uma resposta vazia"
+    texto = "".join(dados.get("text", "") for nome, dados in eventos if nome == "token")
+    assert texto.strip(), "o médico receberia uma resposta vazia"
     assert corpo.get("conversation_id")
     assert corpo.get("interaction_id")
 
@@ -109,9 +145,11 @@ async def test_pergunta_de_ponta_a_ponta_devolve_resposta_e_grava_no_banco(
     assert respostas[0].response_text
 
 
-async def test_o_custo_real_e_contabilizado(client, user, db, model_pricing_factory):
-    """O bug que a revisão de hoje encontrou: `check_limit` lia um contador que
-    o `/query` nunca incrementava.
+async def test_o_custo_real_e_contabilizado(
+    client, user, db, db_conn, model_pricing_factory, monkeypatch
+):
+    """O bug que uma revisão encontrou: `check_limit` lia um contador que o
+    `/query` (hoje aposentado) nunca incrementava. Segue valendo para o stream.
 
     Um mock não pegaria isto — precisa de `tokens_in`/`tokens_out` de verdade,
     vindos do provedor.
@@ -123,11 +161,8 @@ async def test_o_custo_real_e_contabilizado(client, user, db, model_pricing_fact
         input_per_million="1.00", output_per_million="1.00",
     )
 
-    await client.post(
-        "/api/v1/orquestrador/query",
-        json={"prompt": PERGUNTA, "mode": "QUICK_SEARCH"},
-        headers=auth_headers(user),
-        timeout=90,
+    await _perguntar_pelo_stream(
+        client, user, monkeypatch, db_conn, {"prompt": PERGUNTA, "mode": "QUICK_SEARCH"},
     )
 
     interacao = (await db.execute(
@@ -176,7 +211,9 @@ async def test_streaming_entrega_o_texto_em_pedacos(client, user, model_pricing_
     assert "done" in eventos
 
 
-async def test_a_triagem_real_classifica_a_pergunta(client, user, db, model_pricing_factory):
+async def test_a_triagem_real_classifica_a_pergunta(
+    client, user, db, db_conn, model_pricing_factory, monkeypatch
+):
     """Sem `mode` explícito, quem escolhe é a triagem — um LLM.
 
     Verifica que ela devolve um modo VÁLIDO, não um modo específico: exigir
@@ -195,14 +232,8 @@ async def test_a_triagem_real_classifica_a_pergunta(client, user, db, model_pric
             input_per_million="1.00", output_per_million="1.00",
         )
 
-    resp = await client.post(
-        "/api/v1/orquestrador/query",
-        json={"prompt": PERGUNTA},
-        headers=auth_headers(user),
-        timeout=90,
-    )
+    await _perguntar_pelo_stream(client, user, monkeypatch, db_conn, {"prompt": PERGUNTA})
 
-    assert resp.status_code == 200, resp.text
     interacao = (await db.execute(
         select(Interaction).where(Interaction.user_id == user.id)
     )).scalar_one()
@@ -230,66 +261,13 @@ PERGUNTA_CLINICA = (
 )
 
 
-async def test_modo_clinico_responde_no_sonnet_5(client, user, db, model_pricing_factory):
-    """
-    O caminho clínico contra a API real, com o modelo novo.
-
-    Se o filtro de `temperature` falhar, a Anthropic devolve 400 e o serviço cai
-    no fallback (`gpt-4o`) — silenciosamente, porque o fallback existe para isso.
-    Por isso a asserção sobre `is_fallback`: sem ela, o teste passaria verde com
-    o modo clínico inteiro rodando no modelo errado.
-    """
-    for mid, ptype in (
-        ("claude-sonnet-5", "anthropic"),
-        ("gpt-4o", "openai"),
-        ("gemini-2.5-flash", "google"),
-    ):
-        await model_pricing_factory(
-            model_id=mid, provider_type=ptype,
-            input_per_million="1.00", output_per_million="1.00",
-        )
-
-    resp = await client.post(
-        "/api/v1/orquestrador/query",
-        json={"prompt": PERGUNTA_CLINICA, "mode": "CLINICAL_REASONING"},
-        headers=auth_headers(user),
-        timeout=120,
-    )
-
-    assert resp.status_code == 200, resp.text
-    corpo = resp.json()
-
-    assert corpo.get("response_text"), "o médico receberia uma resposta vazia"
-    assert corpo["mode"] == "CLINICAL_REASONING"
-
-    # O ponto do teste: respondeu o modelo que se pretendia, e não o fallback.
-    assert corpo["is_fallback"] is False, (
-        "caiu no fallback — provavelmente a Anthropic recusou o payload. "
-        "Suspeite do filtro de `temperature` em `AnthropicProvider`."
-    )
-    assert corpo["model_used"] == "claude-sonnet-5", (
-        f"respondeu {corpo['model_used']}, não o modelo clínico configurado"
-    )
-
-    # E o efeito no banco, que é o que sobrevive ao reload da conversa.
-    respostas = (await db.execute(select(InteractionResponse))).scalars().all()
-    assert len(respostas) == 1
-    assert respostas[0].response_text
-    assert respostas[0].model_used == "claude-sonnet-5"
-    assert respostas[0].cost_usd > 0, (
-        "custo zero com pricing cadastrado indica que o `model_id` gravado "
-        "diverge do usado em `calculate_cost`"
-    )
-
-
 async def test_modo_clinico_streama_no_sonnet_5(
     client, db, db_conn, user, model_pricing_factory, monkeypatch
 ):
     """
-    O mesmo, pelo `/stream` — os dois caminhos montam o payload por funções
-    diferentes do provider (`complete` e `stream`), e o filtro de `temperature`
-    precisou ser aplicado nos dois. Um só corrigido é a divergência
-    `/query`↔`/stream` que este projeto já teve quatro vezes.
+    O caminho clínico contra a API real, com o modelo novo. Era o par de um teste
+    pelo `/query`, que saiu com a rota (C32); o filtro de `temperature` vale para
+    `complete` (fallback) e `stream`.
 
     O `monkeypatch` da factory é necessário, não decorativo: o serviço de
     streaming abre a PRÓPRIA sessão via `async_session_factory`, fora do

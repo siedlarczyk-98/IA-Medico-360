@@ -10,7 +10,7 @@ de modelos (agregador).
 from sqlalchemy import select
 
 from app.models.models import InteractionResponse
-from app.services import orquestrador_service, resposta_truncada
+from app.services import resposta_truncada
 from app.services.integracoes import ai_providers
 from app.services.integracoes.ai_providers import ProviderResponse, StreamToken
 from tests.test_agregador_resiliencia import _consultar, _texto_de, registra_providers, sem_enriquecimento  # noqa: F401
@@ -80,33 +80,6 @@ async def test_fallback_do_stream_cortado_tambem_avisa(servico, db, model_pricin
 
     assert "".join(d["text"] for e, d in eventos if e == "token").endswith(AVISO)
     assert (await _resposta_gravada(db)).extra_metadata["truncada"] is True
-
-
-# ── /query ───────────────────────────────────────────────────────────────────
-
-async def test_query_devolve_e_grava_o_aviso(db, user, model_pricing_factory, monkeypatch):
-    await model_pricing_factory(model_id="sonar-pro", provider_type="perplexity")
-    monkeypatch.setitem(ai_providers.PROVIDER_TYPE_REGISTRY, "perplexity", StreamCortado())
-
-    async def _suficiente(*a, **k):
-        return {"sufficient": True, "questions": []}
-
-    async def _sem_cache(*a, **k):
-        return None, None, None
-
-    monkeypatch.setattr(orquestrador_service, "check_clarification", _suficiente)
-    monkeypatch.setattr(orquestrador_service, "get_cached_response", _sem_cache)
-    monkeypatch.setattr(
-        orquestrador_service.OrquestradorService, "_agendar_pos_processamento", lambda self, **k: None
-    )
-
-    servico_query = orquestrador_service.OrquestradorService(db=db, user_id=user.id)
-    resposta = await servico_query.query(prompt="Posologia da amoxicilina?", mode="QUICK_SEARCH")
-
-    assert resposta["response_text"].endswith(AVISO)
-    ir = await _resposta_gravada(db)
-    assert ir.response_text.endswith(AVISO)
-    assert ir.extra_metadata["truncada"] is True
 
 
 # ── comparador de modelos ────────────────────────────────────────────────────
