@@ -102,6 +102,17 @@ Anotar o valor real de cada item; vários estão pendentes desde setembro.
 - `Stream falhou em sonar-pro`: aparece em conversas dentro de pasta? (confirma C20)
 - `este processo é o líder` vindo de host que não é o Railway (confirma se C2 já aconteceu)
 
+**Feito (2026-12-22).** Busca filtrada pelo CLI (`railway logs <deploy> --filter`) nos
+43 deploys do backend desde 03/11. O Railway guarda ~28 dias, então a janela real foi de
+24/11 a 22/12, não de 90 dias.
+- `orquestrador_query_obsoleto`: **0**.
+- `Stream falhou em sonar-pro`: **0**. Qualquer `Stream falhou`, de qualquer modelo:
+  também **0**. Nenhuma resposta caiu no fallback no período.
+- `este processo é o líder`: 42 linhas, uma eleição por deploy (cinco no deploy em uso,
+  reeleições depois do reinício do banco de 22/12). O log do Railway só mostra processos
+  do Railway: uma máquina local nunca apareceria aqui, então esta pergunta não se
+  responde por este caminho. O C2 já impede o agendador fora do ambiente certo.
+
 ### P5 — Três consultas de conferência · P · Ruben (DBeaver, tabelas base)
 
 - `digest_sends` consecutivos do mesmo usuário com `article_ids` repetidos (confirma C9)
@@ -447,6 +458,10 @@ mensagem só.
 do bloco de pasta é decisão de qualidade registrada no T12 do plano anterior —
 fundir, não mover.
 
+**Fechado sem fazer (2026-12-22): o P4 não confirmou o defeito.** Nenhuma falha de
+stream em 28 dias, de nenhum modelo. Reabrir só se `Stream falhou` voltar a aparecer
+em conversa de pasta.
+
 ### C21 — Resposta truncada é detectada e avisada · P · código
 
 **Problema.** Nenhum provider lê `stop_reason`/`finish_reason`. O modo "rápido"
@@ -712,6 +727,9 @@ rota, método e testes de paridade; migrar as quatro chamadas de
 `test_e2e_pergunta_real.py` para `/stream`.
 
 **Depende de:** P4 sem ocorrência no log. O passo 1 pode ir antes.
+
+**P4 (2026-12-22): zero chamadas em 28 dias**, o máximo que o Railway guarda (o
+plano pedia 90). Seguir com os 28 dias é decisão do Ruben.
 
 ### C33 — Documentação em dia e travada · P · código
 

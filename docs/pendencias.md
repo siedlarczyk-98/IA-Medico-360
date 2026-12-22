@@ -7,15 +7,15 @@
 >
 > **Aberto em 2026-12-22 (fim do dia)** — detalhe no item correspondente do plano:
 >
-> - **Ruben, produção:** P3 (falta só o limite de memória do backend); P4 (três logs —
->   destrava C20 e C32); P5 (três consultas de conferência); C8 (backup cifrado com
->   ensaio de restore, depende da Q7).
+> - **Ruben, produção:** P3 (falta só o limite de memória do backend); P5 (três
+>   consultas de conferência); C8 (backup cifrado com ensaio de restore, depende da Q7).
 > - **Ruben, homologação e painel:** C25 (funil depois da próxima cópia da Waid);
 >   C28 (conferir janeiro de 2027 contra as faturas; os cards já
 >   leem `gerencial.custo_ia`); portão da Fase 3 (os três números do topo do painel contra
 >   uma consulta independente); portão da Fase 4 (homologar o embed, o login e as
 >   LPs depois dos PRs do C34).
-> - **Código:** C20 e C32 (esperam o P4); Fase 5 (C35 primeiro, depende da Q10;
+> - **Código:** C32 (o P4 deu zero uso em 28 dias; seguir com 28 em vez de 90 é decisão
+>   do Ruben); Fase 5 (C35 primeiro, depende da Q10;
 >   C48: comparar o patamar de memória 24 h depois do deploy).
 > - **Decisões:** Q5 a Q10.
 
