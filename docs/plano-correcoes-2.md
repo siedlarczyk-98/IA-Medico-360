@@ -5,8 +5,8 @@
 > módulo de notícias) mais o diagnóstico da Waid, todas somente leitura, sobre o
 > commit `98f3a3d`. Este documento é o plano de execução, não a análise.
 >
-> **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 em aberto; C20 fechado sem fazer);
-> Fase 3 feita, falta o portão; Fase 4 com C30 a C34 feitos (falta o portão); C43 a C47 e o item do NER do histórico feitos; C48 no repo, falta comparar a memória; Q5, Q6, Q8 e Q9 decididas (Q5, Q6 e Q9 já executadas), Q7 também decidida (C8 com código pronto, falta configurar); falta a Q10. A lista curta do
+> **Status (2026-12-22):** Fases 1 e 2 com portão fechado (C8 feito em 2026-12-22; C20 fechado sem fazer);
+> Fase 3 feita, falta o portão; Fase 4 com C30 a C34 feitos (falta o portão); C43 a C47 e o item do NER do histórico feitos; C48 no repo, falta comparar a memória; Q5, Q6, Q8 e Q9 decididas (Q5, Q6 e Q9 já executadas), Q7 também decidida e o C8 no ar; falta a Q10. A lista curta do
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
@@ -267,7 +267,13 @@ Depois disso, mover e cifrar ou apagar `backups/` local.
 
 **Depende de:** Q7 (onde guardar).
 
-> **Código pronto (2026-12-22, branch `fase-1-c8-backup`); falta a configuração.**
+> **Feito (2026-12-22).** Configurado pelo Ruben e no ar desde o PR #44. Primeira rodada
+> manual (run #1) verde nos dois jobs: dump de 7,2 MB com 57 tabelas com dados, enviado
+> cifrado a `diario/`; o ensaio baixou o mesmo objeto, decifrou com a chave
+> pós-quântica e restaurou 57 tabelas (182 mil linhas, revisão `024`, interação mais
+> nova da mesma tarde). Falta só a limpeza de `backups/` local (dumps em claro).
+>
+> **Como foi feito.**
 > `.github/workflows/backup.yml`: `pg_dump` diário com `backup_leitura`
 > (`pg_read_all_data`), cifra com `age`, envio ao R2 em `diario/` (e `mensal/` no
 > dia 1); aos domingos, baixa o mesmo arquivo, decifra, restaura com
