@@ -203,3 +203,54 @@ async def test_dlp_preserva_o_papel_ao_sanitizar(monkeypatch):
     await DlpEnforcingProvider(ProviderEspiao()).complete("m", "p", history=HISTORICO)
 
     assert [m["role"] for m in capturado["history"]] == ["user", "assistant"]
+
+
+@pytest.mark.asyncio
+async def test_turno_do_assistente_passa_so_pelas_regex(monkeypatch):
+    """O NER roda nos turnos do médico; nos do modelo, só as regex.
+
+    É a mesma regra da gravação (`use_ner=False` nas respostas, ver
+    `sanitize_prompt_async`): o modelo só recebeu texto que já passou pelo NER,
+    e o NER sobre a saída clínica só come nome de fármaco e epônimo. Era também
+    o maior custo antes do primeiro token (~260 ms numa conversa longa, ~2 s
+    com PDF). As regex ficam: resposta gravada antes do DLP de escrita (D1,
+    2026-09-15) chega aqui sem sanitização nenhuma.
+    """
+    from app.middleware import ner
+
+    vistos_pelo_ner: list[str] = []
+
+    def ner_espiao(texto):
+        vistos_pelo_ner.append(texto)
+        return []
+
+    monkeypatch.setattr(ner, "find_person_spans", ner_espiao)
+    capturado = {}
+
+    class ProviderEspiao:
+        async def complete(self, model_id, prompt, **kwargs):
+            capturado["history"] = kwargs.get("history")
+
+            class R:
+                text = "ok"
+                tokens_in = tokens_out = 1
+                citations = None
+            return R()
+
+        async def stream(self, *a, **k):
+            yield None
+
+    historico = [
+        {"role": "user", "content": "dor torácica há 2 dias"},
+        {"role": "assistant", "content": "Resposta antiga com CPF 529.982.247-25 e Xarelto"},
+    ]
+    await DlpEnforcingProvider(ProviderEspiao()).complete(
+        "m", "pergunta atual", history=historico
+    )
+
+    assert not any("Xarelto" in t for t in vistos_pelo_ner), "NER rodou no turno do modelo"
+    assert "dor torácica há 2 dias" in vistos_pelo_ner, "NER deixou de rodar no turno do médico"
+    assert "pergunta atual" in vistos_pelo_ner
+    resposta = capturado["history"][1]["content"]
+    assert "529.982.247-25" not in resposta, "as regex precisam continuar no turno do modelo"
+    assert "Xarelto" in resposta

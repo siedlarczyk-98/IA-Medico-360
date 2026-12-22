@@ -14,10 +14,9 @@
 >   C28 (trocar os cards 13863 e 13869 para `gerencial.custo_ia` e conferir um mês
 >   contra as faturas); portão da Fase 3 (os três números do topo do painel contra
 >   uma consulta independente); portão da Fase 4 (homologar o embed, o login e as
->   LPs depois dos PRs do C34). Rodar a migration `024_news_datas_not_null` em
->   produção antes do merge do C43.
+>   LPs depois dos PRs do C34).
 > - **Código:** C20 e C32 (esperam o P4); Fase 5 (C35 primeiro, depende da Q10;
->   C44 a C48 conforme medição); o item condicionado do NER do histórico.
+>   C44 a C48 conforme medição).
 > - **Decisões:** Q5 a Q10.
 
 Atualizado em 2026-09-21. Plano completo em `docs/pitacos-do-fable.md`; resultado da
