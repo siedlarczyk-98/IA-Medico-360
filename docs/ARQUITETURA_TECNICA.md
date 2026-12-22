@@ -879,6 +879,10 @@ PostgreSQL com a extensão `vector` (pgvector). Um banco físico, **cinco schema
 mais dois só de views (`gerencial` e `interno`, abaixo); as FKs
 cruzam schemas livremente (separação lógica, não física).
 
+No servidor de produção a aplicação usa o banco `railway`. O banco `postgres` existe
+vazio de propósito: a imagem do Railway carrega o `pg_cron`, que trabalha nele, e
+sem ele o log do banco repete um erro por segundo. Ver o runbook, "Postgres fora do ar".
+
 | Schema | Tabelas | FKs | Model | Nasceu em |
 |---|---|---|---|---|
 | `public` | 22 | 23 | `app/models/models.py` | `000_baseline` |
