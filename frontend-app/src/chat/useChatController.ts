@@ -22,6 +22,12 @@
  *
  * Sem efeitos, de propósito: tudo aqui é disparado por evento do usuário ou do
  * stream.
+ *
+ * CACHE DE CONVERSA (C47)
+ * Voltar a uma conversa já aberta mostra na hora o que estava nela e revalida
+ * pela rede em segundo plano. Só em memória: nada de conversa clínica no
+ * `localStorage` do navegador (que pode ser de um computador compartilhado).
+ * A memória morre com a aba, e sair ou perder a sessão navega a página inteira.
  */
 
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -42,22 +48,64 @@ import {
 
 type ParametrosDeEnvio = Parameters<typeof streamQuery>[0] & { effort?: Effort; file_ids?: string[] };
 
+/** Quantas conversas ficam guardadas para a volta instantânea. */
+export const CONVERSAS_EM_MEMORIA = 20;
+
+interface ConversaGuardada {
+  messages: Message[];
+  folderName: string | undefined;
+}
+
+/**
+ * O que vale guardar de uma conversa ao sair dela: sem o aviso de erro com
+ * "Tentar novamente" (o botão repete o último envio, que é de outra conversa
+ * quando o médico voltar) e sem a resposta ainda pela metade.
+ */
+function paraGuardar(messages: Message[], emStreaming: string | null): Message[] {
+  return messages.filter(m => !m.podeTentarDeNovo && (emStreaming === null || m.id !== emStreaming));
+}
+
+/** Mesmas mensagens? Comparação barata, para a revalidação não redesenhar à toa. */
+function mesmasMensagens(a: Message[], b: Message[]): boolean {
+  return a.length === b.length
+    && a.every((m, i) => m.role === b[i].role && m.content === b[i].content && m.mode === b[i].mode);
+}
+
 export function useChatController() {
   const queryClient = useQueryClient();
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMensagensDoEstado] = useState<Message[]>([]);
+  // Espelho das mensagens, para guardar a conversa ao sair dela sem fazer os
+  // callbacks dependerem de `messages` (eles precisam ser estáveis). Atualizado
+  // dentro do updater, que o React também roda para o estado que vai à tela.
+  const mensagensRef = useRef<Message[]>([]);
+  const setMessages = useCallback((valor: Message[] | ((prev: Message[]) => Message[])) => {
+    setMensagensDoEstado(prev => {
+      const next = typeof valor === 'function' ? valor(prev) : valor;
+      mensagensRef.current = next;
+      return next;
+    });
+  }, []);
   const [streaming, setStreaming] = useState(false);
   // Separado de `streaming` de propósito: entre `text_done` e `done` o texto já
   // está inteiro na tela e só faltam metadados (PubMed, especialidade). Esse
   // intervalo não pode bloquear a digitação — a resposta parece pronta porque
   // está pronta.
   const [finalizing, setFinalizing] = useState(false);
-  const [activeConvId, setActiveConvId] = useState<string | undefined>();
+  const conversaAbertaRef = useRef<{ id: string | undefined; folderName: string | undefined }>({
+    id: undefined, folderName: undefined,
+  });
+  const [activeConvId, setIdDoEstado] = useState<string | undefined>();
   const [clarification, setClarification] = useState<PendingClarification | null>(null);
   const [selectedMode, setSelectedMode] = useState<OrchestratorMode>('QUICK_SEARCH');
   const [scrollTrigger, setScrollTrigger] = useState(0);
   const [conversaAbertaTrigger, setConversaAbertaTrigger] = useState(0);
   const [carregandoConversa, setCarregandoConversa] = useState(false);
   const selecaoRef = useRef(0);
+  // LRU: a ordem de inserção do Map é a ordem de uso; a mais antiga sai primeiro.
+  const memoriaRef = useRef(new Map<string, ConversaGuardada>());
+  // Conta envios. A revalidação de uma conversa só substitui a tela se nada foi
+  // enviado desde que ela começou — senão apagaria a pergunta recém-feita.
+  const enviosRef = useRef(0);
   const ultimoEnvioRef = useRef<ParametrosDeEnvio | null>(null);
   const [usageTick, setUsageTick] = useState(0);
   const pendingFolderIdRef = useRef<string | undefined>(undefined);
@@ -66,7 +114,17 @@ export function useChatController() {
   const [pendingFolderName, setPendingFolderName] = useState<string | undefined>();
   // Pasta da conversa ABERTA (diferente de `pendingFolderName`, que é a pasta
   // onde uma conversa nova vai nascer). Alimenta o aviso de contexto cruzado.
-  const [activeFolderName, setActiveFolderName] = useState<string | undefined>();
+  const [activeFolderName, setPastaDoEstado] = useState<string | undefined>();
+  // Os dois acima passam por aqui para a ref saber, sem render, que conversa
+  // está aberta — é ela que vai para a memória quando o médico sair.
+  const setActiveConvId = useCallback((id: string | undefined) => {
+    conversaAbertaRef.current.id = id;
+    setIdDoEstado(id);
+  }, []);
+  const setActiveFolderName = useCallback((nome: string | undefined) => {
+    conversaAbertaRef.current.folderName = nome;
+    setPastaDoEstado(nome);
+  }, []);
   const abortRef = useRef<AbortController | null>(null);
 
   // Id da mensagem de assistente em streaming, para removê-la se o stream for
@@ -109,6 +167,7 @@ export function useChatController() {
     abortRef.current?.abort();
     cancelFlush();
     ultimoEnvioRef.current = params;
+    enviosRef.current += 1;
 
     // Remove a mensagem parcial deixada por um stream anterior abortado.
     // Filtra pelo id em vez de truncar a lista a partir de um índice: o índice
@@ -289,7 +348,7 @@ export function useChatController() {
       }
       setUsageTick(t => t + 1);
     }
-  }, [cancelFlush, scheduleFlush, queryClient]);
+  }, [cancelFlush, scheduleFlush, queryClient, setMessages, setActiveConvId]);
 
 
   // O anexo em edição não é espelhado em estado do App: ele só servia para as
@@ -306,7 +365,7 @@ export function useChatController() {
       attachments: attachments?.map(a => ({ id: a.fileId, file_name: a.name, file_type: a.fileType })),
     }]);
     setScrollTrigger(n => n + 1);
-  }, [activeConvId, selectedMode, runOrquestrador]);
+  }, [activeConvId, selectedMode, runOrquestrador, setMessages]);
 
   const sendClarification = useCallback((answers: string) => {
     if (!clarification) return;
@@ -316,7 +375,7 @@ export function useChatController() {
       conversation_id: clarification.conversationId,
       clarification_answers: answers,
     });
-  }, [clarification, runOrquestrador]);
+  }, [clarification, runOrquestrador, setMessages]);
 
   /**
    * "Tentar novamente": repete o último envio, sem o médico redigitar. Tira o
@@ -327,7 +386,7 @@ export function useChatController() {
     if (!params) return;
     setMessages(prev => prev.filter(m => !m.podeTentarDeNovo));
     void runOrquestrador(params);
-  }, [runOrquestrador]);
+  }, [runOrquestrador, setMessages]);
 
   /** "Parar": cancela a resposta em andamento. O texto já recebido fica na tela. */
   const handleStop = useCallback(() => {
@@ -336,7 +395,22 @@ export function useChatController() {
     setFinalizing(false);
   }, []);
 
+  /** Guarda a conversa aberta na memória, como está na tela agora. */
+  const guardarConversaAberta = useCallback(() => {
+    const { id, folderName } = conversaAbertaRef.current;
+    if (id === undefined) return;
+    const msgs = paraGuardar(mensagensRef.current, streamMsgIdRef.current);
+    if (msgs.length === 0) return;
+    const memoria = memoriaRef.current;
+    memoria.delete(id);
+    memoria.set(id, { messages: msgs, folderName });
+    while (memoria.size > CONVERSAS_EM_MEMORIA) {
+      memoria.delete(memoria.keys().next().value as string);
+    }
+  }, []);
+
   const handleNew = useCallback((folderId?: string, folderName?: string) => {
+    guardarConversaAberta();
     abortRef.current?.abort();
     selecaoRef.current += 1; // uma conversa ainda carregando não pode cair em cima desta
     setCarregandoConversa(false);
@@ -349,9 +423,12 @@ export function useChatController() {
     setSelectedMode('QUICK_SEARCH');
     pendingFolderIdRef.current = folderId;
     setPendingFolderName(folderName);
-  }, []);
+  }, [guardarConversaAberta, setActiveConvId, setActiveFolderName, setMessages]);
 
   const handleSelectConversation = useCallback(async (id: string) => {
+    // Antes do abort: a resposta em andamento ainda está marcada como parcial e
+    // fica fora da cópia. O servidor devolve a versão inteira na revalidação.
+    guardarConversaAberta();
     abortRef.current?.abort();
     // CORRIDA: clicar em duas conversas em sequência disparava dois pedidos, e a
     // resposta que chegasse POR ÚLTIMO ganhava — que não é necessariamente a do
@@ -359,31 +436,47 @@ export function useChatController() {
     // destacado na lateral. Cada clique ganha um número; resposta de número velho
     // é descartada.
     const pedido = ++selecaoRef.current;
-    // Resposta imediata ao clique: a lateral já destaca a conversa e a área
-    // central mostra que está carregando. Antes não acontecia NADA até a rede
-    // responder.
+    // Resposta imediata ao clique: a lateral já destaca a conversa. Se ela já foi
+    // aberta nesta aba, o conteúdo aparece na hora e a rede só confirma; se não,
+    // a área central mostra que está carregando.
+    const guardada = memoriaRef.current.get(id);
     setActiveConvId(id);
-    setMessages([]);
-    setCarregandoConversa(true);
     setStreaming(false);
     setFinalizing(false);
     setClarification(null);
     pendingFolderIdRef.current = undefined;
     setPendingFolderName(undefined);
+    if (guardada) {
+      setMessages(guardada.messages);
+      setActiveFolderName(guardada.folderName);
+      setConversaAbertaTrigger(n => n + 1);
+      setCarregandoConversa(false);
+    } else {
+      setMessages([]);
+      setCarregandoConversa(true);
+    }
+    const enviosAntes = enviosRef.current;
     try {
       const detail = await getConversation(id);
       if (pedido !== selecaoRef.current) return;
+      // Uma pergunta feita sobre a cópia da memória enquanto a rede respondia
+      // é mais nova que esta resposta: a tela fica como está.
+      if (enviosRef.current !== enviosAntes) return;
       // O backend devolve o modo cru ("PRODUCTIVITY"); ao vivo a mensagem passa
       // por chipModeFor. Sem esta conversão a conversa reaberta mostrava o nome
       // interno do modo no lugar do chip — mesma resposta com duas aparências.
-      setMessages(detail.messages.map(m =>
+      const doServidor = detail.messages.map(m =>
         m.role === 'assistant' && m.mode
           ? { ...m, mode: chipModeFor(m.mode) }
           : m
-      ));
+      );
       setActiveConvId(detail.id);
       setActiveFolderName(detail.folder_name ?? undefined);
-      setConversaAbertaTrigger(n => n + 1);
+      // Igual à cópia: nada muda na tela, nem a rolagem volta para o fim.
+      if (!guardada || !mesmasMensagens(guardada.messages, doServidor)) {
+        setMessages(doServidor);
+        setConversaAbertaTrigger(n => n + 1);
+      }
       setCarregandoConversa(false);
     } catch (err) {
       if (pedido !== selecaoRef.current) return;
@@ -393,9 +486,14 @@ export function useChatController() {
         sessaoExpirou({ conversaId: id });
         return;
       }
+      // Rede fora com a cópia na tela: o médico continua lendo o que já tinha.
+      if (guardada && !(err instanceof ErroDeApi && err.status === 404)) return;
+      memoriaRef.current.delete(id);
+      // Sem guardar de novo a conversa que acabou de falhar.
+      conversaAbertaRef.current.id = undefined;
       handleNew();
     }
-  }, [handleNew]);
+  }, [guardarConversaAberta, handleNew, setActiveConvId, setActiveFolderName, setMessages]);
 
   return {
     messages,

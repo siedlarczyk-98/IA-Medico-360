@@ -16,7 +16,7 @@
 >   uma consulta independente); portão da Fase 4 (homologar o embed, o login e as
 >   LPs depois dos PRs do C34).
 > - **Código:** C20 e C32 (esperam o P4); Fase 5 (C35 primeiro, depende da Q10;
->   C47 e C48 conforme medição).
+>   C48 conforme medição).
 > - **Decisões:** Q5 a Q10.
 
 Atualizado em 2026-09-21. Plano completo em `docs/pitacos-do-fable.md`; resultado da
@@ -204,8 +204,9 @@ Nada da fase 5 foi visto num navegador; os testes rodam em jsdom.
   identidade chegar depois. Não apliquei: três arquivos idênticos, sem teste.
 - **DEA offline (PWA)** não foi feito: um service worker não dá para testar aqui, e um
   com defeito fica preso no aparelho de quem instalou.
-- Cache de conversa ao alternar (item 36), painel lateral que recolhe (44), divisão do
-  pacote do chat e fontes (45) e acessibilidade (46) não foram feitos.
+- Painel lateral que recolhe (44), divisão do pacote do chat e fontes (45) e
+  acessibilidade (46) não foram feitos. O cache de conversa (36) e a casca desktop
+  sob demanda saíram no C47 do `docs/plano-correcoes-2.md`.
 - O noticias-app e o calculadoras-app não têm testes unitários; o noticias-app nem tem
   vitest instalado (lockfile precisa nascer em Linux).
 
