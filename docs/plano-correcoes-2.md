@@ -95,6 +95,9 @@ Anotar o valor real de cada item; vários estão pendentes desde setembro.
 - [x] Revisão atual do banco no head `021_interno_atividade` (`/health/ready` com `schema` ok em 2026-12-21)
 - [x] Serviços do repositório antigo `medico360-news` (worker e API): não existem no projeto Médico 360 (2026-12-22; o serviço `News` é o `noticias-app` deste repo)
 - [ ] Limite de memória do serviço do backend (define a urgência de C1)
+- [x] Achado fora da lista (2026-12-22): o log do banco repetia dois erros por segundo
+  (`pg_cron` procurando o banco `postgres`, que não existia). Resolvido com
+  `CREATE DATABASE postgres` e com OK do Ruben; detalhes no runbook, "Postgres fora do ar".
 
 ### P4 — Ler três logs de produção · P · Ruben
 

@@ -41,6 +41,27 @@ autenticadas falham (a validação de token consulta o banco).
 
 **Não** rode migrations para "consertar" — veja a seção de limitação abaixo.
 
+### Log do Postgres com dois erros por segundo (`pg_cron`)
+
+**Sintoma:** o log do serviço do banco repete, uma vez por segundo:
+`background worker "pg_cron launcher" ... exited with exit code 1` e
+`FATAL: database "postgres" does not exist`. Nada quebra para o usuário, mas o log
+entope (uma exportação de 5.000 linhas cobria só 40 minutos).
+
+**Causa:** a imagem do Postgres do Railway carrega o `pg_cron` em toda subida (ela
+acrescenta `shared_preload_libraries = '...,pg_cron'` no fim do
+`postgresql.auto.conf`), e o `pg_cron` trabalha no banco `postgres`. Esse banco,
+que todo Postgres tem desde a criação, não existia no nosso servidor.
+
+**Correção (feita em 2026-12-22, 17:23 UTC):** `CREATE DATABASE postgres;` com o
+usuário da aplicação. O log passou a mostrar `pg_cron scheduler started` e parou de
+repetir o erro. Nenhum código nosso usa o `pg_cron`, e o banco `postgres` fica vazio.
+
+- **Não apague o banco `postgres`:** os erros voltam no mesmo segundo.
+- **Tirar o `pg_cron` por `ALTER SYSTEM` não funciona:** foi tentado. A imagem
+  reescreve a linha na subida seguinte. O `ALTER SYSTEM RESET` desfez a tentativa,
+  e o `postgresql.auto.conf` ficou como antes (só `max_connections = 500`).
+
 ---
 
 ## Redis fora do ar
