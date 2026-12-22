@@ -853,6 +853,13 @@ Em `tests/evals/`, no molde do `E2E_REDE_REAL=1`:
 Os itens 1 a 5 não dependem de médico definindo "resposta boa". O 6 é o T10 do
 plano anterior.
 
+**Item 5 feito.** Cada resposta grava em `extra_metadata["rastreio"]` e no span
+(`medico360.*`) a versão do prompt (12 hex do SHA-256 do prompt do modo, sem
+o sufixo do perfil: muda sozinha quando o texto muda), o modo, o esforço, o
+motivo de parada cru do provedor (`end_turn`, `refusal`, `length`, `STOP`…)
+e os tokens de cache. A bula não tem prompt de modo: sai sem versão.
+`tests/test_rastreio_da_resposta.py` e `tests/test_resposta_truncada.py`.
+
 ### Só depois de C35
 
 - **C36 — Blocos comuns nos prompts** (`app/core/prompts.py`): idioma, papel e
@@ -1047,6 +1054,8 @@ conta no painel. Os grupos a ajustar acima não usam esses prefixos.
   seguem no histórico, no commit do `000_baseline` (`7bbc2cf`).
   `tests/test_decisoes_de_limpeza.py` reprova a pasta de volta.
 - **Q10.** Autorizar o C35 e indicar o médico que escreve a rubrica do item 6.
+  **Decidido (Ruben, 2026-12-22): itens 1 a 5 autorizados.** O médico do item 6
+  fica para quando houver alguém.
 
 ## O que este plano recomenda NÃO fazer
 

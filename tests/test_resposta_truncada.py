@@ -267,3 +267,70 @@ async def test_descricao_de_imagem_cortada_avisa(responder_com):
 
     assert r["description"].startswith("Hb 12,1; Ht")
     assert r["description"].endswith(file_extractor_service.AVISO_DESCRICAO_CORTADA)
+
+
+# ── motivo de parada cru (C35, item 5) ───────────────────────────────────────
+#
+# `truncado` responde "cortou por tamanho?". A avaliação precisa também de
+# "recusou?" e "filtro de conteúdo?", que o `truncado` trata como fim normal.
+
+@pytest.mark.parametrize(
+    ("provider", "modelo", "resposta", "kwargs", "esperado"),
+    [
+        (AnthropicProvider, "claude-sonnet-5", _anthropic("refusal"), {}, "refusal"),
+        (OpenAIProvider, "gpt-5.4-mini", _chat("content_filter"), {}, "content_filter"),
+        (OpenAIProvider, "gpt-5.4-mini", _responses("incomplete", "content_filter"),
+         {"web_search": True}, "content_filter"),
+        (OpenAIProvider, "gpt-5.4-mini", _responses("completed"), {"web_search": True}, "completed"),
+        (GeminiProvider, "gemini-2.5-flash", _gemini("SAFETY"), {}, "SAFETY"),
+        (PerplexityProvider, "sonar-pro", _chat("stop"), {}, "stop"),
+        (MaritacaProvider, "sabia-4", _chat("length"), {}, "length"),
+    ],
+    ids=["anthropic", "openai-chat", "openai-responses-filtro", "openai-responses-ok",
+         "gemini", "perplexity", "maritaca"],
+)
+async def test_complete_guarda_o_motivo_de_parada(responder_com, provider, modelo, resposta, kwargs, esperado):
+    responder_com(resposta)
+    r = await provider().complete(modelo, "p", system_prompt="s", **kwargs)
+    assert r.motivo_parada == esperado
+
+
+async def test_stream_anthropic_guarda_a_recusa(instalar_cliente):
+    instalar_cliente([
+        sse({"type": "message_start", "message": {"usage": {"input_tokens": 10}}}),
+        sse({"type": "content_block_delta", "delta": {"type": "text_delta", "text": "Não"}}),
+        sse({"type": "message_delta", "delta": {"stop_reason": "refusal"}, "usage": {"output_tokens": 3}}),
+    ])
+    final = await _final(AnthropicProvider, "claude-sonnet-5")
+    assert (final.truncado, final.motivo_parada) == (False, "refusal")
+
+
+@pytest.mark.parametrize(("provider", "modelo"), [(OpenAIProvider, "gpt-5.4-mini"), (PerplexityProvider, "sonar-pro")])
+async def test_stream_chat_guarda_o_motivo(instalar_cliente, provider, modelo):
+    instalar_cliente([
+        sse({"choices": [{"delta": {"content": "Dose"}, "finish_reason": None}]}),
+        sse({
+            "choices": [{"delta": {}, "finish_reason": "content_filter"}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 7},
+        }),
+        "data: [DONE]",
+    ])
+    final = await _final(provider, modelo)
+    assert final.motivo_parada == "content_filter"
+
+
+async def test_stream_responses_e_gemini_e_maritaca_guardam_o_motivo(instalar_cliente, responder_com):
+    instalar_cliente([
+        sse({"type": "response.output_text.delta", "delta": "Dose"}),
+        sse({"type": "response.completed", "response": {"status": "completed", "usage": {}, "output": []}}),
+    ])
+    assert (await _final(OpenAIProvider, "gpt-5.4-mini", web_search=True)).motivo_parada == "completed"
+
+    instalar_cliente([
+        sse({"candidates": [{"content": {"parts": [{"text": "x"}]}, "finishReason": "SAFETY"}],
+             "usageMetadata": {"promptTokenCount": 1, "candidatesTokenCount": 1}}),
+    ])
+    assert (await _final(GeminiProvider, "gemini-2.5-flash")).motivo_parada == "SAFETY"
+
+    responder_com(_chat("stop"))
+    assert (await _final(MaritacaProvider, "sabia-4")).motivo_parada == "stop"

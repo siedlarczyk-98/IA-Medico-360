@@ -286,6 +286,20 @@ def set_llm_cost(
             span.set_attribute(f"medico360.tool_usage.{unidade}", consumo)
 
 
+def set_rastreio(span: trace.Span | None, rastreio: dict) -> None:
+    """Carimba no span o rastro da resposta (C35, item 5), como `medico360.*`.
+
+    Mesmo conteúdo do `extra_metadata["rastreio"]`: versão do prompt, modo,
+    esforço, motivo de parada e tokens de cache. Os vazios ficam de fora (o OTel
+    não aceita None). Silencioso sem span, como `set_llm_cost`.
+    """
+    if span is None or not span.is_recording():
+        return
+    for chave, valor in rastreio.items():
+        if valor is not None:
+            span.set_attribute(f"medico360.{chave}", valor)
+
+
 def start_llm_span(provider: str, model_id: str, prompt: str, operation: str = "stream") -> trace.Span | None:
     """Abre um span manualmente — use em geradores onde context manager não cabe.
     Chame span.end() quando o stream terminar."""

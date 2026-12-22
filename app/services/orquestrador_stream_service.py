@@ -23,10 +23,12 @@ from app.core.citacoes_fonte import Citacao, para_json
 from app.core.prompts import (
     DISCLAIMER_RESPOSTA,
     build_orquestrador_prompt,
+    versao_do_prompt,
 )
 from app.core.telemetry import (
     get_current_span,
     set_llm_cost,
+    set_rastreio,
     traced_interaction_stream,
 )
 from app.middleware.dlp import sanitize_prompt_async
@@ -319,10 +321,13 @@ class OrquestradorStreamService:
                     perplexity_citations = None
                     tool_usage = resposta.get("tool_usage")
                     truncada = False
+                    versao_prompt = motivo_parada = None
                     yield _sse("token", {"text": full_text})
                 else:
                     model_id = MODE_MODEL_MAP.get(mode)
                     system_prompt = build_orquestrador_prompt(mode, self.user_specialty, self.user_med_status)
+                    versao_prompt = versao_do_prompt(mode)
+                    motivo_parada = None
                     if effort == "rápido" and system_prompt:
                         system_prompt = "Responda de forma direta e concisa, foco nos pontos essenciais.\n\n" + system_prompt
                     temperature = MODE_TEMPERATURE_MAP.get(mode, 1.0)
@@ -380,6 +385,7 @@ class OrquestradorStreamService:
                                 perplexity_citations = token.citations
                                 tool_usage = token.tool_usage
                                 truncada = token.truncado
+                                motivo_parada = token.motivo_parada
 
                         # Cortada pelo limite de tokens: o aviso sai como mais um
                         # pedaço do texto, depois do último (C21).
@@ -416,6 +422,7 @@ class OrquestradorStreamService:
                         cache_escrita = fallback_result.get("cache_escrita")
                         model_id = fallback_result.get("model_id", model_id)
                         truncada = bool(fallback_result.get("truncada"))
+                        motivo_parada = fallback_result.get("motivo_parada")
                         yield _sse("token", {"text": full_text})
 
                 # 6. Persistência da resposta
@@ -445,6 +452,16 @@ class OrquestradorStreamService:
                     tool_usage=tool_usage,
                     mode=mode,
                 )
+                rastreio = {
+                    "prompt_version": versao_prompt,
+                    "mode": mode,
+                    "effort": effort,
+                    "motivo_parada": motivo_parada,
+                    "cache_leitura": cache_leitura,
+                    "cache_escrita": cache_escrita,
+                }
+                rastreio = {k: v for k, v in rastreio.items() if v is not None}
+                set_rastreio(get_current_span(), rastreio)
 
                 # DLP na resposta do modelo. Aqui os tokens JÁ foram entregues ao
                 # médico por SSE, então o que ele leu na tela é o texto original e
@@ -473,7 +490,7 @@ class OrquestradorStreamService:
                     tokens_out=tokens_out,
                     cost_usd=cost,
                     is_fallback=is_fallback,
-                    extra_metadata=build_response_metadata(truncada=truncada),
+                    extra_metadata=build_response_metadata(truncada=truncada, rastreio=rastreio),
                 )
                 db.add(ir)
 
@@ -544,6 +561,7 @@ class OrquestradorStreamService:
                     citations=perplexity_citations,
                     tool_usage=tool_usage,
                     truncada=truncada,
+                    rastreio=rastreio,
                 )
 
                 # Reatribuição, e não mutação in-place: a coluna é JSON comum,
@@ -725,6 +743,7 @@ class OrquestradorStreamService:
                     "cache_leitura": response.cache_leitura,
                     "cache_escrita": response.cache_escrita,
                     "truncada": response.truncado,
+                    "motivo_parada": response.motivo_parada,
                 }
             except Exception as e:
                 # Sem isto, a falha de CADA modelo da cadeia desaparecia: o log
