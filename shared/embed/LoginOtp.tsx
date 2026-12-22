@@ -2,11 +2,11 @@
  * Login por código de e-mail (OTP), autossuficiente.
  *
  * POR QUE EM `shared/`
- * O `frontend-app` e o `calculadoras-app` já têm esta tela — dois arquivos de
- * 222 linhas com **12 linhas diferentes** entre si (logo, título e destino da
- * navegação). O `noticias-app` NÃO TINHA NENHUMA: no aplicativo da Waid, onde o
- * embed não funciona, o médico via "Sessão não identificada" e ficava sem
- * saída. Escrever uma quarta cópia seria repetir o erro de propósito.
+ * É a tela de entrada por código dos três apps com login. O `noticias-app` não
+ * tinha nenhuma: no aplicativo da Waid, onde o embed não funciona, o médico via
+ * "Sessão não identificada" e ficava sem saída. O chat e as calculadoras tinham
+ * cada um a sua cópia, 93% iguais; desde o C34 (plano-correcoes-2) as
+ * `LoginPage` deles só dizem onde guardar o token e para onde ir depois.
  *
  * POR QUE ISTO VIROU NECESSÁRIO AGORA
  * Enquanto a identidade vinha na URL, o embed era a única porta e ninguém
@@ -18,11 +18,6 @@
  * AUTOSSUFICIENTE POR NECESSIDADE
  * Sem react-router (o `noticias-app` não usa) e sem variáveis de CSS (ele não
  * define nenhuma). Estilos e paleta vêm de `estilos.ts`, o mesmo do onboarding.
- *
- * O `frontend-app` e o `calculadoras-app` deveriam adotar este componente e
- * apagar as próprias cópias — mas as delas FUNCIONAM, e trocar auth que
- * funciona por auth nova sem ganho para o usuário é risco sem retorno. Fica
- * como limpeza para quando alguém precisar mexer naquelas telas.
  */
 
 import { useState } from 'react';
@@ -30,12 +25,22 @@ import { useState } from 'react';
 import MedicoLogoAnimada, { tempoDesdeAChegada } from '../design/MedicoLogoAnimada';
 import * as s from '../onboarding/estilos';
 
+/** O que `/auth/otp/verify` devolve. */
+export interface RespostaDoLogin {
+  access_token: string;
+  token_type?: string;
+  onboarding_complete?: boolean;
+}
+
 interface Props {
   apiBase: string;
-  /** Título do cartão — o nome do módulo em que o médico está entrando. */
-  titulo: string;
-  /** Chamado com o token quando o código é aceito. */
-  aoAutenticar: (accessToken: string) => void;
+  /**
+   * Nome do módulo, embaixo da logo. Sem ele a própria logo é o título (o nome
+   * acessível vem do `aria-label` dela): é a entrada do Médico 360 inteiro.
+   */
+  titulo?: string;
+  /** Chamado quando o código é aceito, com o token e a resposta inteira. */
+  aoAutenticar: (accessToken: string, resposta: RespostaDoLogin) => void;
   /** Texto acima do formulário. Útil para explicar por que ele caiu aqui. */
   aviso?: string;
 }
@@ -88,8 +93,8 @@ export function LoginOtp({ apiBase, titulo, aoAutenticar, aviso }: Props) {
         email: email.trim().toLowerCase(),
         code: codigo,
       });
-      const { access_token } = await resp.json();
-      aoAutenticar(access_token);
+      const resposta: RespostaDoLogin = await resp.json();
+      aoAutenticar(resposta.access_token, resposta);
     } catch (err) {
       setErro(err instanceof Error ? err.message : 'Código inválido.');
     } finally {
@@ -107,10 +112,18 @@ export function LoginOtp({ apiBase, titulo, aoAutenticar, aviso }: Props) {
       <style>{s.CSS_GLOBAL}</style>
 
       <form className="m360-ob-cartao" style={s.cartao} onSubmit={naEtapaEmail ? pedirCodigo : conferirCodigo}>
-        <div style={{ marginBottom: 18, lineHeight: 0 }}>
-          <MedicoLogoAnimada width={180} desde={desdeLogo} />
-        </div>
-        <h1 style={s.titulo}>{titulo}</h1>
+        {titulo ? (
+          <>
+            <div style={{ marginBottom: 18, lineHeight: 0 }}>
+              <MedicoLogoAnimada width={180} desde={desdeLogo} />
+            </div>
+            <h1 style={s.titulo}>{titulo}</h1>
+          </>
+        ) : (
+          <h1 style={{ margin: '0 0 18px', lineHeight: 0 }}>
+            <MedicoLogoAnimada width={200} desde={desdeLogo} />
+          </h1>
+        )}
         <p style={s.subtitulo}>
           {naEtapaEmail
             ? (aviso ?? 'Enviamos um código de acesso para o seu e-mail.')
@@ -125,6 +138,7 @@ export function LoginOtp({ apiBase, titulo, aoAutenticar, aviso }: Props) {
               className="m360-ob-campo"
               style={s.campo}
               type="email"
+              autoFocus
               autoComplete="email"
               inputMode="email"
               value={email}
@@ -140,6 +154,7 @@ export function LoginOtp({ apiBase, titulo, aoAutenticar, aviso }: Props) {
               className="m360-ob-campo"
               style={{ ...s.campo, letterSpacing: '0.4em', fontSize: 18, textAlign: 'center' }}
               inputMode="numeric"
+              autoFocus
               autoComplete="one-time-code"
               value={codigo}
               onChange={ev => setCodigo(ev.target.value.replace(/\D/g, '').slice(0, 6))}
