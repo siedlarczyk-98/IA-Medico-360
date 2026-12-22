@@ -6,7 +6,7 @@
 > commit `98f3a3d`. Este documento é o plano de execução, não a análise.
 >
 > **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 em aberto; C20 fechado sem fazer);
-> Fase 3 feita, falta o portão; Fase 4 com C30 a C34 feitos (falta o portão); C43 a C47 e o item do NER do histórico feitos; C48 no repo, falta comparar a memória; Q5, Q6, Q8 e Q9 decididas (Q5, Q6 e Q9 já executadas), faltam Q7 e Q10. A lista curta do
+> Fase 3 feita, falta o portão; Fase 4 com C30 a C34 feitos (falta o portão); C43 a C47 e o item do NER do histórico feitos; C48 no repo, falta comparar a memória; Q5, Q6, Q8 e Q9 decididas (Q5, Q6 e Q9 já executadas), Q7 também decidida (C8 com código pronto, falta configurar); falta a Q10. A lista curta do
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
@@ -266,6 +266,18 @@ Postgres efêmero e rodar `scripts/verificar_restore.py`. Falha vira alerta.
 Depois disso, mover e cifrar ou apagar `backups/` local.
 
 **Depende de:** Q7 (onde guardar).
+
+> **Código pronto (2026-12-22, branch `fase-1-c8-backup`); falta a configuração.**
+> `.github/workflows/backup.yml`: `pg_dump` diário com `backup_leitura`
+> (`pg_read_all_data`), cifra com `age`, envio ao R2 em `diario/` (e `mensal/` no
+> dia 1); aos domingos, baixa o mesmo arquivo, decifra, restaura com
+> `--exit-on-error` num Postgres 18 efêmero e confere com
+> `scripts/conferir_backup.py`. O ensaio NÃO usa o `verificar_restore`: comparar
+> contagens exatas com produção alarmaria toda semana, porque produção recebe linhas
+> entre o dump e a conferência. O caminho inteiro (usuário só de leitura, dump, cifra
+> ida e volta, restore, conferência) foi ensaiado localmente em dois Postgres 18 de
+> Docker. Falta o Ruben seguir os cinco passos do runbook ("Backup automático") e a
+> primeira rodada manual ficar verde. Depois: apagar os dumps em claro de `backups/`.
 
 **Portão da Fase 1:** C1–C7 com teste, suíte verde, deploy feito e `/health`
 mostrando o commit. C8 pode fechar em paralelo com a Fase 2.
@@ -1019,6 +1031,10 @@ conta no painel. Os grupos a ajustar acima não usam esses prefixos.
   local copiado do exemplo antigo: o pydantic recusa chave desconhecida no
   `.env`, então a linha `EMBED_EMAIL_FALLBACK_ENABLED` precisa sair.
 - **Q7.** Backup: qual bucket e quem guarda a chave.
+  **Decidido (Ruben, 2026-12-22): Cloudflare R2**, porque a camada gratuita cobre
+  o tamanho do banco e baixar o arquivo não custa nada. A chave privada `age` fica
+  no gerenciador de senhas do Ruben e no segredo `AGE_PRIVATE_KEY` do GitHub (o
+  ensaio precisa dela); a pública, no repositório.
 - **Q8.** Staging deve se comportar como produção (rate limit no Redis, cookie
   `Secure`, `/docs` fechado)?
   **Decidido (Ruben, 2026-12-22): não haverá staging**, porque o custo de infra

@@ -139,12 +139,66 @@ painel, são ignoradas.)
 > exclusivos do plano **Pro**, e este serviço não está nele.
 >
 > Ou seja: **não existe ponto de restauração para clicar.** Se o volume do
-> Postgres se perder, a única recuperação possível é a partir de um dump feito
-> manualmente (abaixo). Versões anteriores deste runbook mandavam "escolher o
+> Postgres se perder, a recuperação é a partir de um dump: o automático do R2
+> (abaixo) ou um feito à mão. Versões anteriores deste runbook mandavam "escolher o
 > ponto de restauração no Railway" — instrução que não funcionava e custaria os
 > primeiros minutos de um incidente.
 
-### Fazer um backup (o que protege você hoje)
+### Backup automático (diário, cifrado)
+
+`.github/workflows/backup.yml` (C8 do `plano-correcoes-2`). Todo dia às 03:00 de
+Brasília: `pg_dump` com o usuário só de leitura `backup_leitura`, cifra com
+[age](https://age-encryption.org) e envio para o bucket do Cloudflare R2, em
+`diario/` (e uma cópia em `mensal/` no dia 1). Aos domingos, também o **ensaio**: o
+arquivo recém-enviado é baixado, decifrado, restaurado num Postgres efêmero com
+`--exit-on-error` e conferido por `scripts/conferir_backup.py` (revisão do Alembic,
+tabelas centrais com dados, interação mais nova com menos de 7 dias). Falha em
+qualquer passo deixa o run vermelho e o GitHub manda e-mail.
+
+**Quem guarda o quê.** A chave **pública** está no repositório
+(`scripts/dados/backup-destinatarios.txt`): ela só tranca. A chave **privada**
+abre todos os backups: fica no gerenciador de senhas do Ruben e no segredo
+`AGE_PRIVATE_KEY` do GitHub, que só o job do ensaio lê. Perder a privada é perder
+todos os backups; vazá-la é vazar o banco inteiro.
+
+**Configuração (uma vez só):**
+
+1. **Par de chaves.** `winget install FiloSottile.age`, depois
+   `age-keygen -o medico360-backup.key`. O arquivo inteiro vai para o gerenciador
+   de senhas e para o segredo `AGE_PRIVATE_KEY`. A linha `# public key: age1…` vai
+   para `scripts/dados/backup-destinatarios.txt` (só o `age1…`). Depois, apague o
+   arquivo do disco.
+2. **Usuário só de leitura**, no DBeaver, conectado como `postgres` no banco `railway`,
+   com uma senha forte gerada no gerenciador:
+   ```sql
+   CREATE ROLE backup_leitura LOGIN PASSWORD '<senha>' CONNECTION LIMIT 2;
+   GRANT pg_read_all_data TO backup_leitura;
+   ALTER ROLE backup_leitura SET default_transaction_read_only = on;
+   ```
+   `pg_read_all_data` lê tudo e não escreve nada, inclusive em tabela criada
+   depois. Ensaiado em 2026-12-22 num Postgres 18 local: o `pg_dump` roda com ele.
+3. **Bucket no R2.** Criar `medico360-backups`. Em *Settings → Object lifecycle
+   rules*: prefixo `diario/` apaga em 35 dias; prefixo `mensal/` apaga em 400 dias.
+   Em *Manage R2 API Tokens*: token com *Object Read & Write* só nesse bucket.
+4. **Segredos do GitHub** (*Settings → Secrets and variables → Actions*):
+   `BACKUP_DATABASE_URL` (`postgresql://backup_leitura:<senha>@<host>:<porta>/railway`,
+   com host e porta da `DATABASE_PUBLIC_URL` do Postgres no Railway),
+   `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` e
+   `AGE_PRIVATE_KEY`.
+5. **Primeira rodada à mão:** *Actions → Backup do banco → Run workflow*, com o
+   ensaio marcado. Os dois jobs verdes são o critério de pronto do C8.
+
+**Restaurar a partir do R2 (emergência).** Baixe o `.dump.age` mais recente pelo
+painel do R2, decifre com a chave privada e siga "Restaurar", abaixo. A chave é
+pós-quântica (`age1pq1…`): precisa do age 1.3 ou mais novo, porque o de
+gerenciador de pacote antigo não a lê.
+```
+age -d -i medico360-backup.key -o medico360.dump medico360-<data>Z.dump.age
+```
+O dump não tem o schema `phoenix` (traces descartáveis) nem as extensões `pgaudit`
+e `pg_cron`, que o Postgres do Railway recria sozinho.
+
+### Fazer um backup manual
 
 ```
 python -m scripts.backup_producao --dsn "postgresql://..."
@@ -158,15 +212,12 @@ legível** — arquivo com tamanho não prova nada, dump truncado também tem ta
 Depois, o passo que o script não faz por você: **subir o arquivo para o Drive.**
 Dump que só existe no mesmo disco não sobrevive ao incidente que mais assusta.
 
-> **Seu RPO é a idade do último dump.** Um dump semanal significa aceitar perder
-> até uma semana. Se isso não é aceitável, ou o backup vira rotina agendada, ou
-> o serviço sobe para um plano com PITR — e aí o ensaio abaixo continua valendo,
-> porque PITR contratado e nunca testado é promessa, não garantia.
+> **Seu RPO é a idade do último dump.** Com o backup automático, até 24 h.
 
 ### Restaurar
 
 ```
-docker run --rm -i pgvector/pgvector:pg16   pg_restore -d "postgresql://URL_DO_BANCO_NOVO" --no-owner --no-privileges < backups/ARQUIVO.dump
+docker run --rm -i pgvector/pgvector:pg18   pg_restore -d "postgresql://URL_DO_BANCO_NOVO" --no-owner --no-privileges < backups/ARQUIVO.dump
 ```
 
 Sempre para um banco **novo**, nunca por cima do atual. Marque início e fim: esse

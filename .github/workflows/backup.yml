@@ -1,0 +1,197 @@
+name: Backup do banco
+
+# C8 do plano-correcoes-2. Todo dia: pg_dump de produção com um usuário só de
+# leitura, cifrado com age, para o Cloudflare R2. Domingo, também o ensaio: o
+# backup daquele dia é baixado, decifrado, restaurado num Postgres efêmero e
+# conferido. Configuração e restauração de emergência: docs/runbook.md,
+# "Backup automático".
+#
+# Falha em qualquer passo deixa o run vermelho, e o GitHub manda e-mail para
+# quem é dono do agendamento. Nada aqui escreve em produção.
+
+on:
+  schedule:
+    # 06:00 UTC = 03:00 em Brasília, a hora de menos uso. Dois horários iguais
+    # em dias diferentes só para o job do ensaio saber que é domingo.
+    - cron: "0 6 * * 1-6"
+    - cron: "0 6 * * 0"
+  workflow_dispatch:
+    inputs:
+      ensaio:
+        description: "Também restaurar e conferir o backup recém-feito"
+        type: boolean
+        default: true
+
+concurrency:
+  group: backup-do-banco
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # Mesma versão maior do servidor (18): pg_dump mais antigo que o servidor se
+  # recusa a rodar. É a imagem de `scripts/backup_producao.py`.
+  IMAGEM_PG: pgvector/pgvector:pg18
+  DESTINATARIOS: scripts/dados/backup-destinatarios.txt
+  # A chave é pós-quântica (`age1pq1…`, ML-KEM-768 + X25519), que o age do apt
+  # do Ubuntu não entende. Versão oficial fixa, conferida pelo SHA-256 do
+  # tarball baixado em 2026-12-22.
+  AGE_VERSAO: "1.4.0"
+  AGE_SHA256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+  # R2 fala a API do S3. As duas variáveis de checksum: as versões recentes do
+  # aws-cli mandam um checksum que o R2 recusava; só quando a API exige.
+  AWS_DEFAULT_REGION: auto
+  AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+  AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      objeto: ${{ steps.envio.outputs.objeto }}
+    env:
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Segredos configurados
+        run: |
+          faltando=""
+          for nome in BACKUP_DATABASE_URL AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY R2_ACCOUNT_ID R2_BUCKET; do
+            [ -n "${!nome}" ] || faltando="$faltando $nome"
+          done
+          if [ -n "$faltando" ]; then
+            echo "::error::Segredos faltando no GitHub:$faltando (ver docs/runbook.md, Backup automático)"
+            exit 1
+          fi
+          grep -q '^age1' "$DESTINATARIOS" || { echo "::error::$DESTINATARIOS sem chave pública age"; exit 1; }
+
+      - name: Instalar age
+        run: |
+          set -euo pipefail
+          curl -sSL -o "$RUNNER_TEMP/age.tar.gz" \
+            "https://github.com/FiloSottile/age/releases/download/v${AGE_VERSAO}/age-v${AGE_VERSAO}-linux-amd64.tar.gz"
+          echo "${AGE_SHA256}  $RUNNER_TEMP/age.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/age.tar.gz" -C "$RUNNER_TEMP"
+          sudo install "$RUNNER_TEMP/age/age" /usr/local/bin/age
+          age --version
+
+      # A URL vai ao container pelo ambiente (`-e NOME`, sem valor), não pela
+      # linha de comando. Formato custom: comprimido e restaurável por partes.
+      # `phoenix` fica de fora pelo mesmo motivo do backup manual: traces
+      # descartáveis, com retenção própria de 30 dias.
+      - name: pg_dump
+        run: |
+          set -euo pipefail
+          umask 077
+          docker run --rm -e BACKUP_DATABASE_URL "$IMAGEM_PG" sh -c \
+            'exec pg_dump --format=custom --no-owner --no-privileges --exclude-schema=phoenix "$BACKUP_DATABASE_URL"' \
+            > "$RUNNER_TEMP/medico360.dump"
+          echo "tamanho: $(stat -c %s "$RUNNER_TEMP/medico360.dump") bytes"
+
+      # Arquivo com tamanho não prova nada: dump truncado também tem. O índice
+      # interno precisa abrir e listar tabelas com dados.
+      - name: Dump legível
+        run: |
+          set -euo pipefail
+          docker run --rm -i "$IMAGEM_PG" pg_restore -l < "$RUNNER_TEMP/medico360.dump" > "$RUNNER_TEMP/indice.txt"
+          tabelas=$(grep -c ' TABLE DATA ' "$RUNNER_TEMP/indice.txt" || true)
+          echo "tabelas com dados no dump: $tabelas"
+          [ "$tabelas" -gt 0 ] || { echo "::error::dump sem nenhuma tabela com dados"; exit 1; }
+
+      # Só a chave PÚBLICA está aqui (no repositório). Quem decifra é a privada,
+      # que fica com o Ruben e num segredo que só o job do ensaio lê.
+      - name: Cifrar e enviar
+        id: envio
+        run: |
+          set -euo pipefail
+          nome="medico360-$(date -u +%Y%m%dT%H%M%SZ).dump.age"
+          age -R "$DESTINATARIOS" -o "$RUNNER_TEMP/$nome" "$RUNNER_TEMP/medico360.dump"
+          rm -f "$RUNNER_TEMP/medico360.dump"
+          r2="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp "$RUNNER_TEMP/$nome" "s3://$R2_BUCKET/diario/$nome" --endpoint-url "$r2" --only-show-errors
+          # Dia 1: uma cópia que a regra de retenção guarda por mais tempo.
+          if [ "$(date -u +%d)" = "01" ]; then
+            aws s3 cp "$RUNNER_TEMP/$nome" "s3://$R2_BUCKET/mensal/$nome" --endpoint-url "$r2" --only-show-errors
+          fi
+          echo "objeto=diario/$nome" >> "$GITHUB_OUTPUT"
+          echo "enviado: diario/$nome"
+
+  ensaio:
+    needs: backup
+    if: github.event.schedule == '0 6 * * 0' || (github.event_name == 'workflow_dispatch' && inputs.ensaio)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        # Igual a env.IMAGEM_PG (o contexto `env` não chega em `services`).
+        image: pgvector/pgvector:pg18
+        # Sem senha: o container só existe dentro deste job e some com ele. Senha
+        # aqui, mesmo derivada do run, é o que o scanner de segredo acusa.
+        env:
+          POSTGRES_USER: ensaio
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: ensaio
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U ensaio -d ensaio"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      OBJETO: ${{ needs.backup.outputs.objeto }}
+      DSN_ENSAIO: postgresql://ensaio@localhost:55432/ensaio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar age
+        run: |
+          set -euo pipefail
+          curl -sSL -o "$RUNNER_TEMP/age.tar.gz" \
+            "https://github.com/FiloSottile/age/releases/download/v${AGE_VERSAO}/age-v${AGE_VERSAO}-linux-amd64.tar.gz"
+          echo "${AGE_SHA256}  $RUNNER_TEMP/age.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/age.tar.gz" -C "$RUNNER_TEMP"
+          sudo install "$RUNNER_TEMP/age/age" /usr/local/bin/age
+          age --version
+      - name: asyncpg
+        run: pip install "$(grep -i '^asyncpg' requirements.txt)"
+
+      # Baixa do R2 o que acabou de subir: o ensaio prova o caminho inteiro,
+      # inclusive que o arquivo guardado decifra.
+      - name: Baixar e decifrar
+        env:
+          AGE_PRIVATE_KEY: ${{ secrets.AGE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [ -n "$AGE_PRIVATE_KEY" ] || { echo "::error::segredo AGE_PRIVATE_KEY faltando"; exit 1; }
+          printf '%s\n' "$AGE_PRIVATE_KEY" > "$RUNNER_TEMP/chave.txt"
+          aws s3 cp "s3://$R2_BUCKET/$OBJETO" "$RUNNER_TEMP/backup.age" \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --only-show-errors
+          age -d -i "$RUNNER_TEMP/chave.txt" -o "$RUNNER_TEMP/medico360.dump" "$RUNNER_TEMP/backup.age"
+          rm -f "$RUNNER_TEMP/chave.txt"
+
+      - name: Restaurar
+        run: |
+          set -euo pipefail
+          docker run --rm -i pgvector/pgvector:pg18 pg_restore -l < "$RUNNER_TEMP/medico360.dump" \
+            | python -m scripts.conferir_backup lista > "$RUNNER_TEMP/lista.txt"
+          docker run --rm --network host -v "$RUNNER_TEMP:/trabalho" pgvector/pgvector:pg18 \
+            pg_restore --exit-on-error --no-owner --no-privileges \
+              -L /trabalho/lista.txt -d "$DSN_ENSAIO" /trabalho/medico360.dump
+
+      - name: Conferir
+        run: python -m scripts.conferir_backup conferir --dsn "$DSN_ENSAIO"

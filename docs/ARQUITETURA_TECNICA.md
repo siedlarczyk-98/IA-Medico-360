@@ -138,6 +138,7 @@ IA-Medico-360/
 ├── lp-financas/  lp-contabilidade/  lp-parceiros/   só o Dockerfile de cada serviço
 ├── docs/                  documentação (ver tabela do §0)
 ├── .github/workflows/ci.yml   CI (7 jobs)
+├── .github/workflows/backup.yml   backup diário cifrado no R2, ensaio de restore aos domingos (§12.4)
 ├── Dockerfile             imagem do BACKEND (cada frontend tem o seu, em <app>/Dockerfile)
 ├── .dockerignore          obrigatório: exclui venv, node_modules, .env, backups/, docs/
 ├── requirements.txt / requirements-dev.txt / pytest.ini / .coveragerc / ruff.toml / alembic.ini
@@ -1219,7 +1220,7 @@ chat; `Frontend_Calculadoras`; `News` = notícias; `DEA-Metronomo-App`; `LP-Inve
 O push na `main` **dispara o deploy de todos os serviços**. Roteiro completo em
 `docs/subir-para-producao.md`; o essencial:
 
-1. **Backup** (`python -m scripts.backup_producao`) — o Railway não faz backup.
+1. **Backup**: o automático roda toda madrugada (§12.4); antes de migration arriscada, um manual (`python -m scripts.backup_producao`).
 2. **Migrations** (`alembic upgrade head`), se houver.
 3. **Backend primeiro**; esperar `/api/v1/health/ready` = 200 e a linha "este processo é o líder" no log (até 60 s depois).
 4. Frontends depois.
@@ -1227,9 +1228,15 @@ O push na `main` **dispara o deploy de todos os serviços**. Roteiro completo em
 
 ### 12.4 Backup
 
-`scripts/backup_producao.py` (dump `-Fc` que **prova** ser legível) e
+**Automático** (C8): `.github/workflows/backup.yml`, todo dia às 06:00 UTC, `pg_dump`
+com o usuário só de leitura `backup_leitura` → `age` (chave pública em
+`scripts/dados/backup-destinatarios.txt`) → Cloudflare R2 (`diario/` 35 dias,
+`mensal/` 400 dias). Aos domingos restaura num Postgres efêmero e confere com
+`scripts/conferir_backup.py`. Configuração e restauração: runbook, "Backup automático".
+
+**Manual:** `scripts/backup_producao.py` (dump `-Fc` que **prova** ser legível) e
 `scripts/verificar_restore.py` (compara as tabelas de origem e restaurado, só com
-`SELECT`). RPO = idade do último dump. Último ensaio de restore: 19/08 (§16).
+`SELECT`). RPO = idade do último dump (até 24 h com o automático). Último ensaio manual: 19/08 (§16).
 
 ---
 
@@ -1278,6 +1285,7 @@ Sempre `python -m scripts.<nome>` (a forma com caminho quebra os imports de `app
 |---|---|
 | `backup_producao` | Dump com carimbo de data que prova ser legível |
 | `verificar_restore` | Compara origem × restaurado, só `SELECT`; sai 1 se divergir |
+| `conferir_backup` | Peças do backup automático: filtra o índice do dump e confere o banco restaurado do ensaio |
 | `verificar_prontidao_producao` | "Subiria com `APP_ENV=production`?" — **defasado**: não confere `DEA_IP_HASH_SALT` (item 84) |
 | `expurgar_dados_vencidos` / `verificar_expurgo` | Expurgo manual / passivo de retenção (sem apagar) |
 | `verificar_vigilancia` | Medições da vigilância agora; sai 1 em alarme |
