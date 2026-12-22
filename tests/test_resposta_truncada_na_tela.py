@@ -2,9 +2,9 @@
 C21 (plano-correcoes-2): a resposta cortada chega ao médico com o aviso, fica
 marcada na `InteractionResponse` e não entra no cache.
 
-Os providers marcam o corte (`tests/test_resposta_truncada.py`). Aqui, os três
-caminhos que mostram a resposta: o stream do Kortex, o `/query` e o comparador
-de modelos (agregador).
+Os providers marcam o corte (`tests/test_resposta_truncada.py`). Aqui, o caminho
+que mostra a resposta: o stream do Kortex (o `/query` saiu no C32 e o agregador
+na Q5).
 """
 
 from sqlalchemy import select
@@ -13,7 +13,6 @@ from app.models.models import InteractionResponse
 from app.services import resposta_truncada
 from app.services.integracoes import ai_providers
 from app.services.integracoes.ai_providers import ProviderResponse, StreamToken
-from tests.test_agregador_resiliencia import _consultar, _texto_de, registra_providers, sem_enriquecimento  # noqa: F401
 from tests.test_orquestrador_stream import _coleta, sem_dependencias_externas, servico  # noqa: F401
 
 AVISO = resposta_truncada.AVISO
@@ -80,24 +79,3 @@ async def test_fallback_do_stream_cortado_tambem_avisa(servico, db, model_pricin
 
     assert "".join(d["text"] for e, d in eventos if e == "token").endswith(AVISO)
     assert (await _resposta_gravada(db)).extra_metadata["truncada"] is True
-
-
-# ── comparador de modelos ────────────────────────────────────────────────────
-
-async def test_agregador_avisa_no_modelo_cortado(client, db, user, model_pricing_factory, registra_providers):  # noqa: F811
-    from tests.test_agregador_resiliencia import ProviderQueResponde
-
-    await model_pricing_factory(model_id="cortado", provider_type="anthropic")
-    await model_pricing_factory(model_id="inteiro", provider_type="openai")
-    registra_providers(anthropic=StreamCortado(), openai=ProviderQueResponde())
-
-    eventos = await _consultar(client, user, "Dose de amoxicilina?", ["cortado", "inteiro"])
-
-    assert _texto_de(eventos, "cortado") == "Dose: 5 mg/kg a cada" + AVISO
-    assert AVISO not in _texto_de(eventos, "inteiro")
-    gravadas = {
-        r.model_used: r for r in (await db.execute(select(InteractionResponse))).scalars()
-    }
-    assert gravadas["cortado"].response_text.endswith(AVISO)
-    assert gravadas["cortado"].extra_metadata["truncada"] is True
-    assert not (gravadas["inteiro"].extra_metadata or {}).get("truncada")

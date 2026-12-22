@@ -996,6 +996,16 @@ conta no painel. Os grupos a ajustar acima não usam esses prefixos.
   Conferir a taxa por requisição na fatura da Perplexity.
   **Decidido (Ruben, 2026-12-21): todo o gasto de IA** (é o escopo do C28).
 - **Q5.** Agregador: manter o backend (decisão atual) ou remover ~830 linhas.
+  **Decidido e feito (Ruben, 2026-12-22): removido.** Saíram as rotas
+  `/agregador/models` e `/agregador/stream` (65 rotas agora), `agregador_service`,
+  os schemas, `SYSTEM_PROMPT_AGREGADOR` e `build_agregador_prompt`. Esse prompt era
+  também o padrão escondido dos providers: prompt de sistema ausente ou vazio virava
+  o do agregador. Agora o provider recusa a chamada sem prompt
+  (`_exigir_prompt_de_sistema`). Nenhum texto enviado ao modelo muda, porque todo
+  chamador (orquestrador e farmácia) já mandava o prompt do modo. Conversas antigas
+  com `feature="AGREGADOR"` ficam no banco e abrem em `GET /conversations/{id}`; a
+  lista do chat segue escondendo-as. As linhas antigas de `custos_ia` com origem
+  `resposta_agregador` também ficam.
 - **Q6.** Login de embed por e-mail, desligado desde 02/09: remover (~115
   linhas, fecha superfície de ataque)?
   **Decidido e feito (Ruben, 2026-12-22): removido.** `/auth/embed/token` e

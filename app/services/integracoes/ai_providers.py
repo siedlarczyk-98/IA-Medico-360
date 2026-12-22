@@ -1,7 +1,8 @@
 """
 Médico 360 — Camada de abstração para providers de IA.
 Providers por tipo, modelos vêm do banco (model_pricing).
-System prompt configurável — padrão é SYSTEM_PROMPT_AGREGADOR.
+O prompt de sistema é obrigatório: quem chama manda o do modo (ver
+`_exigir_prompt_de_sistema`).
 
 Todos os providers reutilizam o httpx.AsyncClient compartilhado
 (app.core.http_client) para aproveitar keep-alive de conexões; o timeout
@@ -18,7 +19,6 @@ from dataclasses import dataclass
 from app.core.citacoes_fonte import Citacao, criar_citacao
 from app.core.config import get_settings
 from app.core.http_client import get_client, get_stream_client
-from app.core.prompts import SYSTEM_PROMPT_AGREGADOR
 from app.core.telemetry import _set_llm_output, async_llm_span, start_llm_span
 from app.middleware.dlp import sanitize_prompt_async
 
@@ -140,6 +140,19 @@ def normalize_images(image_content: dict | list | None) -> list[dict]:
     return list(image_content)
 
 
+def _exigir_prompt_de_sistema(system_prompt: str | None) -> str:
+    """O prompt de sistema de quem chama, ou erro: o provider não tem padrão.
+
+    Até a Q5 do plano-correcoes-2 (2026-12-22), prompt ausente ou vazio virava
+    o prompt do agregador: um chamador que esquecesse o do modo respondia ao
+    médico com as regras de outro produto, sem erro nenhum. Hoje todo chamador
+    (orquestrador e farmácia) manda o prompt do modo.
+    """
+    if not system_prompt:
+        raise ValueError("Chamada de modelo sem prompt de sistema: passe o prompt do modo.")
+    return system_prompt
+
+
 class BaseProvider(ABC):
     """Interface base para todos os providers de IA."""
 
@@ -259,7 +272,7 @@ class AnthropicProvider(BaseProvider):
         ]
 
     async def complete(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> ProviderResponse:
-        sys_prompt = system_prompt or SYSTEM_PROMPT_AGREGADOR
+        sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         client = get_client()
         payload: dict = {
             "model": model_id,
@@ -318,7 +331,7 @@ class AnthropicProvider(BaseProvider):
             return result
 
     async def stream(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> AsyncIterator[StreamToken]:
-        sys_prompt = system_prompt or SYSTEM_PROMPT_AGREGADOR
+        sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         client = get_stream_client()
         tokens_in: int | None = None
         uso_inicial: dict = {}
@@ -449,7 +462,7 @@ class OpenAIProvider(BaseProvider):
         }]
 
     async def complete(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> ProviderResponse:
-        sys_prompt = system_prompt or SYSTEM_PROMPT_AGREGADOR
+        sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         client = get_client()
         async with async_llm_span("openai", model_id, prompt) as span:
             if web_search:
@@ -540,7 +553,7 @@ class OpenAIProvider(BaseProvider):
             return result
 
     async def stream(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> AsyncIterator[StreamToken]:
-        sys_prompt = system_prompt or SYSTEM_PROMPT_AGREGADOR
+        sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         client = get_stream_client()
         span = start_llm_span("openai", model_id, prompt)
         full_text: list[str] = []
@@ -697,7 +710,7 @@ class GeminiProvider(BaseProvider):
         ]
 
     async def complete(self, model_id: str, prompt: str, timeout: int = 15, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> ProviderResponse:
-        sys_prompt = system_prompt or SYSTEM_PROMPT_AGREGADOR
+        sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}"
             f":generateContent"
@@ -748,7 +761,7 @@ class GeminiProvider(BaseProvider):
             return result
 
     async def stream(self, model_id: str, prompt: str, timeout: int = 15, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> AsyncIterator[StreamToken]:
-        sys_prompt = system_prompt or SYSTEM_PROMPT_AGREGADOR
+        sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}"
             f":streamGenerateContent?alt=sse"
@@ -849,7 +862,7 @@ class PerplexityProvider(BaseProvider):
 
     async def complete(self, model_id: str, prompt: str, timeout: int = 45, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> ProviderResponse:
         prompt = self._apply_image_fallback(prompt, image_content)
-        sys_prompt = system_prompt or SYSTEM_PROMPT_AGREGADOR
+        sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         client = get_client()
         async with async_llm_span("perplexity", model_id, prompt) as span:
             resp = await client.post(
@@ -917,7 +930,7 @@ class PerplexityProvider(BaseProvider):
         aviso, com o modelo, para aparecer no Sentry em vez de sumir.
         """
         prompt = self._apply_image_fallback(prompt, image_content)
-        sys_prompt = system_prompt or SYSTEM_PROMPT_AGREGADOR
+        sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         client = get_stream_client()
         span = start_llm_span("perplexity", model_id, prompt)
         full_text: list[str] = []
@@ -1076,7 +1089,7 @@ class MaritacaProvider(BaseProvider):
                 f"(disponível em: {', '.join(sorted(self.MODELOS_COM_FERRAMENTAS))})."
             )
 
-        sys_prompt = system_prompt or SYSTEM_PROMPT_AGREGADOR
+        sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         client = get_client()
 
         corpo: dict = {

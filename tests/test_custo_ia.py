@@ -125,7 +125,7 @@ async def test_anthropic_traz_os_tokens_de_cache_no_stream(instalar_cliente):  #
         sse({"type": "message_delta", "usage": {"output_tokens": 30}}),
     ])
 
-    final = [t async for t in AnthropicProvider().stream("claude-sonnet-5", "p")][-1]
+    final = [t async for t in AnthropicProvider().stream("claude-sonnet-5", "p", system_prompt="s")][-1]
 
     assert (final.tokens_in, final.tokens_out) == (50, 30)
     assert (final.cache_leitura, final.cache_escrita) == (9000, 1200)

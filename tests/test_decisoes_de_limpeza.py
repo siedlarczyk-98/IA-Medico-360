@@ -58,3 +58,51 @@ def test_q6_corpo_do_embed_so_aceita_token():
         except ValidationError:
             continue
         raise AssertionError(f"corpo aceito: {corpo}")
+
+
+# ── Q5: backend do agregador ──────────────────────────────────────────────────
+#
+# A tela do agregador saiu antes (C31 e `App.agregador-oculto.test.tsx`); o
+# backend ficou à espera da Q5. Conversas antigas com `feature="AGREGADOR"`
+# continuam no banco e continuam legíveis em `GET /conversations/{id}`: o que
+# saiu é a forma de criar novas.
+
+
+async def test_q5_rotas_do_agregador_nao_existem(as_user):
+    assert (await as_user.get("/api/v1/agregador/models")).status_code == 404
+    resp = await as_user.post("/api/v1/agregador/stream", json={"prompt": "x", "models": ["m"]})
+    assert resp.status_code == 404
+
+
+def test_q5_openapi_nao_anuncia_o_agregador():
+    from app.main import app
+
+    assert not [p for p in app.openapi()["paths"] if "/agregador" in p]
+
+
+def test_q5_modulos_do_agregador_sairam():
+    import importlib.util
+
+    from app.core import prompts
+
+    for modulo in ("app.api.v1.endpoints.agregador", "app.services.agregador_service",
+                   "app.schemas.agregador"):
+        assert importlib.util.find_spec(modulo) is None, modulo
+    assert not hasattr(prompts, "SYSTEM_PROMPT_AGREGADOR")
+    assert not hasattr(prompts, "build_agregador_prompt")
+
+
+async def test_q5_provider_exige_prompt_de_sistema():
+    """Sem o agregador, o prompt dele não pode ser o padrão escondido do provider.
+
+    Todo chamador (orquestrador e farmácia) já manda o prompt do modo; um
+    chamador novo que esqueça precisa quebrar no teste, e não responder ao
+    médico com o prompt de outro produto.
+    """
+    import pytest
+
+    from app.services.integracoes.ai_providers import AnthropicProvider
+
+    for vazio in (None, ""):
+        with pytest.raises(ValueError, match="prompt de sistema"):
+            await AnthropicProvider().complete("claude-sonnet-5", "oi", system_prompt=vazio)

@@ -227,7 +227,6 @@ ARQUIVOS_QUE_ESCREVEM_TEXTO_CLINICO = (
     "api/v1/endpoints/uploads.py",
     "api/v1/endpoints/folders.py",
     "services/orquestrador_stream_service.py",
-    "services/agregador_service.py",
 )
 
 
@@ -259,10 +258,7 @@ def test_saida_de_modelo_e_sanitizada_sem_ner():
     turnos seguintes, a conversa perde o caso do turno 1. É a regressão que o
     teste de retomada clínica cobre pelo efeito; esta é a trava estrutural.
     """
-    arquivos_de_saida = (
-        "services/orquestrador_stream_service.py",
-        "services/agregador_service.py",
-    )
+    arquivos_de_saida = ("services/orquestrador_stream_service.py",)
 
     faltando: list[str] = []
     for relativo in arquivos_de_saida:

@@ -176,8 +176,8 @@ app/
 ├── api/
 │   ├── deps.py              get_current_user (Bearer ou cookie; confere tv e auth_time),
 │   │                        get_current_user_opcional, exigir_origem_confiavel (anti-CSRF)
-│   └── v1/router.py         agrega os 14 routers sob /api/v1 com a guarda anti-CSRF global
-│       endpoints/           auth, conversations, folders, agregador, health, landing_pages,
+│   └── v1/router.py         agrega os 13 routers sob /api/v1 com a guarda anti-CSRF global
+│       endpoints/           auth, conversations, folders, health, landing_pages,
 │                            meta, news, orquestrador, uploads, usage
 ├── core/
 │   ├── config.py            Settings, validação fail-closed de produção, origens_confiaveis()
@@ -206,7 +206,7 @@ app/
 │                            services/ (anonimato, antivandalismo, cadastro, confianca)
 ├── models/                  models.py (public), calculators.py, landing_pages.py, news.py, dea.py
 ├── repositories/            auth_repository.py (usuário, OTP FOR UPDATE, cascata de exclusão LGPD)
-├── schemas/                 Pydantic: agregador, auth, conversations, landing_pages, news, usage
+├── schemas/                 Pydantic: auth, conversations, landing_pages, news, usage
 └── services/
     ├── orquestrador_modes.py        FONTE ÚNICA de modos, modelos, temperaturas, fallbacks, max_tokens
     ├── orquestrador_shared.py       decidir_rota, clarificação, contexto, pos_processar_interacao, cache
@@ -227,9 +227,8 @@ app/
     ├── news_collector / news_tagger / news_writer / news_feed / news_keyword /
     │   news_digest_service.py / news_digest_agenda.py   pipeline e feed de notícias
     ├── email_service.py / email_templates.py / html_seguro.py / cache_service.py
-    ├── agregador_service.py         produto legado, fora da UI
     └── integracoes/                 quem fala com o mundo de fora (§3.5)
-        ai_providers.py (1208 linhas), curseduca_service.py, pharmadb_service.py,
+        ai_providers.py (1293 linhas), curseduca_service.py, pharmadb_service.py,
         pubmed_service.py, pubmed_eutils.py, news_pubmed.py
 ```
 
@@ -384,7 +383,7 @@ aceite.
 
 ## 4. Rotas
 
-67 rotas, todas sob `/api/v1` (a lista completa e tipada está em `shared/api/openapi.json`). `/docs`, `/redoc` e `/openapi.json` só existem fora de
+65 rotas, todas sob `/api/v1` (a lista completa e tipada está em `shared/api/openapi.json`). `/docs`, `/redoc` e `/openapi.json` só existem fora de
 produção. Legenda de Auth: **user** = `get_current_user`; **admin** = user + checagem
 inline; **opcional** = aceita sem token; **pública** = sem dependency.
 
@@ -524,12 +523,12 @@ limite por `ip_hash`.
 
 O slug `benefits` existe no catálogo e no model, mas não tem rota de submit (resíduo).
 
-### 4.10 `/agregador` (produto legado, **fora da UI**)
+### 4.10 `/agregador` (removido)
 
-| Método | Path | Auth | Limite | O que faz |
-|---|---|---|---|---|
-| GET | /agregador/models | user | — | Modelos ativos com `cost_tier`, `available`, `supports_vision` |
-| POST | /agregador/stream | user | 30/min | 1–4 modelos em paralelo por SSE (`delta`/`complete`/`error`/`pubmed`/`disclaimer`/`done`). Usa o `history` **do cliente** e **segura a conexão de banco o stream inteiro** (item 73). Corrigir antes de reexibir |
+O backend do agregador saiu em 2026-12-22 (Q5 do `plano-correcoes-2`); a tela já tinha
+saído antes. Conversas antigas com `feature="AGREGADOR"` continuam no banco e abrem em
+`GET /conversations/{id}`, mas a lista do chat as esconde. Os providers não têm mais
+prompt de sistema padrão: quem chama manda o do modo.
 
 
 ---
@@ -638,7 +637,7 @@ sequenciais antes do primeiro token.
 
 `usage_service`: **US$ 5,00 por semana** para `role = beta_user` — que é o papel de
 **todo** usuário criado pelo embed. Admin não tem teto. `check_limit` só lê (429 ao
-estourar) e roda em `/orquestrador/*`, `/agregador/stream`, `/uploads/extract` e
+estourar) e roda em `/orquestrador/stream`, `/uploads/extract` e
 `/calculators/{slug}/extract`; `record_cost` é um `INSERT … ON CONFLICT DO UPDATE` atômico
 que soma e vira a semana na mesma instrução.
 
@@ -844,9 +843,9 @@ A lógica do chat fica **acima** da troca de casca: girar o celular não mata o 
 upload em andamento. `/diagnostico-embed` mostra iframe/ponte, origem, `localStorage`,
 flag da build e medidas da tela — é a primeira coisa a abrir num problema de embed.
 
-**Código morto** (remover depois do evento): `api/agregador.ts`, `EmptyStateAgregador`,
-`ModelSelector`, `ModeIntro`, `Logo`, `lib/modelDescriptions.ts`. (O ramo
-`unsupported_mode` que chamava `/orquestrador/query` saiu no C32.)
+O código morto que ficava aqui (`api/agregador.ts`, `EmptyStateAgregador`, `ModelSelector`,
+`ModeIntro`, `Logo`, `lib/modelDescriptions.ts`) saiu no C31, e o ramo `unsupported_mode`
+que chamava `/orquestrador/query`, no C32.
 
 ### 9.5 `calculadoras-app/`
 

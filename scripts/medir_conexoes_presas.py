@@ -16,10 +16,9 @@ COMO LER O RESULTADO
 - `idle in transaction` no pico perto de 0 → nenhuma conexão presa esperando o
   modelo. É o esperado depois da fase 4.
 - Vários simultâneos, subindo junto com o movimento → alguma transação voltou a
-  ficar aberta esperando I/O. Os suspeitos, nesta ordem: `/orquestrador/query`
-  (que AINDA espera o modelo dentro da transação — por isso está obsoleta),
-  `/agregador/stream` (mesmo defeito, registrado e não corrigido), ou um caminho
-  novo que abriu transação antes de uma chamada externa.
+  ficar aberta esperando I/O. Os dois suspeitos antigos (`/orquestrador/query` e
+  `/agregador/stream`) saíram no C32 e na Q5; sobra um caminho novo que abriu
+  transação antes de uma chamada externa.
 - `esperando bloqueio` > 0 de forma persistente → duas transações disputando a
   mesma linha; foi o sintoma do travamento do contador semanal (item 19).
 
@@ -119,8 +118,8 @@ async def medir(minutos: float, intervalo: float, caminho_csv: str | None) -> in
     if pior_presa >= 2:
         print(f"VEREDITO: ATENÇÃO — conexão presa por {pior_presa:.0f}s. Esse é o tempo de")
         print("uma chamada de modelo: alguma transação está aberta esperando I/O externo.")
-        print("Suspeitos: /orquestrador/query (obsoleta), /agregador/stream (débito")
-        print("registrado) ou caminho novo. Ver docs/pendencias.md.")
+        print("Suspeito: um caminho novo que abriu transação antes de uma chamada")
+        print("externa (as rotas antigas com esse defeito já saíram).")
         veredito = 2
     elif pico["ativas"] == 0 and pico["presas"] == 0:
         print("VEREDITO: o banco ficou parado o tempo todo. Sem uso real, a medição não")

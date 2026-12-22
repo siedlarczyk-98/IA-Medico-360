@@ -58,8 +58,6 @@ ROUTE_POLICY: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/auth/invite/generate"): ADMIN,
     # Núcleo clínico
     ("POST", "/api/v1/orquestrador/stream"): AUTENTICADA,
-    ("POST", "/api/v1/agregador/stream"): AUTENTICADA,
-    ("GET", "/api/v1/agregador/models"): AUTENTICADA,
     # Conversas e pastas
     ("GET", "/api/v1/conversations"): AUTENTICADA,
     ("GET", "/api/v1/conversations/{conversation_id}"): AUTENTICADA,

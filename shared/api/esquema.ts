@@ -511,47 +511,6 @@ export interface paths {
         patch: operations["bulk_move_conversations_api_v1_folders_conversations_bulk_patch"];
         trace?: never;
     };
-    "/api/v1/agregador/models": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Models
-         * @description Retorna todos os modelos ativos do banco, indicando disponibilidade.
-         */
-        get: operations["list_models_api_v1_agregador_models_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/agregador/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Agregador Stream
-         * @description RN-UX-003: Respostas via streaming (token a token).
-         *     Retorna Server-Sent Events com chunks de cada modelo.
-         */
-        post: operations["agregador_stream_api_v1_agregador_stream_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/calculators": {
         parameters: {
             query?: never;
@@ -1217,30 +1176,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /**
-         * AIModelDisplay
-         * @description Info de exibição de cada modelo — vem do banco.
-         */
-        AIModelDisplay: {
-            /** Model Id */
-            model_id: string;
-            /** Provider */
-            provider: string;
-            /** Display Name */
-            display_name: string;
-            /** Cost Tier */
-            cost_tier: string;
-            /**
-             * Available
-             * @default true
-             */
-            available: boolean;
-            /**
-             * Supports Vision
-             * @default true
-             */
-            supports_vision: boolean;
-        };
         /** AccountingSubmissionRequest */
         AccountingSubmissionRequest: {
             /** Name */
@@ -1302,56 +1237,6 @@ export interface components {
              * @enum {string}
              */
             faixa: "manha" | "tarde" | "noite";
-        };
-        /**
-         * AgregadorRequest
-         * @description RN-AGR-001: ao menos 1 modelo, até 4.
-         *     RN-AGR-002: texto livre, limite 4000 chars.
-         */
-        AgregadorRequest: {
-            /**
-             * Prompt
-             * @description Pergunta do médico
-             */
-            prompt: string;
-            /**
-             * Models
-             * @description IDs dos modelos selecionados (1 a 4)
-             */
-            models: string[];
-            /**
-             * Conversation Id
-             * @description ID da conversa existente (ou None para criar nova)
-             */
-            conversation_id?: string | null;
-            /**
-             * Folder Id
-             * @description Pasta onde a nova conversa será criada (opcional).
-             */
-            folder_id?: string | null;
-            /**
-             * History
-             * @description Histórico de mensagens anteriores da conversa
-             */
-            history?: components["schemas"]["ConversationMessage-Input"][];
-            /**
-             * Effort
-             * @description Nível de esforço da resposta: 'rápido' (conciso) ou 'detalhado' (padrão).
-             * @default detalhado
-             */
-            effort: string;
-            /**
-             * Web Search
-             * @description Mapa model_id → true/false para ativar busca web por modelo.
-             */
-            web_search?: {
-                [key: string]: boolean;
-            };
-            /**
-             * File Id
-             * @description ID de uma extração de arquivo previamente enviada via /uploads/extract.
-             */
-            file_id?: string | null;
         };
         /** AlreadySubmittedResponse */
         AlreadySubmittedResponse: {
@@ -1654,7 +1539,7 @@ export interface components {
             /** Folder Name */
             folder_name?: string | null;
             /** Messages */
-            messages: components["schemas"]["ConversationMessage-Output"][];
+            messages: components["schemas"]["ConversationMessage"][];
             /**
              * Created At
              * Format: date-time
@@ -1667,14 +1552,7 @@ export interface components {
             updated_at: string;
         };
         /** ConversationMessage */
-        "ConversationMessage-Input": {
-            /** Role */
-            role: string;
-            /** Content */
-            content: string;
-        };
-        /** ConversationMessage */
-        "ConversationMessage-Output": {
+        ConversationMessage: {
             /** Role */
             role: string;
             /** Content */
@@ -3334,59 +3212,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_models_api_v1_agregador_models_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AIModelDisplay"][];
-                };
-            };
-        };
-    };
-    agregador_stream_api_v1_agregador_stream_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AgregadorRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
             };
             /** @description Validation Error */
             422: {

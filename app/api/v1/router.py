@@ -1,7 +1,6 @@
 from fastapi import APIRouter, Depends
 
 from app.api.deps import exigir_origem_confiavel
-from app.api.v1.endpoints.agregador import router as agregador_router
 from app.api.v1.endpoints.auth import router as auth_router
 from app.api.v1.endpoints.conversations import router as conversations_router
 from app.api.v1.endpoints.erros_do_app import router as erros_do_app_router
@@ -39,7 +38,6 @@ api_v1_router.include_router(auth_router)
 api_v1_router.include_router(conversations_router)
 api_v1_router.include_router(erros_do_app_router)
 api_v1_router.include_router(folders_router)
-api_v1_router.include_router(agregador_router)
 api_v1_router.include_router(calculators_router)
 api_v1_router.include_router(prevent_router)
 api_v1_router.include_router(dea_router)
