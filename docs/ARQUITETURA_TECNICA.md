@@ -776,6 +776,7 @@ Limite honesto: o laço não vigia a si mesmo.
 | `embed/identidade.ts` | Handshake com a Waid: `temIframe`, `temPonteNativa`, `montarOrigensWaid`, `useIdentidadeWaid` (apps) e `useIdentidadeSimplesWaid` (LPs) | todos menos DEA |
 | `embed/sessao.ts` | `useSessaoViva` (renovação), `hospedadoNaWaid`, `reservarReentradaPelaWaid` (trava de laço de 60 s), `expiracaoDoToken` | chat, calculadoras, notícias |
 | `embed/formulario.ts` | Preserva formulário aberto **só na reentrada**, só para o mesmo `sub`, validade 30 min, consumido uma vez | calculadoras, notícias |
+| `embed/EntradaPelaWaid.tsx` | A página `/embed-auth`: handshake, descarte da sessão dentro do iframe, sessão do aparelho fora dele, cartão de erro com saída pelo e-mail. Sem react-router: o app passa `sessao`, `destino` e `ir` | chat, calculadoras |
 | `embed/LoginOtp.tsx`, `TelaDeEspera.tsx` | Login por código (o formulário inteiro; cada `LoginPage` só guarda o token e escolhe o destino) e tela de espera | chat, calculadoras, notícias |
 | `onboarding/` | `OnboardingGate` (`modo: 'bloquear' \| 'avisar'`) + api/tipos/estilos | chat, calculadoras, notícias |
 | `design/tokens.css` | Escala de fonte (campo = 16 px, não diminui), alvo de toque 44 px no dedo / 32 px com mouse | chat, calculadoras |
