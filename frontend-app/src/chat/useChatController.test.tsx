@@ -24,7 +24,6 @@ vi.mock('../api/conversations', () => ({
 vi.mock('../api/orquestrador', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/orquestrador')>()),
   streamQuery: vi.fn(),
-  queryOrquestrador: vi.fn(),
 }));
 
 const streamQueryMock = vi.mocked(streamQuery);
@@ -126,6 +125,25 @@ describe('useChatController', () => {
 
     expect(result.current.activeConvId).toBe('B');
     expect(result.current.messages.map(m => m.content)).toEqual(['pergunta B']);
+  });
+
+  it('erro do stream vira o aviso na tela, sem refazer a pergunta em outra rota (C32)', async () => {
+    // O `unsupported_mode` fazia o chat refazer a pergunta inteira em
+    // `/orquestrador/query`. O stream atende todos os modos, os de farmácia
+    // inclusive, e a rota foi aposentada: qualquer erro só é mostrado.
+    streamQueryMock.mockImplementation(() => streamEmLote([
+      { type: 'error', status: 'unsupported_mode', message: 'Modo indisponível agora.' },
+    ]));
+    const fetchEspiao = vi.spyOn(globalThis, 'fetch');
+    const { result } = montar();
+
+    act(() => result.current.sendMessage('bula do rivotril'));
+    await waitFor(() => expect(result.current.streaming).toBe(false));
+
+    expect(respostas(result.current.messages).map(m => m.content)).toEqual(['⚠️ Modo indisponível agora.']);
+    expect(streamQueryMock).toHaveBeenCalledTimes(1);
+    expect(fetchEspiao).not.toHaveBeenCalled();
+    fetchEspiao.mockRestore();
   });
 
   it('as ações devolvidas são estáveis entre renders (o memo da Sidebar depende)', async () => {

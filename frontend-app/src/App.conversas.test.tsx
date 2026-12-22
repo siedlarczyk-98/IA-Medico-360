@@ -44,7 +44,6 @@ vi.mock('./api/usage', () => ({
 vi.mock('./api/orquestrador', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api/orquestrador')>()),
   streamQuery: vi.fn(),
-  queryOrquestrador: vi.fn(),
 }));
 // A lateral de verdade abre no hover e lista o que vem da API. Aqui interessa só
 // o contrato dela com o App: `onSelect(id)` e o `activeId` que recebe de volta.

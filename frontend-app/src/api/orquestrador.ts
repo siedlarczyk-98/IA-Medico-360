@@ -98,32 +98,6 @@ export interface StreamParams {
   file_ids?: string[];
 }
 
-export async function queryOrquestrador(params: StreamParams): Promise<{ response: string; mode: string; conversation_id: string }> {
-  const res = await fetch(`${API_BASE}/api/v1/orquestrador/query`, {
-    method: 'POST',
-    headers: cabecalhosJson(getToken()),
-    body: JSON.stringify({
-      prompt: params.prompt,
-      ...(params.conversation_id       ? { conversation_id: params.conversation_id }           : {}),
-      ...(params.clarification_answers ? { clarification_answers: params.clarification_answers } : {}),
-      ...(params.force                 ? { force: params.force }                               : {}),
-      effort: params.effort ?? 'detalhado',
-      ...(params.mode                  ? { mode: params.mode }                                 : {}),
-      ...(params.folder_id             ? { folder_id: params.folder_id }                       : {}),
-      ...(params.file_ids?.length      ? { file_ids: params.file_ids }                         : {}),
-    }),
-  });
-  if (!res.ok) {
-    throw erroDeResposta(res.status, await res.text().catch(() => ''));
-  }
-  const data = await res.json();
-  return {
-    response: data.response ?? data.response_text ?? JSON.stringify(data),
-    mode: data.mode ?? 'PHARMA_CHECK',
-    conversation_id: data.conversation_id ?? '',
-  };
-}
-
 export async function* streamQuery(
   params: StreamParams,
   signal?: AbortSignal,

@@ -35,7 +35,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { getConversation } from '../api/conversations';
 import { ErroDeApi, mensagemDeErro, valeTentarDeNovo } from '../api/erros';
-import { queryOrquestrador, streamQuery, type Message } from '../api/orquestrador';
+import { streamQuery, type Message } from '../api/orquestrador';
 import type { Attachment, Effort, OrchestratorMode } from '../components/InputBar';
 import { sessaoExpirou } from '../lib/auth';
 import {
@@ -296,20 +296,10 @@ export function useChatController() {
           setFinalizing(false);
         }
         if (event.type === 'error') {
-          if (event.status === 'unsupported_mode') {
-            // Modos PharmaDB não suportam streaming — fallback para /query
-            const result = await queryOrquestrador({ ...params, folder_id });
-            const chipMode = chipModeFor(result.mode);
-            setMessages(prev => [...prev, { role: 'assistant', content: result.response, mode: chipMode }]);
-            if (result.conversation_id) {
-              setActiveConvId(result.conversation_id);
-              pendingFolderIdRef.current = undefined;
-              setPendingFolderName(undefined);
-              queryClient.invalidateQueries({ queryKey: ['conversations'] });
-            }
-          } else {
-            setMessages(prev => [...prev, { role: 'assistant', content: `⚠️ ${event.message}` }]);
-          }
+          // Os modos de farmácia eram recusados com `unsupported_mode` e a pergunta
+          // ia de novo para `/orquestrador/query`. O stream atende todos os modos
+          // hoje, e a rota foi aposentada (C32): erro só é mostrado.
+          setMessages(prev => [...prev, { role: 'assistant', content: `⚠️ ${event.message}` }]);
         }
       }
     } catch (err) {
