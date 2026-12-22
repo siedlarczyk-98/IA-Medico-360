@@ -89,7 +89,7 @@ Anotar o valor real de cada item; vários estão pendentes desde setembro.
 - [x] `NOTICIAS_URL`, `FRONTEND_URL`, `CALCULADORAS_URL` fora de localhost (boot de 2026-12-21 sem "Configuração perigosa"); `DEA_URL` só é conferida com `DEA_ENABLED=true`
 - [x] `REDIS_URL` definida no serviço do backend (fora de localhost; `/health/ready` com redis ok)
 - [x] `SENTRY_DSN` definida (log: "Sentry ativo")
-- [ ] `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=90` (a variável existe no backend desde 2026-12-22, pelo `railway config pull`; o valor não foi lido)
+- [x] `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=90` (valor lido no painel por Ruben em 2026-12-22: 90, igual ao `--timeout-graceful-shutdown`)
 - [x] Healthcheck apontando para `/api/v1/health/ready` (2026-12-21). Exigiu `PORT=8000` no serviço: o healthcheck usa a porta da variável `PORT`, e o uvicorn escuta fixo na 8000
 - [x] "Wait for CI" ligado nos 8 serviços do repo (estava desligado em todos; `railway config apply` do C46 em 2026-12-22)
 - [x] Revisão atual do banco no head `021_interno_atividade` (`/health/ready` com `schema` ok em 2026-12-21)
