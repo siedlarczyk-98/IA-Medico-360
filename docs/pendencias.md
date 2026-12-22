@@ -7,7 +7,7 @@
 >
 > **Aberto em 2026-12-22 (fim do dia)** — detalhe no item correspondente do plano:
 >
-> - **Ruben, produção:** P3 (itens sem `[x]` do painel do Railway); P4 (três logs —
+> - **Ruben, produção:** P3 (falta só o limite de memória do backend); P4 (três logs —
 >   destrava C20 e C32); P5 (três consultas de conferência); C8 (backup cifrado com
 >   ensaio de restore, depende da Q7).
 > - **Ruben, homologação e painel:** C25 (funil depois da próxima cópia da Waid);
@@ -49,7 +49,8 @@ Railway, de produção ou de decisão de produto.
       banco. O `SELECT json_agg(...)` pronto está no docstring de `scripts/seed_models.py`
       — rodar, colar o resultado no arquivo, e tirar os modelos da lista
       `PRECO_PENDENTE_DE_EXPORTACAO` em `tests/test_seed_models.py`.
-- [ ] Definir **`RAILWAY_DEPLOYMENT_DRAINING_SECONDS=90`** no serviço do backend. Sem isso
+- [x] Definir **`RAILWAY_DEPLOYMENT_DRAINING_SECONDS=90`** no serviço do backend (conferido
+      no painel em 2026-12-22: 90). Sem isso
       o `--timeout-graceful-shutdown` novo não adianta: o Railway mata o processo antes
       e todo deploy continua cortando as respostas em andamento.
 - [ ] Rodar `SHOW max_connections;` e `SELECT count(*) FROM pg_stat_activity;` no banco
