@@ -754,6 +754,16 @@ Nesta ordem, uma por vez:
 > arquivo do `shared/`, e a constante geral não vai para o calculadoras-app
 > (`@__PURE__`). `frontend-app/src/test/base-da-api.test.ts` reprova um terceiro
 > leitor de `VITE_API_URL` e qualquer `Authorization` montado fora do `shared/`.
+>
+> **Passo 2 feito (2026-12-22, branch `fase-4-login`).** As duas `LoginPage` (chat e
+> calculadoras) viraram envelopes de ~20 linhas sobre `shared/embed/LoginOtp`: o
+> chat guarda o token e manda para o onboarding quem não terminou; as calculadoras
+> voltam para a tela pedida. O `LoginOtp` ganhou título opcional (sem ele a logo é o
+> `h1`, como no chat), entrega a resposta inteira ao `aoAutenticar` e foca o campo.
+> Saíram `requestOTP`/`verifyOTP` dos dois `api/auth.ts`. **Muda o visual** do login
+> do chat e das calculadoras: fica igual ao do Radar. `login-compartilhado.test.tsx`
+> fixa o destino e o token de cada app (passava antes da troca) e reprova formulário
+> próprio numa `LoginPage`.
 
 **Portão da Fase 4:** suíte verde, sete builds verdes, homologação de embed.
 

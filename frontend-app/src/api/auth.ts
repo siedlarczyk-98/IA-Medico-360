@@ -122,14 +122,6 @@ export function registerBeta(email: string): Promise<void> {
   return post<void>('/auth/register', { email });
 }
 
-export function requestOTP(email: string): Promise<void> {
-  return post<void>('/auth/otp/request', { email });
-}
-
-export function verifyOTP(email: string, code: string): Promise<TokenResponse> {
-  return post<TokenResponse>('/auth/otp/verify', { email, code });
-}
-
 export function acceptInvite(token: string, email?: string): Promise<TokenResponse> {
   return post<TokenResponse>('/auth/invite/accept', { token, email });
 }
