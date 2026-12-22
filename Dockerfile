@@ -10,6 +10,13 @@ RUN python -m spacy download pt_core_news_sm
 
 COPY . .
 
+# Sem isto o glibc abre até 8 arenas de memória POR NÚCLEO (8 vCPU = 64), uma por
+# thread que aloca. As threads do DLP (`asyncio.to_thread`) espalham memória por
+# elas, e o que é liberado numa arena não volta ao sistema. Duas bastam para um
+# processo async. Aqui e não no painel do Railway: fica versionado e testado
+# (`tests/test_pool_e_memoria.py`, C48).
+ENV MALLOC_ARENA_MAX=2
+
 # Executa como usuário não-root
 RUN useradd --create-home --uid 1000 appuser && chown -R appuser:appuser /app
 USER appuser
@@ -39,7 +46,7 @@ EXPOSE 8000
 # O NÚMERO VEM DA VARIÁVEL `WEB_CONCURRENCY`, com 2 de padrão, e o padrão é
 # conservador de propósito: nada aqui foi medido sob carga (o relatório de
 # 2026-09-18 já dizia isso), e cada worker é uma cópia inteira da aplicação —
-# memória, pool de banco (30+10 CADA) e pool HTTP próprios. Com o pool atual,
+# memória, pool de banco (10+30 CADA) e pool HTTP próprios. Com o pool atual,
 # 4 workers pedem até 160 conexões; o `max_connections` de produção é 500,
 # então há folga, mas subir o número sem olhar `pg_stat_activity` é apostar.
 #

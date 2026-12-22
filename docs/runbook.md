@@ -35,7 +35,7 @@ uma requisição inteira.
 autenticadas falham (a validação de token consulta o banco).
 
 1. Painel do Railway → serviço Postgres → verificar status e métrica de conexões.
-2. Se for esgotamento de pool: o backend abre `pool_size=30 + max_overflow=10` por
+2. Se for esgotamento de pool: o backend abre `pool_size=10 + max_overflow=30` por
    processo. Com múltiplos workers isso multiplica. Confira o limite do plano.
 3. Reinício do backend libera conexões presas, mas trata sintoma, não causa.
 
