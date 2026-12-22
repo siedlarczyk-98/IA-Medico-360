@@ -1,5 +1,23 @@
 # Pendências do plano — o que falta e de quem é
 
+> **HISTÓRICO a partir da seção "Atualizado em 2026-09-21".** Daquela linha para
+> baixo é o retrato de setembro (os "168 arquivos sem commit" subiram há muito tempo);
+> o plano vigente é `docs/plano-correcoes-2.md` (auditoria de 2026-12-21), e cada
+> item dele diz o próprio estado. Itens daqui que ainda valem foram para lá.
+>
+> **Aberto em 2026-12-22** — detalhe no item correspondente do plano:
+>
+> - **Ruben, produção:** P3 (itens sem `[x]` do painel do Railway); P4 (três logs —
+>   destrava C20 e C32); P5 (três consultas de conferência); C8 (backup cifrado com
+>   ensaio de restore, depende da Q7).
+> - **Ruben, homologação e painel:** C10 (descadastro a partir de um e-mail real);
+>   C23 e C24 (primeiro desenho e esperas, dentro da Waid); C25 (funil depois da
+>   próxima cópia da Waid); C28 (trocar os cards 13863 e 13869 para
+>   `gerencial.custo_ia` e conferir um mês contra as faturas); portão da Fase 3 (os
+>   três números do topo do painel contra uma consulta independente).
+> - **Código:** C20 e C32 (esperam o P4); C34; Fase 5 (C35 primeiro, depende da Q10).
+> - **Decisões:** Q5 a Q10.
+
 Atualizado em 2026-09-21. Plano completo em `docs/pitacos-do-fable.md`; resultado da
 conferência de produção em `docs/fase-0-conferencia-producao.md`.
 
