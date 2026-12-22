@@ -96,7 +96,12 @@ jobs:
       - name: pip-audit
         run: |
           pip install pip-audit
-          pip-audit -r requirements.txt --strict
+          # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940, Pillow <= 13.0.0, sem versão
+          # corrigida em 2026-12-22): crash no divide/modulo do ImageMath. O
+          # Pillow entra só como dependência do pdfplumber; nem o app nem
+          # nenhuma dependência usa ImageMath. Tirar esta linha quando sair a
+          # versão corrigida: o pip-audit volta a cobrar o upgrade.
+          pip-audit -r requirements.txt --strict --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   frontend-app:
     runs-on: ubuntu-latest
