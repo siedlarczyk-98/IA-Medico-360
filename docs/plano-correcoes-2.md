@@ -7,7 +7,7 @@
 >
 > **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 e C20 em aberto);
 > Fase 3 feita, falta o portão; Fase 4 com C30, C31, C33 e C34 feitos (falta o C32,
-> que espera o P4, e o portão); C43 feito. A lista curta do
+> que espera o P4, e o portão); C43 e o item do NER do histórico feitos. A lista curta do
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
@@ -863,6 +863,17 @@ existe; o risco continua o mesmo.
 caminhos de escrita, e se há respostas antigas no banco sem sanitização. Só com
 as duas respostas afirmativas a otimização é segura; do contrário, a saída é um
 memo por hash do conteúdo (mesmo resultado, sem estreitar a proteção).
+
+**Conferido e feito (2026-12-22).** (1) Sim: todo caminho que grava
+`response_text` (stream, não-stream, agregador, cache, saudação) passa pelo DLP
+de escrita, mas **só com as regex**: `use_ner=False` é decisão de projeto
+(`sanitize_prompt_async`), porque o NER sobre a saída clínica come nome de
+fármaco e epônimo. O NER do histórico contrariava essa regra a cada mensagem.
+(2) Sim: as respostas anteriores ao D1 (2026-09-15) estão no banco sem
+sanitização. Por isso o turno do modelo no histórico continua passando pelas
+regex; só o NER sai. O que o NER deixa de ver é texto gerado a partir de
+entrada que já passou por ele (prompt e anexos), então a proteção sobre dado
+de paciente fica a mesma. Os turnos do médico seguem com NER.
 
 ---
 

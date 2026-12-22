@@ -1215,11 +1215,26 @@ class DlpEnforcingProvider(BaseProvider):
         Sem isto, a rede de segurança teria um buraco do tamanho da conversa:
         o prompt atual sairia limpo, mas o mesmo dado de paciente escrito três
         mensagens atrás viajaria intacto para o provedor a cada nova pergunta.
+
+        Turno do modelo passa só pelas regex (`use_ner=False`), a mesma regra da
+        gravação da resposta: o modelo só recebeu texto que já passou pelo NER,
+        e o NER sobre a saída clínica só come nome de fármaco e epônimo. Era
+        também o maior custo antes do primeiro token (~260 ms numa conversa
+        longa, ~2 s com PDF; item condicionado do plano-correcoes-2). As regex
+        ficam porque resposta gravada antes do DLP de escrita (D1, 2026-09-15)
+        chega aqui sem sanitização nenhuma.
         """
         if not history:
             return history
         return [
-            {**m, "content": (await sanitize_prompt_async(m.get("content", ""))).sanitized_text}
+            {
+                **m,
+                "content": (
+                    await sanitize_prompt_async(
+                        m.get("content", ""), use_ner=m.get("role") != "assistant"
+                    )
+                ).sanitized_text,
+            }
             for m in history
         ]
 
