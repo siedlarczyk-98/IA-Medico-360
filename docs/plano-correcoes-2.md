@@ -629,8 +629,10 @@ Conferir um mês contra as faturas (Q4).
 > **Ficam de fora:** embeddings (centavos por mês, sem preço em `model_pricing`)
 > e a tentativa que falha no meio antes do fallback (o provedor não devolve os
 > tokens de uma chamada que caiu). A 023 rodou em produção em 2026-12-22, antes
-> do merge. **Falta:** trocar os cards 13863 e 13869 para `gerencial.custo_ia` e
-> conferir um mês completo contra as faturas.
+> do merge. Os cards 13863 e 13869 leem `gerencial.custo_ia` desde 2026-12-22
+> (o histórico bateu semana a semana com a versão anterior; a separação dos
+> usuários cruza com `gerencial.uso WHERE conta`). **Falta:** conferir um mês
+> completo contra as faturas (janeiro de 2027 é o primeiro inteiro).
 
 ### C29 — Deriva entre repositório e painel detectada · P · código
 

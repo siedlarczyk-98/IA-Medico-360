@@ -11,8 +11,8 @@
 >   destrava C20 e C32); P5 (três consultas de conferência); C8 (backup cifrado com
 >   ensaio de restore, depende da Q7).
 > - **Ruben, homologação e painel:** C25 (funil depois da próxima cópia da Waid);
->   C28 (trocar os cards 13863 e 13869 para `gerencial.custo_ia` e conferir um mês
->   contra as faturas); portão da Fase 3 (os três números do topo do painel contra
+>   C28 (conferir janeiro de 2027 contra as faturas; os cards já
+>   leem `gerencial.custo_ia`); portão da Fase 3 (os três números do topo do painel contra
 >   uma consulta independente); portão da Fase 4 (homologar o embed, o login e as
 >   LPs depois dos PRs do C34).
 > - **Código:** C20 e C32 (esperam o P4); Fase 5 (C35 primeiro, depende da Q10;

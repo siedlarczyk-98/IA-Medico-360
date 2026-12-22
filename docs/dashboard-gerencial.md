@@ -93,7 +93,7 @@ as views, o que permite contar usuários distintos e montar coortes.
    - Perguntas por usuário ativo.
    - Percentual de perguntas feitas dentro de pasta ou com anexo.
 3. **Custo**
-   - Custo semanal em USD (`perguntas.custo_usd`).
+   - Custo semanal em USD (`custo_ia`: todo o gasto, como na fatura; cards 13863 e 13869).
    - Custo por usuário ativo.
    - Custo por provedor (`respostas_modelo`).
 4. **Qualidade**
