@@ -281,7 +281,7 @@ envio que falha não "queima" os artigos.
 
 **Estado:** feito (`C9:` na branch `fase-2-medico`). Exclusão vale para tema e
 palavra-chave, com um dia a mais de folga além da janela. Falta: conferir um
-digest real sem repetição (portão da Fase 2).
+digest real sem repetição (portão da Fase 2). **Conferido em 2026-12-22:** nenhum repetido.
 
 ### C10 — Link de descadastro não prende o médico · P · código
 
@@ -311,7 +311,7 @@ Falta: homologar na tela a partir de um e-mail real.
 **Verificar.** No dia seguinte, o digest da manhã traz artigo com `visible_at`
 do mesmo dia.
 
-**Estado:** aplicado em 2026-12-21 (boot: "coleta às 8h UTC"). Falta: conferir o digest da manhã de 2026-12-22.
+**Estado:** aplicado em 2026-12-21 (boot: "coleta às 8h UTC"). **Conferido em 2026-12-22:** coleta às 05:00 BRT, digest às 07:00, 7 dos 16 artigos do mesmo dia.
 
 ### C12 — `/artigo/:id` abre mesmo fora do feed · P · código
 
@@ -513,6 +513,12 @@ deliberada.
 
 **Portão da Fase 2:** homologação na tela dos itens C10, C12, C23 e C24 dentro
 da Waid e por link de e-mail; um digest real conferido sem repetição.
+
+**Estado do portão (2026-12-22): fechado.** C10, C12, C23 e C24 homologados
+pelo Ruben na tela. Digest de 2026-12-22 conferido no banco: 7 médicos, 16
+artigos, envio às 07:00 BRT, depois da coleta das 05:00 (C11). 7 artigos do
+mesmo dia (C11) e nenhum repetido de digest anterior (C9). Segue aberto só o
+C20, que espera o P4.
 
 ---
 
