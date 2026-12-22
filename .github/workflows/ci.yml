@@ -177,19 +177,20 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # As três páginas de captação são o mesmo app copiado (item 56 da varredura de
-  # 2026-09-18) e não tinham CI nenhum: lint e versões já tinham divergido entre
-  # elas sem ninguém ver. Matriz, e não três jobs, para que a quarta LP entre
-  # acrescentando uma linha. Não há `npm test`: as páginas não têm suíte.
+  # As três páginas de captação eram o mesmo app copiado (item 56 da varredura de
+  # 2026-09-18), e lint e versões divergiram sem ninguém ver. Desde o C34 são UM
+  # app (`lp/`) com três entradas: lint e tipos uma vez, e o build de cada página
+  # (`LP=<nome>`), que é o que cada serviço do Railway roda. Uma quarta LP entra
+  # acrescentando uma linha à matriz. Não há `npm test`: as páginas não têm suíte.
   landing-pages:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        app: [lp-contabilidade, lp-financas, lp-parceiros]
+        lp: [contabilidade, financas, parceiros]
     defaults:
       run:
-        working-directory: ${{ matrix.app }}
+        working-directory: lp
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -199,11 +200,13 @@ jobs:
           # Mesma armadilha do noticias-app: lockfile gerado no Windows não
           # registra as dependências opcionais de plataforma, e o `npm ci` do
           # Linux o recusa como incompleto.
-          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+          cache-dependency-path: lp/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npx tsc -b --noEmit
       - run: npm run build
+        env:
+          LP: ${{ matrix.lp }}
 
   # E2E depende de Postgres + backend rodando + usuário/calculadoras seedados
   # (ver calculadoras-app/e2e/helpers/auth.ts). Toda essa infra está automatizada

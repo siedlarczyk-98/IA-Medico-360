@@ -5,11 +5,8 @@
  * depois, ela entra no envio do mesmo jeito (`getLead` é lido na hora de
  * enviar).
  *
- * As três LPs têm o mesmo `lead.ts`; este teste usa o da contabilidade e
- * confere que os outros dois continuam iguais.
+ * As três LPs são um app só (`lp/`, C34) e dividem o mesmo `lead.ts`.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { act, renderHook } from '@testing-library/react';
 
 type Identidade = { nome: string | null; email: string };
@@ -24,7 +21,7 @@ vi.mock('@shared/embed/identidade', () => ({
 
 async function carregar() {
   vi.resetModules();
-  return import('../../../lp-contabilidade/src/lib/lead');
+  return import('../../../lp/src/lib/lead');
 }
 
 beforeEach(() => {
@@ -68,12 +65,4 @@ it('a conferência de "já respondeu" nunca desfaz um envio', async () => {
   expect(statusAposConferir('sending', false)).toBe('sending');
   expect(statusAposConferir('done', false)).toBe('done');
   expect(statusAposConferir('done', null)).toBe('done');
-});
-
-it('as três páginas de captação usam o mesmo lead.ts', () => {
-  const ler = (lp: string) =>
-    readFileSync(resolve(__dirname, '../../..', lp, 'src/lib/lead.ts'), 'utf-8').replace(/\r\n/g, '\n');
-  const base = ler('lp-contabilidade');
-  expect(ler('lp-financas')).toBe(base);
-  expect(ler('lp-parceiros')).toBe(base);
 });

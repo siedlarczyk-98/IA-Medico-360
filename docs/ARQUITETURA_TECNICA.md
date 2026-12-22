@@ -45,13 +45,13 @@ serviços internos: é sempre navegador → backend único.
 | Calculadoras | `calculadoras-app/` | Calculadoras clínicas | 5174 | login |
 | Notícias | `noticias-app/` | Feed clínico por tema + digest por e-mail | 5176 | login |
 | DEA | `dea-app/` | Metrônomo de RCP + mapa colaborativo de desfibriladores | 5179 | **sem login** |
-| LP finanças | `lp-financas/` | Captação | 5175 | sem login |
-| LP contabilidade | `lp-contabilidade/` | Captação | 5176 ⚠ | sem login |
-| LP parceiros | `lp-parceiros/` | Captação | 5177 | sem login |
+| LP finanças | `lp/` (`LP=financas`) | Captação | 5175 | sem login |
+| LP contabilidade | `lp/` (`LP=contabilidade`) | Captação | 5176 ⚠ | sem login |
+| LP parceiros | `lp/` (`LP=parceiros`) | Captação | 5177 | sem login |
 | Postgres + pgvector | — | Banco único, schemas `public`, `calculators`, `landing_pages`, `news`, `dea` | 5432 | — |
 | Redis | — | Contador do rate limit, cache de triagem/PharmaDB/PubMed, throttle por e-mail | 6379 | — |
 
-⚠ `noticias-app` e `lp-contabilidade` usam a mesma porta de dev (5176) — só importa rodando os dois juntos.
+⚠ `noticias-app` e a LP de contabilidade usam a mesma porta de dev (5176) — só importa rodando os dois juntos.
 
 **Como o médico chega.** Quase sempre pela **Waid** (plataforma de membros, antes chamada
 Curseduca), de dois jeitos:
@@ -79,7 +79,7 @@ flowchart LR
 
     subgraph Publicos["Apps publicos"]
         DEA["dea-app"]
-        LPS["lp-financas / lp-contabilidade / lp-parceiros"]
+        LPS["lp/ (financas / contabilidade / parceiros)"]
     end
 
     subgraph Backend["Backend unico (uvicorn, 2 workers)"]
@@ -135,7 +135,8 @@ IA-Medico-360/
 ├── calculadoras-app/      calculadoras (§9.5)
 ├── noticias-app/          notícias (§9.6)
 ├── dea-app/               DEA + metrônomo (§9.7)
-├── lp-financas/  lp-contabilidade/  lp-parceiros/   landing pages (§9.7)
+├── lp/                   as três landing pages: um app, uma página por build (§9.7)
+├── lp-financas/  lp-contabilidade/  lp-parceiros/   só o Dockerfile de cada serviço
 ├── docs/                  documentação (ver tabela do §0)
 ├── .github/workflows/ci.yml   CI (7 jobs)
 ├── Dockerfile             imagem do BACKEND (cada frontend tem o seu, em <app>/Dockerfile)
@@ -863,7 +864,7 @@ React Router + DOMPurify, sem TanStack Query. `App.tsx` é uma máquina de fases
 ### 9.7 `dea-app/` e LPs
 
 - **DEA**: CSS puro, hash router (`#/metronomo`, `#/mapa`), Leaflet carregado só na aba do mapa; testes de lógica pura (metrônomo, localização). Não usa `shared/`.
-- **LPs**: página única cada, Tailwind 4 + shadcn + zod; `lib/lead.ts`, `utils.ts` e `ui/*` são idênticos nas três. Sem testes.
+- **LPs**: um app só, `lp/` (C34), Tailwind 4 + shadcn + zod. O comum fica em `src/` (`lib/lead.ts`, `utils.ts`, `ui/*`, estilos); cada página em `src/paginas/<nome>/` (App, formulário, esquema, `api.ts`, imagem). O build escolhe a página pela variável `LP` (`@pagina` aponta para ela, e o bundle leva só ela); título e descrições entram no `index.html` pelos `%LP_...%` do `vite.config.ts`, que recusa `LP` vazia ou desconhecida. Cada serviço do Railway segue com `lp-<nome>/Dockerfile`, que só fixa a `LP` (`lp-app-unico.test.ts` confere o elo). Dev: `LP=financas npm run dev`.
 
 ---
 
