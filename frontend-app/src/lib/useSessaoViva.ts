@@ -9,8 +9,7 @@
 import { useSessaoViva as useSessaoVivaCompartilhada } from '@shared/embed/sessao';
 
 import { getToken, setToken } from './auth';
-
-const API_BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
+import { API_BASE } from '@shared/http/base';
 
 export function useSessaoViva(aoExpirar?: () => void): void {
   useSessaoVivaCompartilhada({

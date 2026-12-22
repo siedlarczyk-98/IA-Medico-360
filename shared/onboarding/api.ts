@@ -9,6 +9,7 @@
  */
 
 import type { DadosOnboarding, Especialidade, Perfil, RespostaOnboarding } from './tipos';
+import { cabecalhosJson, bearer } from '../http/base';
 
 async function json<T>(resp: Response): Promise<T> {
   if (!resp.ok) {
@@ -29,7 +30,7 @@ async function json<T>(resp: Response): Promise<T> {
 
 export function buscarPerfil(apiBase: string, token: string): Promise<Perfil> {
   return fetch(`${apiBase}/api/v1/auth/me`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: bearer(token),
     credentials: 'include',
   }).then(json<Perfil>);
 }
@@ -46,7 +47,7 @@ export function enviarOnboarding(
 ): Promise<RespostaOnboarding> {
   return fetch(`${apiBase}/api/v1/auth/onboarding`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: cabecalhosJson(token),
     credentials: 'include',
     body: JSON.stringify(dados),
   }).then(json<RespostaOnboarding>);

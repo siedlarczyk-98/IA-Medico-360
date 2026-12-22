@@ -1,11 +1,10 @@
 import type { AccountingInterestInput } from './accounting-interest-schema'
 import { getLead } from './lead'
-
-const BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '')
+import { API_BASE } from '@shared/http/base'
 
 export async function checkAlreadySubmitted(email: string) {
   const response = await fetch(
-    `${BASE}/api/v1/landing-pages/accounting/check?email=${encodeURIComponent(email)}`,
+    `${API_BASE}/api/v1/landing-pages/accounting/check?email=${encodeURIComponent(email)}`,
   )
   if (!response.ok) return false
   const data = (await response.json()) as { already_submitted: boolean }
@@ -15,7 +14,7 @@ export async function checkAlreadySubmitted(email: string) {
 export async function submitAccountingInterest(data: AccountingInterestInput) {
   const lead = getLead()
 
-  const response = await fetch(`${BASE}/api/v1/landing-pages/accounting/submit`, {
+  const response = await fetch(`${API_BASE}/api/v1/landing-pages/accounting/submit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

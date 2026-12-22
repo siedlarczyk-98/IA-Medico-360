@@ -5,9 +5,8 @@
 # participantes dos cursos de ACLS.
 #
 # O CONTEXTO DESTE BUILD É A RAIZ DO MONOREPO, não esta pasta — o `vite.config.ts`
-# tem o alias `@shared` apontando para `../shared`. Hoje nada de `shared/` é
-# importado, mas o contexto na raiz mantém o build idêntico ao dos outros apps e
-# evita uma migração no dia em que passar a importar.
+# tem o alias `@shared` apontando para `../shared`, de onde vem a base da API
+# (`shared/http/base.ts`). Sem o contexto na raiz, o build não acha o `shared/`.
 #
 # No Railway (Settings do serviço, NÃO em railway.json):
 #   Root Directory  = /

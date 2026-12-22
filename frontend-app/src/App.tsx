@@ -9,9 +9,9 @@ import { alterarRascunho, lerRascunho } from './chat/rascunho';
 import { useChatController } from './chat/useChatController';
 import { DesktopShell } from './shell/desktop/DesktopShell';
 import { cascaMovelDisponivel, useLayout } from './shell/layout';
+import { API_BASE } from '@shared/http/base';
 
 // Mesma convenção dos módulos de `api/`: o backend por env, sem barra final.
-const API_BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
 
 // Páginas de auth são carregadas sob demanda (não fazem parte da rota principal).
 const LoginPage = lazy(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage })));

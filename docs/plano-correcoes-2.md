@@ -731,6 +731,17 @@ Nesta ordem, uma por vez:
 **Não fazer.** Unificar os três `lib/auth.ts` antes de decidir a semântica de
 "sessão expirou" (são três hoje; juntar sem decidir congela a errada).
 
+> **Passo 1 feito (2026-12-22, branch `fase-4-frontends`).** `shared/http/base.ts`
+> com `API_BASE`, `baseDaApi`, `bearer` e `cabecalhosJson`; 27 definições da base e as
+> 5 cópias de `authHeaders` saíram, e mais 14 montagens à mão do `Authorization`
+> (inclusive em `shared/`). Duas regras conviviam e continuam: o calculadoras-app
+> cai em caminho relativo sem `VITE_API_URL` (proxy do Vite) e tem a própria base em
+> `src/api/base.ts`; os outros caem em `localhost:8000`. O token segue vindo do
+> `lib/auth.ts` de cada app. Conferido no bundle: a variável entra também pelo
+> arquivo do `shared/`, e a constante geral não vai para o calculadoras-app
+> (`@__PURE__`). `frontend-app/src/test/base-da-api.test.ts` reprova um terceiro
+> leitor de `VITE_API_URL` e qualquer `Authorization` montado fora do `shared/`.
+
 **Portão da Fase 4:** suíte verde, sete builds verdes, homologação de embed.
 
 ---

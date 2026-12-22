@@ -1,7 +1,6 @@
 import { getToken } from '../lib/auth';
 import { erroDeResposta } from './erros';
-
-const BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
+import { API_BASE, bearer } from '@shared/http/base';
 
 export interface ExtractResult {
   file_id: string;
@@ -30,9 +29,9 @@ export async function extractFile(file: File): Promise<ExtractResult> {
   const formData = new FormData();
   formData.append('file', file);
 
-  const res = await fetch(`${BASE}/api/v1/uploads/extract`, {
+  const res = await fetch(`${API_BASE}/api/v1/uploads/extract`, {
     method: 'POST',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    headers: bearer(token),
     body: formData,
   });
 

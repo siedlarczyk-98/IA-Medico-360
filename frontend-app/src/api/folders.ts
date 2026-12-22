@@ -1,14 +1,5 @@
 import { conferirSessao, getToken } from '../lib/auth';
-
-const BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
-
-function authHeaders(): HeadersInit {
-  const token = getToken();
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
-}
+import { API_BASE, cabecalhosJson } from '@shared/http/base';
 
 /** "clinical" = pasta de um paciente; "general" = estudo, gestão, tema. */
 export type FolderKind = 'clinical' | 'general';
@@ -31,7 +22,7 @@ export interface Folder {
 export const MAX_CHARS_EVOLUCAO = 8000;
 
 export async function listFolders(): Promise<Folder[]> {
-  const res = await fetch(`${BASE}/api/v1/folders`, { headers: authHeaders() });
+  const res = await fetch(`${API_BASE}/api/v1/folders`, { headers: cabecalhosJson(getToken()) });
   conferirSessao(res);
   if (!res.ok) throw new Error('Erro ao carregar pastas');
   return res.json();
@@ -42,9 +33,9 @@ export async function createFolder(
   clinicalContext?: string,
   folderKind: FolderKind = 'clinical',
 ): Promise<Folder> {
-  const res = await fetch(`${BASE}/api/v1/folders`, {
+  const res = await fetch(`${API_BASE}/api/v1/folders`, {
     method: 'POST',
-    headers: authHeaders(),
+    headers: cabecalhosJson(getToken()),
     body: JSON.stringify({
       name,
       folder_kind: folderKind,
@@ -64,9 +55,9 @@ export async function createFolder(
  * APAGARIA a evolução do paciente — use `updateFolder` para editá-la.
  */
 export async function renameFolder(id: string, name: string): Promise<Folder> {
-  const res = await fetch(`${BASE}/api/v1/folders/${id}`, {
+  const res = await fetch(`${API_BASE}/api/v1/folders/${id}`, {
     method: 'PUT',
-    headers: authHeaders(),
+    headers: cabecalhosJson(getToken()),
     body: JSON.stringify({ name }),
   });
   conferirSessao(res);
@@ -86,9 +77,9 @@ export async function updateFolder(
   clinicalContext: string,
   folderKind: FolderKind,
 ): Promise<Folder> {
-  const res = await fetch(`${BASE}/api/v1/folders/${id}`, {
+  const res = await fetch(`${API_BASE}/api/v1/folders/${id}`, {
     method: 'PUT',
-    headers: authHeaders(),
+    headers: cabecalhosJson(getToken()),
     body: JSON.stringify({ name, clinical_context: clinicalContext, folder_kind: folderKind }),
   });
   conferirSessao(res);
@@ -97,18 +88,18 @@ export async function updateFolder(
 }
 
 export async function deleteFolder(id: string): Promise<void> {
-  const res = await fetch(`${BASE}/api/v1/folders/${id}`, {
+  const res = await fetch(`${API_BASE}/api/v1/folders/${id}`, {
     method: 'DELETE',
-    headers: authHeaders(),
+    headers: cabecalhosJson(getToken()),
   });
   conferirSessao(res);
   if (!res.ok) throw new Error('Erro ao excluir pasta');
 }
 
 export async function moveConversation(conversationId: string, folderId: string | null): Promise<void> {
-  const res = await fetch(`${BASE}/api/v1/folders/conversations/${conversationId}/folder`, {
+  const res = await fetch(`${API_BASE}/api/v1/folders/conversations/${conversationId}/folder`, {
     method: 'PATCH',
-    headers: authHeaders(),
+    headers: cabecalhosJson(getToken()),
     body: JSON.stringify({ folder_id: folderId }),
   });
   conferirSessao(res);
@@ -116,9 +107,9 @@ export async function moveConversation(conversationId: string, folderId: string 
 }
 
 export async function bulkMoveConversations(conversationIds: string[], folderId: string | null): Promise<void> {
-  const res = await fetch(`${BASE}/api/v1/folders/conversations/bulk`, {
+  const res = await fetch(`${API_BASE}/api/v1/folders/conversations/bulk`, {
     method: 'PATCH',
-    headers: authHeaders(),
+    headers: cabecalhosJson(getToken()),
     body: JSON.stringify({ conversation_ids: conversationIds, folder_id: folderId }),
   });
   conferirSessao(res);

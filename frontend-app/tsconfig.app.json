@@ -43,6 +43,6 @@
               "src/test/primeiro-desenho.test.ts", "src/test/noticias-entrada-sem-esperar.test.tsx",
               "src/test/calculadoras-entrada-pela-waid.test.tsx",
               "src/test/noticias-feed-adiantado.test.ts",
-              "src/test/lp-lead-sem-esperar.test.ts",
+              "src/test/lp-lead-sem-esperar.test.ts", "src/test/base-da-api.test.ts",
               "src/test/login-com-logo.test.tsx"]
 }

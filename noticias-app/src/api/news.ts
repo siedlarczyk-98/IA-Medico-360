@@ -7,8 +7,7 @@
  * identificador forjável significaria ler e alterar os temas de outra pessoa.
  */
 import { getToken, sessaoExpirou } from '../lib/auth';
-
-const BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
+import { API_BASE, bearer } from '@shared/http/base';
 
 export interface TemaCasado {
   slug: string;
@@ -118,9 +117,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...(init.headers as Record<string, string> | undefined),
   };
   const token = getToken();
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+  Object.assign(headers, bearer(token));
 
-  const res = await fetch(`${BASE}/api/v1${path}`, { ...init, headers });
+  const res = await fetch(`${API_BASE}/api/v1${path}`, { ...init, headers });
   // 401 é sessão que acabou: entra de novo em vez de mostrar "Token expirado".
   if (res.status === 401) sessaoExpirou();
   if (!res.ok) {
@@ -243,7 +242,6 @@ export function naoInteressa(articleId: number, topicSlug?: string): Promise<voi
     body: JSON.stringify({ article_id: articleId, topic_slug: topicSlug ?? null }),
   });
 }
-
 
 // ── Palavras-chave ──────────────────────────────────────────────────────────
 

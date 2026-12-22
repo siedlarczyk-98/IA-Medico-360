@@ -1,6 +1,5 @@
 import { conferirSessao, getToken } from '../lib/auth';
-
-const BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
+import { API_BASE, bearer } from '@shared/http/base';
 
 export interface TokenResponse {
   access_token: string;
@@ -47,9 +46,9 @@ async function post<T>(path: string, body: unknown, auth = false): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (auth) {
     const token = getToken();
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+    Object.assign(headers, bearer(token));
   }
-  const res = await fetch(`${BASE}/api/v1${path}`, {
+  const res = await fetch(`${API_BASE}/api/v1${path}`, {
     method: 'POST',
     headers,
     credentials: 'include',
@@ -67,11 +66,11 @@ async function post<T>(path: string, body: unknown, auth = false): Promise<T> {
 
 async function patch<T>(path: string, body: unknown): Promise<T> {
   const token = getToken();
-  const res = await fetch(`${BASE}/api/v1${path}`, {
+  const res = await fetch(`${API_BASE}/api/v1${path}`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...bearer(token),
     },
     credentials: 'include',
     body: JSON.stringify(body),
@@ -86,11 +85,11 @@ async function patch<T>(path: string, body: unknown): Promise<T> {
 
 async function del(path: string, body: unknown): Promise<void> {
   const token = getToken();
-  const res = await fetch(`${BASE}/api/v1${path}`, {
+  const res = await fetch(`${API_BASE}/api/v1${path}`, {
     method: 'DELETE',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...bearer(token),
     },
     credentials: 'include',
     body: JSON.stringify(body),
@@ -104,10 +103,10 @@ async function del(path: string, body: unknown): Promise<void> {
 
 async function get<T>(path: string): Promise<T> {
   const token = getToken();
-  const res = await fetch(`${BASE}/api/v1${path}`, {
+  const res = await fetch(`${API_BASE}/api/v1${path}`, {
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...bearer(token),
     },
     credentials: 'include',
   });
@@ -158,7 +157,7 @@ export interface Especialidade {
 
 /** Lista canônica servida pelo backend — não mais hardcoded em componente algum. */
 export function listarEspecialidades(): Promise<Especialidade[]> {
-  return fetch(`${BASE}/api/v1/meta/especialidades`).then(r => r.json());
+  return fetch(`${API_BASE}/api/v1/meta/especialidades`).then(r => r.json());
 }
 
 export function deleteAccount(confirmName: string): Promise<void> {

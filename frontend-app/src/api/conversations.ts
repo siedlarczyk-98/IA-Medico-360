@@ -1,16 +1,7 @@
 import { conferirSessao, getToken } from '../lib/auth';
 import { erroDeResposta } from './erros';
 import type { Message } from './orquestrador';
-
-const BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
-
-function authHeaders(): HeadersInit {
-  const token = getToken();
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
-}
+import { API_BASE, cabecalhosJson } from '@shared/http/base';
 
 export interface ConversationSummary {
   id: string;
@@ -61,8 +52,8 @@ export async function listConversations(): Promise<ConversationSummary[]> {
 
   for (let pagina = 1; pagina <= MAX_PAGINAS; pagina++) {
     const res = await fetch(
-      `${BASE}/api/v1/conversations?page=${pagina}&page_size=${CONVERSAS_POR_PAGINA}`,
-      { headers: authHeaders() },
+      `${API_BASE}/api/v1/conversations?page=${pagina}&page_size=${CONVERSAS_POR_PAGINA}`,
+      { headers: cabecalhosJson(getToken()) },
     );
     conferirSessao(res);
     if (!res.ok) throw new Error('Erro ao carregar histórico');
@@ -82,7 +73,7 @@ export async function listConversations(): Promise<ConversationSummary[]> {
 }
 
 export async function getConversation(id: string): Promise<ConversationDetail> {
-  const res = await fetch(`${BASE}/api/v1/conversations/${id}`, { headers: authHeaders() });
+  const res = await fetch(`${API_BASE}/api/v1/conversations/${id}`, { headers: cabecalhosJson(getToken()) });
   // O status segue no erro: é o controller quem trata o 401, porque só ele sabe
   // qual conversa devolver ao médico depois da reentrada.
   if (!res.ok) throw erroDeResposta(res.status, await res.text().catch(() => ''));
@@ -97,9 +88,9 @@ export const MAX_TITULO_CONVERSA = 120;
  * quando o médico conversou, não por quando renomeou (ver a rota no backend).
  */
 export async function renameConversation(id: string, title: string): Promise<ConversationSummary> {
-  const res = await fetch(`${BASE}/api/v1/conversations/${id}`, {
+  const res = await fetch(`${API_BASE}/api/v1/conversations/${id}`, {
     method: 'PATCH',
-    headers: authHeaders(),
+    headers: cabecalhosJson(getToken()),
     body: JSON.stringify({ title }),
   });
   conferirSessao(res);

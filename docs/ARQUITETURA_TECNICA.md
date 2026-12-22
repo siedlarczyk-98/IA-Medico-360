@@ -127,6 +127,7 @@ IA-Medico-360/
 │   ├── embed/               identidade Waid, sessão viva, reentrada, formulário preservado, LoginOtp, TelaDeEspera
 │   ├── onboarding/          OnboardingGate + api/tipos/estilos
 │   ├── design/              tokens.css (tipografia e alvos de toque responsivos), MedicoLogoAnimada
+│   ├── http/base.ts         base da API e cabeçalho Authorization (os sete apps)
 │   ├── documentos.ts        URLs e versão dos documentos jurídicos (casa com consent_service)
 │   └── contrato-sse.ts      nomes dos eventos do stream (testado dos dois lados)
 ├── frontend-app/          chat do Orquestrador (§9.4)
@@ -770,6 +771,7 @@ Limite honesto: o laço não vigia a si mesmo.
 | `onboarding/` | `OnboardingGate` (`modo: 'bloquear' \| 'avisar'`) + api/tipos/estilos | chat, calculadoras, notícias |
 | `design/tokens.css` | Escala de fonte (campo = 16 px, não diminui), alvo de toque 44 px no dedo / 32 px com mouse | chat, calculadoras |
 | `design/MedicoLogoAnimada.tsx` | Logo animada (respeita `prefers-reduced-motion`) | chat, calculadoras, LPs |
+| `http/base.ts` | `API_BASE` (sem `VITE_API_URL`, `localhost:8000`), `baseDaApi`, `bearer(token)` e `cabecalhosJson(token)`. O token vem do `lib/auth.ts` de cada app | os sete apps; o calculadoras-app tem a própria base em `src/api/base.ts`, relativa por causa do proxy do Vite. `base-da-api.test.ts` reprova um terceiro leitor de `VITE_API_URL` ou um `Authorization` montado à mão |
 | `documentos.ts` | URLs e versão dos documentos jurídicos | onboarding, cadastro, conta, LPs |
 | `contrato-sse.ts` | Nomes dos eventos do stream | teste do chat + `tests/test_contrato_sse.py` |
 

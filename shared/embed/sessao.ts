@@ -26,6 +26,7 @@
 import { useEffect, useRef } from 'react';
 
 import { temIframe, temPonteNativa } from './identidade';
+import { bearer } from '../http/base';
 
 /**
  * Renova quando falta menos que isto para vencer.
@@ -159,7 +160,7 @@ async function renovar({ apiBase, getToken, setToken }: OpcoesSessaoViva): Promi
     const resp = await fetch(`${apiBase}/api/v1/auth/session/renew`, {
       method: 'POST',
       credentials: 'include',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: bearer(token),
       signal: sinalComTeto(10_000),
     });
     if (resp.status === 401) return 'recusado';

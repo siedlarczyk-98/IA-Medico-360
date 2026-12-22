@@ -1,6 +1,5 @@
 import { conferirSessao, getToken } from '../lib/auth';
-
-const BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
+import { API_BASE, bearer } from '@shared/http/base';
 
 export interface UsageResponse {
   has_limit: boolean;
@@ -10,8 +9,8 @@ export interface UsageResponse {
 
 export async function getUserUsage(): Promise<UsageResponse> {
   const token = getToken();
-  const res = await fetch(`${BASE}/api/v1/users/usage`, {
-    headers: { Authorization: `Bearer ${token}` },
+  const res = await fetch(`${API_BASE}/api/v1/users/usage`, {
+    headers: bearer(token),
   });
   conferirSessao(res);
   if (!res.ok) throw new Error('Failed to fetch usage');
