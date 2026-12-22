@@ -108,21 +108,15 @@ export interface paths {
         put?: never;
         /**
          * Embed Token
-         * @description Autenticação para o embed no LMS. Dois caminhos, com garantias diferentes.
+         * @description Autenticação para o embed no LMS, pelo token de identidade da Waid.
          *
-         *     **Por token (Waid)** — verificável. A página pede identidade por `postMessage`,
-         *     a Waid devolve um token opaco de uso único (5 min), e nós o trocamos pela
-         *     identidade numa chamada server-to-server. O e-mail é RESULTADO da verificação,
-         *     não entrada. Quem não está dentro do iframe, logado na Waid, não tem token.
+         *     A página pede identidade por `postMessage`, a Waid devolve um token opaco de
+         *     uso único (5 min), e nós o trocamos pela identidade numa chamada
+         *     server-to-server. O e-mail é RESULTADO da verificação, não entrada. Quem não
+         *     está dentro do iframe, logado na Waid, não tem token.
          *
-         *     **Por e-mail (legado)** — NÃO verificável, e é o motivo desta migração
-         *     existir: o header `Origin` é forjável server-side, e a validação de matrícula
-         *     prova que o e-mail é de um membro, não que o chamador é ele. Um `curl` com o
-         *     `Origin` certo e o e-mail de um colega devolve a sessão dele.
-         *
-         *     O caminho por e-mail só responde com `embed_email_fallback_enabled` e some na
-         *     Fase 4 do plano de migração. Cada uso sai em WARNING — é esse log que diz
-         *     quando é seguro cortar.
+         *     O header `Origin` abaixo não é a prova (é forjável server-side): é só um
+         *     filtro. A prova é o token.
          */
         post: operations["embed_token_api_v1_auth_embed_token_post"];
         delete?: never;
@@ -1789,17 +1783,16 @@ export interface components {
         };
         /**
          * EmbedTokenRequest
-         * @description Um dos dois: `token` (Waid, verificável) ou `email` (legado, em migração).
+         * @description Só o token de identidade da Waid.
          *
-         *     O `email` não prova identidade — quem souber o e-mail de um colega recebe a
-         *     sessão dele. Ele só continua aceito enquanto os apps migram, e apenas com
-         *     `embed_email_fallback_enabled`.
+         *     Até 2026-12-22 também aceitava `{email}`, que não prova identidade: quem
+         *     soubesse o e-mail de um colega recebia a sessão dele. Desligado desde 02/09
+         *     e removido na Q6 do plano-correcoes-2. `extra="forbid"` faz um cliente que
+         *     ainda mande `email` levar 422, em vez de o campo ser ignorado em silêncio.
          */
         EmbedTokenRequest: {
             /** Token */
-            token?: string | null;
-            /** Email */
-            email?: string | null;
+            token: string;
         };
         /** ErroDoApp */
         ErroDoApp: {

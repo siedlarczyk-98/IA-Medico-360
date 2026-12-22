@@ -306,20 +306,15 @@ async def test_falha_de_credencial_vira_503(client, monkeypatch):
     assert "403" not in resp.text, "não vazar detalhe de credencial para o cliente"
 
 
-async def test_caminho_por_email_desligado_recusa(client, monkeypatch):
-    """O estado da Fase 4: com o fallback desligado, só o token entra."""
-    from app.core.config import get_settings
-
-    settings = get_settings()
-    monkeypatch.setattr(settings, "embed_email_fallback_enabled", False)
-
+async def test_endpoint_recusa_email_como_corpo(client):
+    """Q6: o caminho por e-mail saiu. `{email}` é corpo inválido (422)."""
     resp = await client.post(
         "/api/v1/auth/embed/token",
         json={"email": "alguem@empresa.com"},
         headers={"Origin": ORIGEM},
     )
 
-    assert resp.status_code == 400
+    assert resp.status_code == 422
 
 
 # ── Identidade sem sessão (landing pages) ────────────────────────────────────
@@ -383,45 +378,7 @@ async def test_identidade_sem_sessao_recusa_email(client):
         json={"email": "alguem@empresa.com"},
         headers={"Origin": ORIGEM},
     )
-    assert resp.status_code == 400
-
-
-async def test_caminho_por_email_ainda_funciona_se_religado(client, db, monkeypatch):
-    """A escada de emergência precisa funcionar quando for puxada.
-
-    O caminho por e-mail está DESLIGADO por padrão desde 02/09/2026 — é isso
-    que fecha a vulnerabilidade. Mas continua religável por variável de
-    ambiente enquanto os seis apps não estiverem verificados em produção.
-
-    Uma saída de emergência que ninguém testa não é saída. Este teste existe
-    para que, no dia em que alguém precisar religar às pressas, o caminho
-    esteja íntegro — e some junto com o ramo, quando a trava de startup entrar.
-    """
-    from app.core.config import get_settings
-
-    settings = get_settings()
-    monkeypatch.setattr(settings, "embed_email_fallback_enabled", True)
-
-    async def membro_valido(_email):
-        return {"email": "legado@empresa.com", "groups": []}
-
-    monkeypatch.setattr(curseduca_service, "verify_active_member", membro_valido)
-
-    resp = await client.post(
-        "/api/v1/auth/embed/token",
-        json={"email": "legado@empresa.com"},
-        headers={"Origin": ORIGEM},
-    )
-
-    assert resp.status_code == 200
-    assert resp.json()["access_token"]
-
-    # E fica registrado como legado, para o log ser a evidência de que alguém
-    # ainda depende dele.
-    registros = list(await db.scalars(
-        select(AuditLog).where(AuditLog.action == "auth.embed")
-    ))
-    assert any(r.metadata_["via"] == "email" for r in registros)
+    assert resp.status_code == 422
 
 
 # ── Conta desativada (item 65 de docs/pitacos-do-fable-2.md) ────────────────
@@ -449,13 +406,6 @@ async def test_conta_desativada_com_o_mesmo_email_e_recusada_e_nao_recriada(db, 
     contas = list(await db.scalars(select(UserModel).where(UserModel.email == IDENTIDADE.email)))
     assert [c.id for c in contas] == [user.id]
     assert user.waid_uuid is None, "conta desativada não ganha vínculo novo"
-
-
-async def test_caminho_legado_por_email_recusa_conta_desativada(db, user_factory):
-    await user_factory(email="legado@empresa.com", status=False)
-
-    with pytest.raises(auth_service.ContaInativa):
-        await auth_service.get_or_create_embed_user("legado@empresa.com", db)
 
 
 @pytest.mark.parametrize("vinculada_pelo_uuid", [True, False], ids=["por-uuid", "por-email"])

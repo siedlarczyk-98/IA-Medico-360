@@ -123,9 +123,10 @@ Todas as variáveis vivem no painel do Railway. Após alterar, o serviço reinic
 | `JWT_SECRET_KEY` | **Desloga todos os usuários imediatamente.** Todo token emitido vira inválido. Faça em janela de baixo uso e avise. |
 | `CURSEDUCA_API_KEY` | O embed para de funcionar até a nova chave valer (fail-closed, por projeto) |
 
-**Atenção:** `CURSEDUCA_VALIDATION_ENABLED` não pode ser `false` em produção — o
-startup falha de propósito. Sem essa validação, `/auth/embed/token` emite token
-para qualquer e-mail informado.
+**Atenção:** sem `CURSEDUCA_API_BASE` e `CURSEDUCA_API_KEY` o startup em produção
+falha de propósito: sem elas ninguém entra pelo embed. (`CURSEDUCA_VALIDATION_ENABLED`
+e `EMBED_EMAIL_FALLBACK_ENABLED` não existem mais desde a Q6; se ainda estiverem no
+painel, são ignoradas.)
 
 ---
 

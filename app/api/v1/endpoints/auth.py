@@ -2,7 +2,7 @@ import logging
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
@@ -183,41 +183,25 @@ async def accept_invite(request: Request, response: Response, body: InviteAccept
 
 
 class EmbedTokenRequest(BaseModel):
-    """Um dos dois: `token` (Waid, verificável) ou `email` (legado, em migração).
+    """Só o token de identidade da Waid.
 
-    O `email` não prova identidade — quem souber o e-mail de um colega recebe a
-    sessão dele. Ele só continua aceito enquanto os apps migram, e apenas com
-    `embed_email_fallback_enabled`.
+    Até 2026-12-22 também aceitava `{email}`, que não prova identidade: quem
+    soubesse o e-mail de um colega recebia a sessão dele. Desligado desde 02/09
+    e removido na Q6 do plano-correcoes-2. `extra="forbid"` faz um cliente que
+    ainda mande `email` levar 422, em vez de o campo ser ignorado em silêncio.
     """
 
-    token: str | None = None
-    email: str | None = None
+    model_config = ConfigDict(extra="forbid")
 
-    @field_validator("email")
-    @classmethod
-    def validate_email(cls, v: str | None) -> str | None:
-        if v is None:
-            return None
-        v = v.strip().lower()
-        if "@" not in v or len(v) < 3:
-            raise ValueError("Email inválido")
-        return v
-
-    @model_validator(mode="after")
-    def exigir_um_dos_dois(self) -> "EmbedTokenRequest":
-        if bool(self.token) == bool(self.email):
-            raise ValueError("Envie `token` (recomendado) ou `email`, não os dois")
-        return self
+    token: str = Field(min_length=1)
 
 
-async def _auditar_embed(
-    db: AsyncSession, request: Request, user: User, via: str
-) -> None:
-    """Registra quem entrou por embed, e por qual caminho.
+async def _auditar_embed(db: AsyncSession, request: Request, user: User) -> None:
+    """Registra quem entrou por embed.
 
     Existe porque não existia: até aqui, uma sessão emitida por embed não deixava
-    rastro nenhum. Sem isso, um acesso indevido pelo caminho por e-mail seria
-    indetectável mesmo depois de descoberto o método.
+    rastro nenhum. `via` fica fixo em "token": é o valor que as linhas antigas
+    usam para distinguir do caminho por e-mail, que não existe mais.
     """
     db.add(
         AuditLog(
@@ -225,7 +209,7 @@ async def _auditar_embed(
             action="auth.embed",
             entity_type="user",
             entity_id=user.id,
-            metadata_={"via": via, "origin": request.headers.get("origin", "")},
+            metadata_={"via": "token", "origin": request.headers.get("origin", "")},
             ip_address=request.client.host if request.client else None,
             user_agent=request.headers.get("user-agent"),
         )
@@ -241,21 +225,15 @@ async def embed_token(
     body: EmbedTokenRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    """Autenticação para o embed no LMS. Dois caminhos, com garantias diferentes.
+    """Autenticação para o embed no LMS, pelo token de identidade da Waid.
 
-    **Por token (Waid)** — verificável. A página pede identidade por `postMessage`,
-    a Waid devolve um token opaco de uso único (5 min), e nós o trocamos pela
-    identidade numa chamada server-to-server. O e-mail é RESULTADO da verificação,
-    não entrada. Quem não está dentro do iframe, logado na Waid, não tem token.
+    A página pede identidade por `postMessage`, a Waid devolve um token opaco de
+    uso único (5 min), e nós o trocamos pela identidade numa chamada
+    server-to-server. O e-mail é RESULTADO da verificação, não entrada. Quem não
+    está dentro do iframe, logado na Waid, não tem token.
 
-    **Por e-mail (legado)** — NÃO verificável, e é o motivo desta migração
-    existir: o header `Origin` é forjável server-side, e a validação de matrícula
-    prova que o e-mail é de um membro, não que o chamador é ele. Um `curl` com o
-    `Origin` certo e o e-mail de um colega devolve a sessão dele.
-
-    O caminho por e-mail só responde com `embed_email_fallback_enabled` e some na
-    Fase 4 do plano de migração. Cada uso sai em WARNING — é esse log que diz
-    quando é seguro cortar.
+    O header `Origin` abaixo não é a prova (é forjável server-side): é só um
+    filtro. A prova é o token.
     """
     origin = request.headers.get("origin", "")
     settings = get_settings()
@@ -264,15 +242,7 @@ async def embed_token(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Origem não autorizada para embed")
 
     try:
-        if body.token:
-            user, via = await _entrar_por_token_waid(db, body.token), "token"
-        else:
-            if not settings.embed_email_fallback_enabled:
-                raise HTTPException(
-                    status.HTTP_400_BAD_REQUEST,
-                    "Este app precisa ser atualizado: a identificação por e-mail foi descontinuada.",
-                )
-            user, via = await _entrar_por_email(db, body.email), "email"
+        user = await _entrar_por_token_waid(db, body.token)
     except auth_service.ContaInativa as exc:
         # Não alarma: desativar é decisão de alguém, e a recusa é o resultado
         # esperado dela. O WARNING é para o suporte achar o caso quando o médico
@@ -291,7 +261,7 @@ async def embed_token(
             },
         ) from exc
 
-    await _auditar_embed(db, request, user, via)
+    await _auditar_embed(db, request, user)
     token = auth_service.create_access_token(user)
     _set_session_cookie(response, token)
     return TokenResponse(access_token=token, onboarding_complete=user.onboarding_complete)
@@ -320,10 +290,6 @@ async def identidade_embed(request: Request, body: EmbedTokenRequest):
     vale 5 minutos e só chega a quem está dentro do iframe, logado. É a mesma
     prova que sustenta `/embed/token`; o que muda é só o que devolvemos.
     """
-    if not body.token:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "Informe o token de identidade da plataforma."
-        )
     try:
         identidade = await curseduca_service.trocar_token_de_identidade(body.token)
     except curseduca_service.TokenDeIdentidadeInvalido as exc:
@@ -419,17 +385,6 @@ async def _entrar_por_token_waid(db: AsyncSession, token_waid: str) -> User:
     # Enriquecimento, não portão: o `validate` não devolve `groups`, então os
     # grupos `[CFM]` ainda vêm da API de membros — agora fail-open e cacheada.
     membro = await curseduca_service.buscar_membro_para_enriquecer(user.email)
-    await auth_service.reconciliar_especialidade_do_embed(db, user, membro)
-    return user
-
-
-async def _entrar_por_email(db: AsyncSession, email: str) -> User:
-    """Caminho legado. Fail-closed na matrícula, mas NÃO prova identidade."""
-    logger.warning(
-        "Embed autenticado por e-mail (caminho legado, não verificável): %s", email
-    )
-    membro = await curseduca_service.verify_active_member(email)
-    user, _ = await auth_service.get_or_create_embed_user(email, db)
     await auth_service.reconciliar_especialidade_do_embed(db, user, membro)
     return user
 

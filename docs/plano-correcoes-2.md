@@ -998,6 +998,16 @@ conta no painel. Os grupos a ajustar acima não usam esses prefixos.
 - **Q5.** Agregador: manter o backend (decisão atual) ou remover ~830 linhas.
 - **Q6.** Login de embed por e-mail, desligado desde 02/09: remover (~115
   linhas, fecha superfície de ataque)?
+  **Decidido e feito (Ruben, 2026-12-22): removido.** `/auth/embed/token` e
+  `/auth/embed/identidade` só aceitam `{token}` (`extra="forbid"`: `email` no
+  corpo leva 422). Saíram `_entrar_por_email`, `get_or_create_embed_user`,
+  `verify_active_member` e as duas chaves que só serviam a esse caminho,
+  `EMBED_EMAIL_FALLBACK_ENABLED` e `CURSEDUCA_VALIDATION_ENABLED`. O boot em
+  produção continua exigindo a base e a chave da Waid. As duas variáveis ainda
+  estão no painel do backend (e no `.railway/railway.ts`, como `preserve()`): o
+  app as ignora, e tirá-las do painel é opcional. Atenção para quem tem `.env`
+  local copiado do exemplo antigo: o pydantic recusa chave desconhecida no
+  `.env`, então a linha `EMBED_EMAIL_FALLBACK_ENABLED` precisa sair.
 - **Q7.** Backup: qual bucket e quem guarda a chave.
 - **Q8.** Staging deve se comportar como produção (rate limit no Redis, cookie
   `Secure`, `/docs` fechado)?

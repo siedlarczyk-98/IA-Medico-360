@@ -322,8 +322,8 @@ usuário novo nasce `beta_user`.
 | Auto-cadastro | `POST /auth/register` | Desligado (`ALLOW_PUBLIC_REGISTRATION=false`) |
 | Identidade sem sessão | `POST /auth/embed/identidade` | Só para as LPs pré-preencherem nome e e-mail; não cria usuário |
 
-O caminho legado `?email=` do embed está desligado (`EMBED_EMAIL_FALLBACK_ENABLED=false`)
-e só existe atrás da flag.
+O caminho legado por e-mail do embed saiu do código em 2026-12-22 (Q6): `/auth/embed/token`
+só aceita `{token}`, e um corpo com `email` leva 422.
 
 **Rate limit** (`app/core/limiter.py`): a chave é `user:<sub>` quando há token válido e
 **o IP quando não há** — ou seja, em todas as rotas de entrada. O contador vive no Redis
@@ -1125,10 +1125,8 @@ variável obsoleta ali derruba o startup. Variável obsoleta **no painel** é ig
 | `SENDGRID_API_KEY` / `SENDGRID_FROM_EMAIL` | "" / noreply@medico360.com.br | chave obrigatória |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_AI_API_KEY`, `PERPLEXITY_API_KEY`, `MARITACA_API_KEY` | "" | sem Maritaca, só `DATA_OCEAN` fica indisponível |
 | `PHARMADB_API_KEY`, `PUBMED_API_KEY` | "" | |
-| `CURSEDUCA_VALIDATION_ENABLED` | false | **tem de ser `true`** (senão o boot falha) |
 | `CURSEDUCA_API_BASE` / `CURSEDUCA_API_KEY` / `CURSEDUCA_ACCESS_TOKEN` | prof.curseduca.pro / "" / "" | base e chave obrigatórias |
 | `EMBED_ALLOWED_ORIGINS` | `["https://adminportalmedico360.curseduca.pro"]` | JSON; quem pode chamar `/auth/embed/token` |
-| `EMBED_EMAIL_FALLBACK_ENABLED` | false | caminho legado `?email=` |
 | `FRONTEND_URL` / `CALCULADORAS_URL` / `NOTICIAS_URL` / `DEA_URL` | localhost:5173 / 5174 / 5176 / 5179 | entram no CORS e no anti-CSRF; `FRONTEND_URL` é o link do convite, `NOTICIAS_URL` o dos e-mails |
 | `LANDING_PAGES_ORIGINS` | `["http://localhost:5175"]` | aceita JSON, CSV ou URL única (`NoDecode`) |
 | `COOKIE_DOMAIN` | None | sem valor útil no Railway (Public Suffix List) |

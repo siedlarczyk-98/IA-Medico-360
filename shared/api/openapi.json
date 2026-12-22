@@ -176,7 +176,7 @@
           "auth"
         ],
         "summary": "Embed Token",
-        "description": "Autenticação para o embed no LMS. Dois caminhos, com garantias diferentes.\n\n**Por token (Waid)** — verificável. A página pede identidade por `postMessage`,\na Waid devolve um token opaco de uso único (5 min), e nós o trocamos pela\nidentidade numa chamada server-to-server. O e-mail é RESULTADO da verificação,\nnão entrada. Quem não está dentro do iframe, logado na Waid, não tem token.\n\n**Por e-mail (legado)** — NÃO verificável, e é o motivo desta migração\nexistir: o header `Origin` é forjável server-side, e a validação de matrícula\nprova que o e-mail é de um membro, não que o chamador é ele. Um `curl` com o\n`Origin` certo e o e-mail de um colega devolve a sessão dele.\n\nO caminho por e-mail só responde com `embed_email_fallback_enabled` e some na\nFase 4 do plano de migração. Cada uso sai em WARNING — é esse log que diz\nquando é seguro cortar.",
+        "description": "Autenticação para o embed no LMS, pelo token de identidade da Waid.\n\nA página pede identidade por `postMessage`, a Waid devolve um token opaco de\nuso único (5 min), e nós o trocamos pela identidade numa chamada\nserver-to-server. O e-mail é RESULTADO da verificação, não entrada. Quem não\nestá dentro do iframe, logado na Waid, não tem token.\n\nO header `Origin` abaixo não é a prova (é forjável server-side): é só um\nfiltro. A prova é o token.",
         "operationId": "embed_token_api_v1_auth_embed_token_post",
         "requestBody": {
           "content": {
@@ -4323,31 +4323,18 @@
       "EmbedTokenRequest": {
         "properties": {
           "token": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "minLength": 1,
             "title": "Token"
-          },
-          "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
           }
         },
+        "additionalProperties": false,
         "type": "object",
+        "required": [
+          "token"
+        ],
         "title": "EmbedTokenRequest",
-        "description": "Um dos dois: `token` (Waid, verificável) ou `email` (legado, em migração).\n\nO `email` não prova identidade — quem souber o e-mail de um colega recebe a\nsessão dele. Ele só continua aceito enquanto os apps migram, e apenas com\n`embed_email_fallback_enabled`."
+        "description": "Só o token de identidade da Waid.\n\nAté 2026-12-22 também aceitava `{email}`, que não prova identidade: quem\nsoubesse o e-mail de um colega recebia a sessão dele. Desligado desde 02/09\ne removido na Q6 do plano-correcoes-2. `extra=\"forbid\"` faz um cliente que\nainda mande `email` levar 422, em vez de o campo ser ignorado em silêncio."
       },
       "ErroDoApp": {
         "properties": {
