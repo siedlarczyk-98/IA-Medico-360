@@ -272,21 +272,3 @@ async def artigos_por_palavras(
     )
     return ordenados[:limite]
 
-
-async def termos_mais_cadastrados(db: AsyncSession, limite: int = 30) -> list[tuple[str, int]]:
-    """
-    O que os médicos procuram e a taxonomia não cobre — a lista de compras dos
-    temas que faltam.
-
-    Não é usado por nenhuma tela: existe para responder, com dado real, a
-    pergunta que hoje só teria resposta por palpite. Um termo cadastrado por
-    dezenas de pessoas é candidato a virar tema curado, com score e
-    transversalidade, em vez de simples casamento de texto.
-    """
-    linhas = (await db.execute(
-        select(UserKeyword.termo, func.count().label("quantos"))
-        .group_by(UserKeyword.termo)
-        .order_by(func.count().desc())
-        .limit(limite)
-    )).all()
-    return [(termo, quantos) for termo, quantos in linhas]

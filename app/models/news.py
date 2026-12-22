@@ -59,7 +59,7 @@ class ArticleStatus(str, enum.Enum):
 # `relevante` é "interessa, mas não é o território principal" — e é exatamente
 # essa distinção que resolve o tema transversal (obesidade é `core` de
 # Endocrinologia e `relevante` de Cardiologia, sem nenhum caso especial em código).
-PESO_CORE = "core"
+# Só o `relevante` é lido pelo código; `core` é o valor padrão da coluna.
 PESO_RELEVANTE = "relevante"
 
 

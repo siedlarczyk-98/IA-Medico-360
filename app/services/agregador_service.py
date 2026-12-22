@@ -30,14 +30,10 @@ from app.services import custo_ia
 from app.services.integracoes.pubmed_service import validate_with_pubmed
 from app.services.medication_extractor import extract_from_interaction
 from app.services.orquestrador_shared import make_title
-from app.services.pricing import Pricing, get_model_pricing
 from app.services.specialty_detector import detect_specialty_and_topic
 from app.services.usage_service import add_interaction_audit, record_cost
 
 logger = logging.getLogger(__name__)
-
-ERRO_DE_MODELO_PARA_O_CLIENTE = "Falha ao consultar este modelo. Tente novamente."
-
 
 class AgregadorService:
     """Serviço principal do Agregador de IA."""
@@ -219,19 +215,6 @@ class AgregadorService:
             logger.warning(f"Enriquecimento pós-stream falhou (interação já salva): {e}")
 
         return interaction.id, pubmed_by_model
-
-    # ── Buscar info dos modelos no banco ─────────────────────
-
-    async def _get_models_info(self, model_ids: list[str]) -> dict[str, Pricing]:
-        """Busca provider_type e info de cada modelo (com cache em memória TTL 1h)."""
-        results = await asyncio.gather(
-            *[get_model_pricing(self.db, mid) for mid in model_ids]
-        )
-        found = {mid: info for mid, info in zip(model_ids, results) if info is not None}
-        missing = [mid for mid, info in zip(model_ids, results) if info is None]
-        if missing:
-            logger.warning(f"Modelos não encontrados em model_pricing (serão ignorados): {missing}")
-        return found
 
     # ── Chamadas paralelas aos providers ─────────────────────
 

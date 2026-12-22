@@ -312,6 +312,3 @@ def pendencias(user, *, aceite_vigente: bool) -> list[str]:
 
     return [p for p in _ORDEM if p in faltando]
 
-
-def perfil_completo(user, *, aceite_vigente: bool) -> bool:
-    return not pendencias(user, aceite_vigente=aceite_vigente)
