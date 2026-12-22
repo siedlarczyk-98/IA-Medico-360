@@ -1,15 +1,9 @@
 import { conferirSessao, getToken } from '../lib/auth';
+import type { components } from '@shared/api/esquema';
 import { API_BASE, bearer } from './base';
 
-export interface UserResponse {
-  id: string;
-  email: string;
-  name: string | null;
-  crm: string | null;
-  crm_state: string | null;
-  role: string;
-  onboarding_complete: boolean;
-}
+/** Gerado do OpenAPI da API (C44), o mesmo do chat. */
+export type UserResponse = components['schemas']['UserResponse'];
 
 export async function getMe(): Promise<UserResponse> {
   const token = getToken();

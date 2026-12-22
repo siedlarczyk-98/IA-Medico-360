@@ -1,0 +1,6270 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Médico 360",
+    "description": "Plataforma de Assistência Clínica com IA — API Backend",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logout",
+        "description": "Encerra a sessão NO SERVIDOR.\n\nO \"Sair\" dos apps só limpava o armazenamento local. O cookie de sessão é\n`HttpOnly` — o JavaScript não consegue apagá-lo —, e o JWT seguia válido por\naté uma hora: em estação compartilhada de hospital, o próximo usuário lia o\nhistórico do anterior.\n\nDuas coisas acontecem, e as duas são necessárias. O cookie é apagado com as\nMESMAS flags com que foi criado (o navegador ignora um `delete` com domínio\nou `SameSite` diferentes). E `token_version` sobe, o que invalida todo token\njá emitido para o usuário — inclusive uma cópia guardada em outro lugar, e\ninclusive as outras abas e aparelhos dele. É o preço de um JWT sem\nidentificador: revoga-se tudo ou nada.\n\nSem sessão válida ainda responde 204 e apaga o cookie: sair nunca falha.\n\n`?revogar=false` apaga SÓ o cookie deste navegador. É para a entrada do embed\nquando a Waid não confirma a identidade: a sessão que estava no navegador\npode ser de outra pessoa e não deve ser herdada, mas revogá-la derrubaria as\noutras abas e aparelhos de quem, na maioria das vezes, é o mesmo médico.",
+        "operationId": "logout_api_v1_auth_logout_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "revogar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Revogar"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Register",
+        "description": "Cadastro público: cria usuário e envia link de acesso por email.",
+        "operationId": "register_api_v1_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/invite/generate": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Generate Invite",
+        "operationId": "generate_invite_api_v1_auth_invite_generate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteGenerateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/invite/accept": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Accept Invite",
+        "operationId": "accept_invite_api_v1_auth_invite_accept_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteAcceptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/embed/token": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Embed Token",
+        "description": "Autenticação para o embed no LMS. Dois caminhos, com garantias diferentes.\n\n**Por token (Waid)** — verificável. A página pede identidade por `postMessage`,\na Waid devolve um token opaco de uso único (5 min), e nós o trocamos pela\nidentidade numa chamada server-to-server. O e-mail é RESULTADO da verificação,\nnão entrada. Quem não está dentro do iframe, logado na Waid, não tem token.\n\n**Por e-mail (legado)** — NÃO verificável, e é o motivo desta migração\nexistir: o header `Origin` é forjável server-side, e a validação de matrícula\nprova que o e-mail é de um membro, não que o chamador é ele. Um `curl` com o\n`Origin` certo e o e-mail de um colega devolve a sessão dele.\n\nO caminho por e-mail só responde com `embed_email_fallback_enabled` e some na\nFase 4 do plano de migração. Cada uso sai em WARNING — é esse log que diz\nquando é seguro cortar.",
+        "operationId": "embed_token_api_v1_auth_embed_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmbedTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/embed/identidade": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Identidade Embed",
+        "description": "Quem é o aluno, sem criar sessão nem usuário.\n\nExiste para as landing pages, que são PÚBLICAS: elas só querem\npré-preencher o formulário com o nome e o e-mail de quem está do outro lado,\ne não têm login. Antes isso vinha do `?email=` na URL, que a Waid posiciona\ncomo legado.\n\n**Não cria conta, de propósito.** Quem abre uma LP pode não ser usuário do\nproduto, e criar cadastro a partir de um formulário de captação seria\ninventar consentimento que ninguém deu.\n\nPúblico sem token nosso, e isso é seguro: o token da Waid é de uso único,\nvale 5 minutos e só chega a quem está dentro do iframe, logado. É a mesma\nprova que sustenta `/embed/token`; o que muda é só o que devolvemos.",
+        "operationId": "identidade_embed_api_v1_auth_embed_identidade_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmbedTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentidadeEmbedResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/otp/request": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Request Otp",
+        "operationId": "request_otp_api_v1_auth_otp_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OTPRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/otp/verify": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Verify Otp",
+        "operationId": "verify_otp_api_v1_auth_otp_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OTPVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/onboarding": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Complete Onboarding",
+        "description": "Aplica o que o médico informou e deixa o SERVIDOR decidir se acabou.\n\nNão exige um conjunto fixo de campos: nome e especialidade costumam chegar\nsozinhos (webhook do cadastro, grupos `[CFM]` da Curseduca), e pedir de novo\no que já se sabe é o que tornava este formulário pesado. O cliente manda o\nque a tela coletou; quem diz se o perfil está completo é\n`identidade.pendencias()`, com o estado real do usuário na mão.",
+        "operationId": "complete_onboarding_api_v1_auth_onboarding_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/session/renew": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Renovar Sessao",
+        "description": "Troca um token válido por outro, sem pedir credencial de novo.\n\nPOR QUE EXISTE\nO JWT vale 60 min e não havia como renová-lo: quem passava desse tempo caía\nno login. No navegador isso quase não aparece, porque a aba fica viva e o\nmédico recarrega. No aplicativo é o caso comum — minimizar e voltar depois\ndo almoço é uso normal, e o sintoma era \"o app me desloga sozinho\".\n\nNÃO ESTICA A SESSÃO. `auth_time` é repassado do token em uso, então o teto\nde `session_max_age_hours` (24h) continua contando do momento em que o\nusuário PROVOU quem é. Renovar mil vezes não compra um minuto a mais: quando\na janela fecha, `create_access_token` emite um token já expirado e a próxima\nchamada cai em 401 — que é exatamente o comportamento desejado.\n\nTambém não contorna o logout: `get_current_user` confere `tv`\n(`token_version`), então um token revogado é rejeitado ANTES de chegar aqui.\nRenovar exige um token que ainda valia; não é um caminho para ressuscitar\nsessão morta.",
+        "operationId": "renovar_sessao_api_v1_auth_session_renew_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Get Me",
+        "operationId": "get_me_api_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Delete Me",
+        "operationId": "delete_me_api_v1_auth_me_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Update Me",
+        "operationId": "update_me_api_v1_auth_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/admin/users/{user_id}/especialidade": {
+      "patch": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Corrigir Especialidade",
+        "description": "Correção da especialidade pelo suporte.\n\nÉ a válvula que torna a trava do campo defensável: o médico não edita a\nprópria especialidade (ela reflete o que foi contratado e vai definir\nacesso), mas a LGPD art. 18, III garante ao titular o direito de corrigir\ndado desatualizado. Sem este endpoint, o conserto seria UPDATE manual em\nprodução — sem trilha, sem revisão, sem limite.\n\nGrava com fonte `admin`, o posto mais alto: uma correção de suporte não pode\nser desfeita pela reconciliação do próximo login.",
+        "operationId": "corrigir_especialidade_api_v1_auth_admin_users__user_id__especialidade_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrigirEspecialidadeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me/consentimentos": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Listar Consentimentos",
+        "description": "O que o titular consentiu, e sob qual versao dos documentos.\n\n`versao_atual: false` significa que os documentos foram revisados depois do\naceite - o consentimento e valido para o texto antigo, nao para o vigente.",
+        "operationId": "listar_consentimentos_api_v1_auth_me_consentimentos_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/me/consentimentos/{tipo}/revogar": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Revogar Consentimento",
+        "description": "Revoga um consentimento (LGPD art. 8, §5º: revogacao a qualquer momento, por\nprocedimento gratuito e facilitado).\n\nNao apaga o aceite anterior - grava uma NOVA manifestacao negativa. O\nhistorico e a prova; sobrescrever destruiria a evidencia de que houve aceite\nvalido no periodo em que os dados foram tratados.\n\n`termos_e_privacidade` nao e revogavel por aqui: sem ele nao ha como prestar\no servico, e o caminho correto e a exclusao da conta (DELETE /auth/me), que\nde fato apaga os dados.",
+        "operationId": "revogar_consentimento_api_v1_auth_me_consentimentos__tipo__revogar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tipo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tipo"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me/export": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Export Me",
+        "description": "Portabilidade (LGPD art. 18, V): devolve todos os dados do titular em JSON.\n\nLimite baixo de propósito — a consulta varre todo o histórico do usuário e\nnão há razão legítima para pedir isso com frequência.",
+        "operationId": "export_me_api_v1_auth_me_export_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/conversations": {
+      "get": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "List Conversations",
+        "operationId": "list_conversations_api_v1_conversations_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationSummary"
+                  },
+                  "title": "Response List Conversations Api V1 Conversations Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{conversation_id}": {
+      "patch": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Rename Conversation",
+        "description": "Renomeia a conversa. Só o dono, e só conversa ativa — como a leitura.\n\n`updated_at` é regravado com o PRÓPRIO valor: a coluna tem `onupdate`, e\nrenomear não é atividade. Sem isto, a conversa renomeada pulava para o topo\nde \"Hoje\" na lista, e o histórico por data deixava de dizer quando o médico\nde fato conversou.",
+        "operationId": "rename_conversation_api_v1_conversations__conversation_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationRename"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Get Conversation",
+        "operationId": "get_conversation_api_v1_conversations__conversation_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/folders": {
+      "get": {
+        "tags": [
+          "folders"
+        ],
+        "summary": "List Folders",
+        "operationId": "list_folders_api_v1_folders_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FolderOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Folders Api V1 Folders Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "folders"
+        ],
+        "summary": "Create Folder",
+        "operationId": "create_folder_api_v1_folders_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/folders/{folder_id}": {
+      "put": {
+        "tags": [
+          "folders"
+        ],
+        "summary": "Rename Folder",
+        "operationId": "rename_folder_api_v1_folders__folder_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Folder Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderRename"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "folders"
+        ],
+        "summary": "Delete Folder",
+        "operationId": "delete_folder_api_v1_folders__folder_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Folder Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/folders/conversations/{conversation_id}/folder": {
+      "patch": {
+        "tags": [
+          "folders"
+        ],
+        "summary": "Move Conversation",
+        "operationId": "move_conversation_api_v1_folders_conversations__conversation_id__folder_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationMoveBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/folders/conversations/bulk": {
+      "patch": {
+        "tags": [
+          "folders"
+        ],
+        "summary": "Bulk Move Conversations",
+        "description": "Move múltiplas conversas para uma pasta (ou remove da pasta) em uma única operação.",
+        "operationId": "bulk_move_conversations_api_v1_folders_conversations_bulk_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationBulkMoveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/agregador/models": {
+      "get": {
+        "tags": [
+          "Agregador de IA"
+        ],
+        "summary": "List Models",
+        "description": "Retorna todos os modelos ativos do banco, indicando disponibilidade.",
+        "operationId": "list_models_api_v1_agregador_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AIModelDisplay"
+                  },
+                  "type": "array",
+                  "title": "Response List Models Api V1 Agregador Models Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/agregador/stream": {
+      "post": {
+        "tags": [
+          "Agregador de IA"
+        ],
+        "summary": "Agregador Stream",
+        "description": "RN-UX-003: Respostas via streaming (token a token).\nRetorna Server-Sent Events com chunks de cada modelo.",
+        "operationId": "agregador_stream_api_v1_agregador_stream_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgregadorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calculators": {
+      "get": {
+        "tags": [
+          "calculators"
+        ],
+        "summary": "List Calculators",
+        "operationId": "list_calculators_api_v1_calculators_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "specialty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Specialty"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalculatorListItem"
+                  },
+                  "title": "Response List Calculators Api V1 Calculators Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calculators/{slug}": {
+      "get": {
+        "tags": [
+          "calculators"
+        ],
+        "summary": "Get Calculator",
+        "operationId": "get_calculator_api_v1_calculators__slug__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalculatorDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calculators/{slug}/execute": {
+      "post": {
+        "tags": [
+          "calculators"
+        ],
+        "summary": "Execute Calculator",
+        "operationId": "execute_calculator_api_v1_calculators__slug__execute_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculatorExecuteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalculatorExecuteResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calculators/{slug}/extract": {
+      "post": {
+        "tags": [
+          "calculators"
+        ],
+        "summary": "Extract Calculator Fields",
+        "operationId": "extract_calculator_fields_api_v1_calculators__slug__extract_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculatorExtractRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalculatorExtractResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calculators/{slug}/favorite": {
+      "put": {
+        "tags": [
+          "calculators"
+        ],
+        "summary": "Favorite Calculator",
+        "operationId": "favorite_calculator_api_v1_calculators__slug__favorite_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "calculators"
+        ],
+        "summary": "Unfavorite Calculator",
+        "operationId": "unfavorite_calculator_api_v1_calculators__slug__favorite_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calculators/{slug}/history": {
+      "get": {
+        "tags": [
+          "calculators"
+        ],
+        "summary": "Get Calculator History",
+        "operationId": "get_calculator_history_api_v1_calculators__slug__history_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalculatorExecutionHistoryItem"
+                  },
+                  "title": "Response Get Calculator History Api V1 Calculators  Slug  History Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prevent/calculate": {
+      "post": {
+        "tags": [
+          "prevent"
+        ],
+        "summary": "Calculate Prevent",
+        "description": "Escore PREVENT (AHA, Khan et al. 2024) — modelo base, seis desfechos.\nCampos fora da faixa de validade do modelo vêm `None`, seguindo a regra da\nAHA (`AHAprevent::pred_risk_base`), que invalida desfecho a desfecho e não\nem bloco.\n\nO cálculo não guarda nada do paciente: nem entrada, nem resultado. O que fica\né só QUEM usou e QUANDO, em `audit_logs` — sem isso a PREVENT não contava\ncomo uso no painel da diretoria (pedido do Ruben, 2026-10-13). Por isso o\n`metadata_` vai sem nenhum campo do corpo da requisição.",
+        "operationId": "calculate_prevent_api_v1_prevent_calculate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreventCalculateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreventCalculateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/dea/locais": {
+      "get": {
+        "tags": [
+          "dea"
+        ],
+        "summary": "Buscar Locais",
+        "description": "Locais com DEA num raio, do mais próximo ao mais distante.\n\nPúblico: qualquer pessoa consulta, sem login. Numa emergência não há tempo\npara autenticação, e quem socorre raramente é quem tem a conta.",
+        "operationId": "buscar_locais_api_v1_dea_locais_get",
+        "parameters": [
+          {
+            "name": "latitude",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "title": "Latitude"
+            }
+          },
+          {
+            "name": "longitude",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "title": "Longitude"
+            }
+          },
+          {
+            "name": "raio_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 25.0,
+              "exclusiveMinimum": 0.0,
+              "default": 5.0,
+              "title": "Raio Km"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "exclusiveMinimum": 0,
+              "default": 20,
+              "title": "Limite"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuscaResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "dea"
+        ],
+        "summary": "Cadastrar Local",
+        "description": "Cadastra um DEA. Público, sem login.\n\nO registro nasce `pendente` e **aparece no mapa imediatamente**, marcado como\nnão confirmado. Segurar o pin até alguém validar mataria a contribuição\nexatamente onde ela é mais valiosa — um bairro onde ainda não há usuários\npara validar coisa alguma.",
+        "operationId": "cadastrar_local_api_v1_dea_locais_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CadastroRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CadastroResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dea/dispositivos/{dispositivo_id}/verificacoes": {
+      "post": {
+        "tags": [
+          "dea"
+        ],
+        "summary": "Verificar Dispositivo",
+        "description": "\"Estou aqui: encontrei / não encontrei.\" Público, sem login.\n\nÉ o motor de manutenção da base — sem um fluxo barato como este, o mapa vira\num cemitério de pins do ano em que foi lançado.\n\nNote que **não há limite de densidade aqui**, só por origem: trinta alunos\nconfirmando o mesmo DEA durante um curso de ACLS é o comportamento desejado,\nnão um ataque.",
+        "operationId": "verificar_dispositivo_api_v1_dea_dispositivos__dispositivo_id__verificacoes_post",
+        "parameters": [
+          {
+            "name": "dispositivo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dispositivo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificacaoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificacaoResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Liveness",
+        "description": "O processo responde. Não consulta dependência — ver docstring do módulo.\n\n`commit` diz qual versão está no ar (o Railway injeta o SHA no ambiente).",
+        "operationId": "liveness_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/health/ready": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Readiness",
+        "description": "503 se qualquer dependência essencial estiver indisponível.",
+        "operationId": "readiness_api_v1_health_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/landing-pages/{slug}/check": {
+      "get": {
+        "tags": [
+          "landing-pages"
+        ],
+        "summary": "Check Already Submitted",
+        "operationId": "check_already_submitted_api_v1_landing_pages__slug__check_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Email"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlreadySubmittedResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/landing-pages/finance/submit": {
+      "post": {
+        "tags": [
+          "landing-pages"
+        ],
+        "summary": "Submit Finance Interest",
+        "operationId": "submit_finance_interest_api_v1_landing_pages_finance_submit_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinanceSubmissionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/landing-pages/accounting/submit": {
+      "post": {
+        "tags": [
+          "landing-pages"
+        ],
+        "summary": "Submit Accounting Interest",
+        "operationId": "submit_accounting_interest_api_v1_landing_pages_accounting_submit_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountingSubmissionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/landing-pages/partners/submit": {
+      "post": {
+        "tags": [
+          "landing-pages"
+        ],
+        "summary": "Submit Partner Interest",
+        "operationId": "submit_partner_interest_api_v1_landing_pages_partners_submit_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartnerSubmissionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/landing-pages/calculators/submit": {
+      "post": {
+        "tags": [
+          "landing-pages"
+        ],
+        "summary": "Submit Calculators Interest",
+        "description": "Solicitação feita de dentro do módulo de calculadoras (médico logado) —\ndiferente das outras LPs, aqui a identidade vem da conta, não do body.",
+        "operationId": "submit_calculators_interest_api_v1_landing_pages_calculators_submit_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculatorSubmissionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/meta/especialidades": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Listar Especialidades",
+        "description": "Lista canônica `{slug, nome}`. Muda em escala de anos — cacheável à vontade.",
+        "operationId": "listar_especialidades_api_v1_meta_especialidades_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Especialidades Api V1 Meta Especialidades Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/news/highlights": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Listar Highlights",
+        "operationId": "listar_highlights_api_v1_news_highlights_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 300,
+              "minimum": 1,
+              "default": 30,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "todos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Ignora o filtro por temas e devolve tudo que foi publicado. É a válvula que impede o filtro de virar caixa-preta.",
+              "default": false,
+              "title": "Todos"
+            },
+            "description": "Ignora o filtro por temas e devolve tudo que foi publicado. É a válvula que impede o filtro de virar caixa-preta."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/news/articles/{article_id}": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Detalhe Artigo",
+        "description": "Corpo do post. Desde que o WordPress saiu, o texto vem daqui — é o mesmo\nconteúdo que já estava no Postgres, agora sem um CMS no meio do caminho.",
+        "operationId": "detalhe_artigo_api_v1_news_articles__article_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "article_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Article Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/news/me/topics": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Meus Temas",
+        "operationId": "meus_temas_api_v1_news_me_topics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeusTemasOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Salvar Temas",
+        "operationId": "salvar_temas_api_v1_news_me_topics_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeusTemasIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeusTemasOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/news/me/preferences": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Ler Preferencias",
+        "operationId": "ler_preferencias_api_v1_news_me_preferences_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferenciasNoticiasOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Salvar Preferencias",
+        "operationId": "salvar_preferencias_api_v1_news_me_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferenciasNoticiasIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferenciasNoticiasOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/news/favorites": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Listar Favoritos",
+        "operationId": "listar_favoritos_api_v1_news_favorites_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavoritosOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/news/favorites/toggle": {
+      "post": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Alternar Favorito",
+        "operationId": "alternar_favorito_api_v1_news_favorites_toggle_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FavoritoToggleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavoritosOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/news/feedback/nao-interessa": {
+      "post": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Nao Interessa",
+        "description": "\"Não é do meu interesse\".\n\nÉ a única fonte de dado real para corrigir o mapeamento tema<->especialidade.\nSem ela, ajustar a taxonomia depois seria palpite — e a taxonomia é o que\ndefine se o filtro acerta ou não.",
+        "operationId": "nao_interessa_api_v1_news_feedback_nao_interessa_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NaoInteressaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/news/me/keywords": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Listar Palavras",
+        "description": "Os termos que a pessoa acompanha, cada um com quantos destaques traz HOJE.\n\nA contagem vem junto de propósito: um termo que parou de casar com qualquer\ncoisa fica visível como tal na tela, em vez de silenciosamente não entregar\nnada. Sem isso, palavra-chave é um ato de fé.",
+        "operationId": "listar_palavras_api_v1_news_me_keywords_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PalavraChaveOut"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Palavras Api V1 News Me Keywords Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Adicionar Palavra",
+        "operationId": "adicionar_palavra_api_v1_news_me_keywords_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PalavraChaveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PalavraChaveOut"
+                  },
+                  "type": "array",
+                  "title": "Response Adicionar Palavra Api V1 News Me Keywords Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/news/keywords/preview": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Prever Palavra",
+        "description": "Quantos destaques o termo traria, ANTES de salvar.\n\nÉ a peça que mata a falha silenciosa no nascimento: quem digita \"IC\" vê zero\nna hora e corrige para \"insuficiência cardíaca\", em vez de descobrir em duas\nsemanas que nunca chegou nada e concluir que o produto não presta.",
+        "operationId": "prever_palavra_api_v1_news_keywords_preview_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "termo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "title": "Termo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviaPalavraChaveOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/news/me/keywords/{termo}": {
+      "delete": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Remover Palavra",
+        "operationId": "remover_palavra_api_v1_news_me_keywords__termo__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "termo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Termo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PalavraChaveOut"
+                  },
+                  "title": "Response Remover Palavra Api V1 News Me Keywords  Termo  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/news/admin/pipeline": {
+      "post": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Rodar Pipeline",
+        "description": "Dispara coleta + tagging + redação sob demanda, fora do horário agendado.",
+        "operationId": "rodar_pipeline_api_v1_news_admin_pipeline_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Rodar Pipeline Api V1 News Admin Pipeline Post"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/news/digest/sair": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Confirmar",
+        "operationId": "confirmar_api_v1_news_digest_sair_get",
+        "parameters": [
+          {
+            "name": "u",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "U"
+            }
+          },
+          {
+            "name": "t",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "T"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Sair",
+        "operationId": "sair_api_v1_news_digest_sair_post",
+        "parameters": [
+          {
+            "name": "u",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "U"
+            }
+          },
+          {
+            "name": "t",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "T"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orquestrador/query": {
+      "post": {
+        "tags": [
+          "Orquestrador Multi-Agente"
+        ],
+        "summary": "Orquestrador Query",
+        "description": "OBSOLETA desde 2026-09-21 — use `/stream`. Em observação antes de sair.\n\nEra o caminho dos modos de farmácia, que o stream recusava. O stream passou a\natendê-los, e o único chamador conhecido (o ramo `unsupported_mode` do chat)\nnunca mais é acionado. Manter os dois caminhos do orquestrador em paralelo já\ncausou três bugs de divergência num dia.\n\nNão foi apagada de uma vez porque NÃO SE SABE se existe chamador de fora do\nmonorepo. Cada chamada agora deixa rastro (`orquestrador_query_obsoleto` no\nlog, com origem e user-agent): uma ou duas semanas sem nenhuma ocorrência é o\nsinal para remover a rota, o `OrquestradorService.query` e os testes de\nparidade. Os handlers de farmácia do serviço FICAM — o stream os usa.\n\nOrquestrador Multi-Agente.\nFaz triagem automática da pergunta e roteia pro agente especializado:\n- QUICK_SEARCH → Perplexity (respostas rápidas com fontes)\n- CLINICAL_REASONING → Claude Sonnet (raciocínio clínico avançado)\n- PHARMA_CHECK → PharmaDB (interações medicamentosas entre 2+ fármacos)\n- PHARMA_BULA → PharmaDB (bula completa de um medicamento)\n- PHARMA_RECEITA → PharmaDB (receituário e dispensação — Portaria 344)\n- PHARMA_GENERICO → PharmaDB (genéricos e similares intercambiáveis)\n- PRODUCTIVITY → GPT-5.4 Nano (tarefas não clínicas)\n- DATA_OCEAN → Sabiá 4 Thinking (bases públicas brasileiras: DATASUS, CNES,\n  ANVISA, InfoDengue, IBGE). Só por escolha explícita do médico. Não\n  streama de verdade e pode levar dezenas de segundos: o fluxo agêntico\n  roda inteiro na Maritaca antes de devolver a resposta.",
+        "operationId": "orquestrador_query_api_v1_orquestrador_query_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrquestradorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orquestrador/stream": {
+      "post": {
+        "tags": [
+          "Orquestrador Multi-Agente"
+        ],
+        "summary": "Orquestrador Stream",
+        "description": "Orquestrador Multi-Agente com streaming SSE (Server-Sent Events).\nRetorna tokens em tempo real conforme o modelo gera a resposta.\n\nEventos SSE:\n- start      → modo e confiança da triagem\n- cache_hit  → resposta completa cacheada (encerra stream)\n- token      → fragmento de texto do modelo\n- text_done  → texto completo; o cliente já pode liberar a digitação\n- done       → metadados finais (PubMed, custo, specialty, etc.)\n- error      → erro fatal\n\nOs modos de farmácia também são atendidos aqui: a base responde de uma vez,\nentão o texto chega num único evento `token`.",
+        "operationId": "orquestrador_stream_api_v1_orquestrador_stream_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrquestradorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/uploads/extract": {
+      "post": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "Extract File",
+        "description": "Recebe um arquivo, extrai o texto e salva no banco.\nRetorna um file_id que o frontend passa ao Orquestrador/Agregador.\nO backend injeta o contexto do arquivo no prompt internamente,\nevitando que o limite de 4000 chars do campo prompt seja excedido.",
+        "operationId": "extract_file_api_v1_uploads_extract_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_extract_file_api_v1_uploads_extract_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/users/usage": {
+      "get": {
+        "tags": [
+          "usage"
+        ],
+        "summary": "Get My Usage",
+        "operationId": "get_my_usage_api_v1_users_usage_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AIModelDisplay": {
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "cost_tier": {
+            "type": "string",
+            "title": "Cost Tier"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "default": true
+          },
+          "supports_vision": {
+            "type": "boolean",
+            "title": "Supports Vision",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_id",
+          "provider",
+          "display_name",
+          "cost_tier"
+        ],
+        "title": "AIModelDisplay",
+        "description": "Info de exibição de cada modelo — vem do banco."
+      },
+      "AccountingSubmissionRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "email_missing": {
+            "type": "boolean",
+            "title": "Email Missing",
+            "default": false
+          },
+          "career_stage": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Career Stage"
+          },
+          "income_method": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Income Method"
+          },
+          "accountant_status": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Accountant Status"
+          },
+          "revenue_range": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Revenue Range"
+          },
+          "willingness_to_pay": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Willingness To Pay"
+          },
+          "pain_points": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Pain Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "career_stage",
+          "income_method",
+          "accountant_status",
+          "revenue_range",
+          "willingness_to_pay",
+          "pain_points"
+        ],
+        "title": "AccountingSubmissionRequest"
+      },
+      "AcessoEnum": {
+        "type": "string",
+        "enum": [
+          "publico_livre",
+          "balcao_recepcao",
+          "restrito_funcionarios"
+        ],
+        "title": "AcessoEnum",
+        "description": "Quão acessível o aparelho é para quem chega correndo.\n\nÉ a informação que mais separa um DEA útil de um inútil — mais até que o\nhorário. Um aparelho atrás de uma recepção às 3h da manhã é um aparelho que,\nna prática, não existe."
+      },
+      "AgendaDigest": {
+        "properties": {
+          "frequencia": {
+            "type": "string",
+            "enum": [
+              "diario",
+              "semanal"
+            ],
+            "title": "Frequencia",
+            "default": "diario"
+          },
+          "dia_semana": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Dia Semana",
+            "default": 0
+          },
+          "faixa": {
+            "type": "string",
+            "enum": [
+              "manha",
+              "tarde",
+              "noite"
+            ],
+            "title": "Faixa",
+            "default": "manha"
+          }
+        },
+        "type": "object",
+        "title": "AgendaDigest",
+        "description": "Quando o médico quer receber o digest.\n\n`dia_semana` só é usado quando a frequência é semanal (0 = segunda, como\n`datetime.weekday()`). A faixa vira hora fixa de Brasília em\n`news_digest_agenda` — hora exata exigiria guardar o fuso de cada usuário,\nque o sistema não tem."
+      },
+      "AgregadorRequest": {
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Prompt",
+            "description": "Pergunta do médico"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Models",
+            "description": "IDs dos modelos selecionados (1 a 4)"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id",
+            "description": "ID da conversa existente (ou None para criar nova)"
+          },
+          "folder_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id",
+            "description": "Pasta onde a nova conversa será criada (opcional)."
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationMessage-Input"
+            },
+            "type": "array",
+            "title": "History",
+            "description": "Histórico de mensagens anteriores da conversa"
+          },
+          "effort": {
+            "type": "string",
+            "title": "Effort",
+            "description": "Nível de esforço da resposta: 'rápido' (conciso) ou 'detalhado' (padrão).",
+            "default": "detalhado"
+          },
+          "web_search": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Web Search",
+            "description": "Mapa model_id → true/false para ativar busca web por modelo."
+          },
+          "file_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Id",
+            "description": "ID de uma extração de arquivo previamente enviada via /uploads/extract."
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt",
+          "models"
+        ],
+        "title": "AgregadorRequest",
+        "description": "RN-AGR-001: ao menos 1 modelo, até 4.\nRN-AGR-002: texto livre, limite 4000 chars."
+      },
+      "AlreadySubmittedResponse": {
+        "properties": {
+          "already_submitted": {
+            "type": "boolean",
+            "title": "Already Submitted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "already_submitted"
+        ],
+        "title": "AlreadySubmittedResponse"
+      },
+      "ArticleDetailOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "journal_slug": {
+            "type": "string",
+            "title": "Journal Slug"
+          },
+          "rewritten_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rewritten Title"
+          },
+          "rewritten_body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rewritten Body"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "doi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doi"
+          },
+          "authors": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authors"
+          },
+          "published_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Date"
+          },
+          "visible_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visible At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "journal_slug",
+          "rewritten_title",
+          "rewritten_body",
+          "source_url",
+          "doi",
+          "authors",
+          "published_date",
+          "visible_at"
+        ],
+        "title": "ArticleDetailOut"
+      },
+      "AttachmentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "file_type": {
+            "type": "string",
+            "title": "File Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "file_name",
+          "file_type"
+        ],
+        "title": "AttachmentOut",
+        "description": "Anexo de uma mensagem. Só metadados — o conteúdo extraído já está embutido\nno texto da mensagem, e o base64 da imagem não deve trafegar de volta na\nlistagem da conversa."
+      },
+      "Body_extract_file_api_v1_uploads_extract_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_extract_file_api_v1_uploads_extract_post"
+      },
+      "BuscaResponse": {
+        "properties": {
+          "locais": {
+            "items": {
+              "$ref": "#/components/schemas/LocalOut"
+            },
+            "type": "array",
+            "title": "Locais"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "raio_km": {
+            "type": "number",
+            "title": "Raio Km"
+          },
+          "aviso": {
+            "type": "string",
+            "title": "Aviso",
+            "default": "Em parada cardiorrespiratória, ligue 192 (SAMU) e inicie as compressões. Os registros são colaborativos e podem estar desatualizados."
+          }
+        },
+        "type": "object",
+        "required": [
+          "locais",
+          "total",
+          "raio_km"
+        ],
+        "title": "BuscaResponse",
+        "description": "Resposta da busca por raio.\n\n`total` é o que veio nesta página, não o universo: com `LIMIT` aplicado, um\ntotal global exigiria uma segunda varredura e não muda nenhuma decisão de\nquem está procurando o DEA mais próximo."
+      },
+      "CadastroRequest": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Nome"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "endereco": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 240
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endereco"
+          },
+          "cidade": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cidade"
+          },
+          "uf": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uf"
+          },
+          "descricao_localizacao": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descricao Localizacao"
+          },
+          "acesso": {
+            "$ref": "#/components/schemas/AcessoEnum",
+            "default": "publico_livre"
+          },
+          "horario_texto": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horario Texto"
+          },
+          "acesso_24h": {
+            "type": "boolean",
+            "title": "Acesso 24H",
+            "default": false
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          },
+          "segundos_de_preenchimento": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segundos De Preenchimento"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome",
+          "latitude",
+          "longitude"
+        ],
+        "title": "CadastroRequest",
+        "description": "Cadastro de um DEA. Cria local + primeiro dispositivo numa transação.\n\nA interface não expõe o conceito de \"local\": quem cadastra descreve um\naparelho num lugar. A separação existe no banco para poder fundir duplicatas\ndepois — ver o docstring de `app/models/dea.py`."
+      },
+      "CadastroResponse": {
+        "properties": {
+          "local_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Local Id"
+          },
+          "dispositivo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Dispositivo Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "mensagem": {
+            "type": "string",
+            "title": "Mensagem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "local_id",
+          "dispositivo_id",
+          "status",
+          "mensagem"
+        ],
+        "title": "CadastroResponse"
+      },
+      "CalculatorDetailOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "engine_type": {
+            "type": "string",
+            "title": "Engine Type"
+          },
+          "specialty_slug": {
+            "type": "string",
+            "title": "Specialty Slug"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/CalculatorFieldOut"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "description",
+          "engine_type",
+          "specialty_slug",
+          "fields"
+        ],
+        "title": "CalculatorDetailOut"
+      },
+      "CalculatorExecuteRequest": {
+        "properties": {
+          "inputs": {
+            "type": "object",
+            "title": "Inputs"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "inputs"
+        ],
+        "title": "CalculatorExecuteRequest"
+      },
+      "CalculatorExecuteResponse": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
+          "inputs": {
+            "type": "object",
+            "title": "Inputs"
+          },
+          "result": {
+            "type": "object",
+            "title": "Result"
+          },
+          "interpretation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interpretation"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "inputs",
+          "result",
+          "interpretation"
+        ],
+        "title": "CalculatorExecuteResponse"
+      },
+      "CalculatorExecutionHistoryItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "inputs": {
+            "type": "object",
+            "title": "Inputs"
+          },
+          "result": {
+            "type": "object",
+            "title": "Result"
+          },
+          "interpretation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interpretation"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "inputs",
+          "result",
+          "interpretation",
+          "created_at"
+        ],
+        "title": "CalculatorExecutionHistoryItem"
+      },
+      "CalculatorExtractRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 8000,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "CalculatorExtractRequest"
+      },
+      "CalculatorExtractResponse": {
+        "properties": {
+          "suggested_inputs": {
+            "type": "object",
+            "title": "Suggested Inputs"
+          },
+          "fields_extracted": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields Extracted"
+          },
+          "interaction_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interaction Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "suggested_inputs",
+          "fields_extracted"
+        ],
+        "title": "CalculatorExtractResponse"
+      },
+      "CalculatorFieldOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "field_type": {
+            "type": "string",
+            "title": "Field Type"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required"
+          },
+          "min_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Value"
+          },
+          "max_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Value"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "display_order": {
+            "type": "integer",
+            "title": "Display Order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "field_type",
+          "unit",
+          "required",
+          "min_value",
+          "max_value",
+          "options",
+          "display_order"
+        ],
+        "title": "CalculatorFieldOut"
+      },
+      "CalculatorListItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "specialty_slug": {
+            "type": "string",
+            "title": "Specialty Slug"
+          },
+          "is_favorite": {
+            "type": "boolean",
+            "title": "Is Favorite",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "description",
+          "specialty_slug"
+        ],
+        "title": "CalculatorListItem"
+      },
+      "CalculatorSubmissionRequest": {
+        "properties": {
+          "calculators": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Calculators"
+          },
+          "notify_on_availability": {
+            "type": "boolean",
+            "title": "Notify On Availability",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "calculators"
+        ],
+        "title": "CalculatorSubmissionRequest",
+        "description": "Vem de dentro do produto (medico ja autenticado) — nome/email sao os da conta."
+      },
+      "CitacaoOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "CitacaoOut",
+        "description": "Uma fonte citada. `title` é `None` em conversas anteriores à mudança."
+      },
+      "CitedGuideline": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "pmid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pmid"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "CitedGuideline"
+      },
+      "ConversationBulkMoveBody": {
+        "properties": {
+          "conversation_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Conversation Ids"
+          },
+          "folder_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_ids",
+          "folder_id"
+        ],
+        "title": "ConversationBulkMoveBody"
+      },
+      "ConversationDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "feature": {
+            "type": "string",
+            "title": "Feature"
+          },
+          "folder_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id"
+          },
+          "folder_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Name"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationMessage-Output"
+            },
+            "type": "array",
+            "title": "Messages"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "feature",
+          "messages",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ConversationDetail"
+      },
+      "ConversationMessage-Input": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "ConversationMessage"
+      },
+      "ConversationMessage-Output": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentOut"
+            },
+            "type": "array",
+            "title": "Attachments",
+            "default": []
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CitacaoOut"
+            },
+            "type": "array",
+            "title": "Citations",
+            "default": []
+          },
+          "pubmed_validation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PubmedValidationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_fallback": {
+            "type": "boolean",
+            "title": "Is Fallback",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "ConversationMessage"
+      },
+      "ConversationMoveBody": {
+        "properties": {
+          "folder_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "folder_id"
+        ],
+        "title": "ConversationMoveBody"
+      },
+      "ConversationRename": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "ConversationRename",
+        "description": "Novo título da conversa, dado pelo médico.\n\n120 caracteres: cabe numa linha da lista com folga no computador e já corta\nno celular; a coluna aceita 500, mas título que precisa de parágrafo é\nanotação, e para isso existe o contexto da pasta."
+      },
+      "ConversationSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "feature": {
+            "type": "string",
+            "title": "Feature"
+          },
+          "folder_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "feature",
+          "updated_at",
+          "created_at"
+        ],
+        "title": "ConversationSummary"
+      },
+      "CorrigirEspecialidadeRequest": {
+        "properties": {
+          "specialty_slug": {
+            "type": "string",
+            "title": "Specialty Slug"
+          }
+        },
+        "type": "object",
+        "required": [
+          "specialty_slug"
+        ],
+        "title": "CorrigirEspecialidadeRequest"
+      },
+      "DeleteAccountRequest": {
+        "properties": {
+          "confirm_name": {
+            "type": "string",
+            "title": "Confirm Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "confirm_name"
+        ],
+        "title": "DeleteAccountRequest"
+      },
+      "DispositivoOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "descricao_localizacao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descricao Localizacao"
+          },
+          "acesso": {
+            "type": "string",
+            "title": "Acesso"
+          },
+          "foto_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Foto Url"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "confianca": {
+            "type": "string",
+            "title": "Confianca"
+          },
+          "confirmacoes": {
+            "type": "integer",
+            "title": "Confirmacoes"
+          },
+          "contestacoes": {
+            "type": "integer",
+            "title": "Contestacoes"
+          },
+          "dias_desde_ultima_verificacao": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dias Desde Ultima Verificacao"
+          },
+          "remocao_relatada": {
+            "type": "boolean",
+            "title": "Remocao Relatada",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "descricao_localizacao",
+          "acesso",
+          "foto_url",
+          "status",
+          "confianca",
+          "confirmacoes",
+          "contestacoes",
+          "dias_desde_ultima_verificacao"
+        ],
+        "title": "DispositivoOut",
+        "description": "Um aparelho, como a interface o consome."
+      },
+      "EmbedTokenRequest": {
+        "properties": {
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "title": "EmbedTokenRequest",
+        "description": "Um dos dois: `token` (Waid, verificável) ou `email` (legado, em migração).\n\nO `email` não prova identidade — quem souber o e-mail de um colega recebe a\nsessão dele. Ele só continua aceito enquanto os apps migram, e apenas com\n`embed_email_fallback_enabled`."
+      },
+      "ExtractResponse": {
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "file_type": {
+            "type": "string",
+            "title": "File Type"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_id",
+          "file_name",
+          "file_type"
+        ],
+        "title": "ExtractResponse"
+      },
+      "FavoritoToggleIn": {
+        "properties": {
+          "article_id": {
+            "type": "integer",
+            "title": "Article Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "article_id"
+        ],
+        "title": "FavoritoToggleIn"
+      },
+      "FavoritosOut": {
+        "properties": {
+          "article_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Article Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "article_ids"
+        ],
+        "title": "FavoritosOut"
+      },
+      "FeedOut": {
+        "properties": {
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/HighlightOut"
+            },
+            "type": "array",
+            "title": "Itens"
+          },
+          "motivo_vazio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Vazio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "itens"
+        ],
+        "title": "FeedOut",
+        "description": "O feed e, quando nada casou, o MOTIVO — para o frontend distinguir\n\"não publicaram nada\" de \"seus temas estão estreitos demais\". Tela vazia\nambígua faz o usuário concluir que o produto morreu."
+      },
+      "FinanceSubmissionRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "email_missing": {
+            "type": "boolean",
+            "title": "Email Missing",
+            "default": false
+          },
+          "career_stage": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Career Stage"
+          },
+          "main_pain_point": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Main Pain Point"
+          }
+        },
+        "type": "object",
+        "required": [
+          "career_stage",
+          "main_pain_point"
+        ],
+        "title": "FinanceSubmissionRequest"
+      },
+      "FolderCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "folder_kind": {
+            "type": "string",
+            "enum": [
+              "clinical",
+              "general"
+            ],
+            "title": "Folder Kind",
+            "default": "clinical"
+          },
+          "clinical_context": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clinical Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "FolderCreate"
+      },
+      "FolderOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "folder_kind": {
+            "type": "string",
+            "title": "Folder Kind",
+            "default": "clinical"
+          },
+          "clinical_context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clinical Context"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "FolderOut"
+      },
+      "FolderRename": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "clinical_context": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clinical Context"
+          },
+          "folder_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "clinical",
+                  "general"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Kind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "FolderRename"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HighlightOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "journal_slug": {
+            "type": "string",
+            "title": "Journal Slug"
+          },
+          "rewritten_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rewritten Title"
+          },
+          "resumo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumo"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "published_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Date"
+          },
+          "visible_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visible At"
+          },
+          "temas": {
+            "items": {
+              "$ref": "#/components/schemas/TemaCasadoOut"
+            },
+            "type": "array",
+            "title": "Temas"
+          },
+          "palavras": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Palavras"
+          },
+          "preenchimento": {
+            "type": "boolean",
+            "title": "Preenchimento",
+            "default": false
+          },
+          "score": {
+            "type": "number",
+            "title": "Score",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "journal_slug",
+          "rewritten_title",
+          "resumo",
+          "source_url",
+          "published_date",
+          "visible_at"
+        ],
+        "title": "HighlightOut",
+        "description": "Item do feed. Sem `rewritten_body`: o corpo responde por ~80% do payload e a\nlistagem não o usa — o detalhe é buscado em /articles/{id} ao abrir o card."
+      },
+      "IdentidadeEmbedResponse": {
+        "properties": {
+          "nome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nome"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome",
+          "email"
+        ],
+        "title": "IdentidadeEmbedResponse"
+      },
+      "InviteAcceptRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "InviteAcceptRequest"
+      },
+      "InviteGenerateRequest": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "expires_hours": {
+            "type": "integer",
+            "maximum": 720.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Expires Hours",
+            "default": 72
+          }
+        },
+        "type": "object",
+        "title": "InviteGenerateRequest"
+      },
+      "InviteGenerateResponse": {
+        "properties": {
+          "invite_url": {
+            "type": "string",
+            "title": "Invite Url"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invite_url",
+          "token",
+          "expires_at"
+        ],
+        "title": "InviteGenerateResponse"
+      },
+      "LocalOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "endereco": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endereco"
+          },
+          "cidade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cidade"
+          },
+          "uf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uf"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "horario_texto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horario Texto"
+          },
+          "acesso_24h": {
+            "type": "boolean",
+            "title": "Acesso 24H"
+          },
+          "distancia_km": {
+            "type": "number",
+            "title": "Distancia Km"
+          },
+          "dispositivos": {
+            "items": {
+              "$ref": "#/components/schemas/DispositivoOut"
+            },
+            "type": "array",
+            "title": "Dispositivos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nome",
+          "endereco",
+          "cidade",
+          "uf",
+          "latitude",
+          "longitude",
+          "horario_texto",
+          "acesso_24h",
+          "distancia_km",
+          "dispositivos"
+        ],
+        "title": "LocalOut"
+      },
+      "MeusTemasIn": {
+        "properties": {
+          "topic_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Topic Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "topic_ids"
+        ],
+        "title": "MeusTemasIn"
+      },
+      "MeusTemasOut": {
+        "properties": {
+          "ja_escolheu": {
+            "type": "boolean",
+            "title": "Ja Escolheu"
+          },
+          "selecionados": {
+            "items": {
+              "$ref": "#/components/schemas/TemaOut"
+            },
+            "type": "array",
+            "title": "Selecionados"
+          },
+          "sugeridos": {
+            "items": {
+              "$ref": "#/components/schemas/TemaSugeridoOut"
+            },
+            "type": "array",
+            "title": "Sugeridos"
+          },
+          "disponiveis": {
+            "items": {
+              "$ref": "#/components/schemas/TemaOut"
+            },
+            "type": "array",
+            "title": "Disponiveis"
+          },
+          "origem_sugestao": {
+            "type": "string",
+            "title": "Origem Sugestao"
+          },
+          "especialidade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Especialidade"
+          },
+          "primeiro_nome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primeiro Nome"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ja_escolheu",
+          "selecionados",
+          "sugeridos",
+          "disponiveis",
+          "origem_sugestao"
+        ],
+        "title": "MeusTemasOut",
+        "description": "`selecionados` vazio + `ja_escolheu` False = primeira visita: o frontend\nabre a tela de escolha com `sugeridos` pré-marcados."
+      },
+      "NaoInteressaIn": {
+        "properties": {
+          "article_id": {
+            "type": "integer",
+            "title": "Article Id"
+          },
+          "topic_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic Slug"
+          }
+        },
+        "type": "object",
+        "required": [
+          "article_id"
+        ],
+        "title": "NaoInteressaIn"
+      },
+      "NewerGuideline": {
+        "properties": {
+          "pmid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pmid"
+          },
+          "article_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article Title"
+          },
+          "abstract_snippet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abstract Snippet"
+          }
+        },
+        "type": "object",
+        "title": "NewerGuideline"
+      },
+      "OTPRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "OTPRequest"
+      },
+      "OTPVerify": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "code"
+        ],
+        "title": "OTPVerify"
+      },
+      "OnboardingRequest": {
+        "properties": {
+          "med_status": {
+            "type": "string",
+            "title": "Med Status"
+          },
+          "terms_accepted": {
+            "type": "boolean",
+            "title": "Terms Accepted"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "crm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm"
+          },
+          "crm_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm State"
+          },
+          "enrollment_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enrollment Year"
+          },
+          "specialty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Specialty"
+          },
+          "phone_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "med_status",
+          "terms_accepted"
+        ],
+        "title": "OnboardingRequest",
+        "description": "O que o médico ainda precisa informar — só isso.\n\nQuase tudo passou a chegar sozinho: nome e especialidade vêm do cadastro\n(webhook) ou dos grupos `[CFM]` da Curseduca. Sobrou o que nenhuma fonte\nautomática tem: o estágio de carreira (o grupo não distingue residente de\nespecialista) e o aceite dos Termos, que ninguém pode dar pelo titular.\n\nPor isso os campos são quase todos opcionais, e a validação de \"está\ncompleto?\" NÃO mora mais aqui: mora em `identidade.pendencias()`, avaliada\nno endpoint depois de aplicar o que veio. Manter a regra no schema exigiria\nque ele conhecesse o estado atual do usuário — e faria o formulário pedir de\nnovo o que já está preenchido."
+      },
+      "OrquestradorRequest": {
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Prompt",
+            "description": "Pergunta do médico. Pode vir vazia só quando há anexo.",
+            "default": ""
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id",
+            "description": "ID da conversa existente (ou None para criar nova)"
+          },
+          "force": {
+            "type": "boolean",
+            "title": "Force",
+            "description": "Se true, pula a etapa de clarificação e executa o pipeline completo diretamente.",
+            "default": false
+          },
+          "clarification_answers": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clarification Answers",
+            "description": "Respostas do médico às perguntas de clarificação. Quando presente, o backend busca o prompt original e monta o contexto completo."
+          },
+          "effort": {
+            "type": "string",
+            "title": "Effort",
+            "description": "Nível de esforço da resposta: 'rápido' (conciso) ou 'detalhado' (padrão).",
+            "default": "detalhado"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode",
+            "description": "Modo explícito (QUICK_SEARCH, CLINICAL_REASONING, PHARMA_CHECK, PHARMA_BULA, PHARMA_RECEITA, PHARMA_GENERICO, PRODUCTIVITY, EXAM_REVIEW, DATA_OCEAN). Se informado, pula a triagem automática. DATA_OCEAN só chega por aqui: a triagem nunca o escolhe."
+          },
+          "folder_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id",
+            "description": "Pasta onde a nova conversa será criada (opcional)."
+          },
+          "file_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Id",
+            "description": "DEPRECADO — use `file_ids`. Mantido porque clientes antigos ainda enviam este campo; é tratado como uma lista de um elemento."
+          },
+          "file_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "File Ids",
+            "description": "IDs de extrações enviadas via /uploads/extract. Até 5 por mensagem — cada imagem custa uma chamada de visão e pesa base64 no prompt."
+          }
+        },
+        "type": "object",
+        "title": "OrquestradorRequest"
+      },
+      "PalavraChaveIn": {
+        "properties": {
+          "termo": {
+            "type": "string",
+            "title": "Termo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "termo"
+        ],
+        "title": "PalavraChaveIn"
+      },
+      "PalavraChaveOut": {
+        "properties": {
+          "termo": {
+            "type": "string",
+            "title": "Termo"
+          },
+          "destaques": {
+            "type": "integer",
+            "title": "Destaques"
+          }
+        },
+        "type": "object",
+        "required": [
+          "termo",
+          "destaques"
+        ],
+        "title": "PalavraChaveOut"
+      },
+      "PartnerSubmissionRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "email_missing": {
+            "type": "boolean",
+            "title": "Email Missing",
+            "default": false
+          },
+          "career_stage": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Career Stage"
+          },
+          "categories": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Categories"
+          },
+          "desired_brands": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desired Brands"
+          }
+        },
+        "type": "object",
+        "required": [
+          "career_stage",
+          "categories"
+        ],
+        "title": "PartnerSubmissionRequest"
+      },
+      "PreferenciasNoticiasIn": {
+        "properties": {
+          "email": {
+            "type": "boolean",
+            "title": "Email"
+          },
+          "agenda": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgendaDigest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "PreferenciasNoticiasIn"
+      },
+      "PreferenciasNoticiasOut": {
+        "properties": {
+          "email": {
+            "type": "boolean",
+            "title": "Email"
+          },
+          "agenda": {
+            "$ref": "#/components/schemas/AgendaDigest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "agenda"
+        ],
+        "title": "PreferenciasNoticiasOut"
+      },
+      "PreventAviso": {
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "title": "Codigo"
+          },
+          "mensagem": {
+            "type": "string",
+            "title": "Mensagem"
+          },
+          "desfechos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Desfechos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "codigo",
+          "mensagem",
+          "desfechos"
+        ],
+        "title": "PreventAviso",
+        "description": "Por que um conjunto de desfechos não foi calculado."
+      },
+      "PreventCalculateRequest": {
+        "properties": {
+          "sexo": {
+            "type": "string",
+            "pattern": "^[MF]$",
+            "title": "Sexo"
+          },
+          "idade": {
+            "type": "integer",
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Idade"
+          },
+          "ct_mgdl": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Ct Mgdl"
+          },
+          "hdl_mgdl": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Hdl Mgdl"
+          },
+          "sbp_mmhg": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Sbp Mmhg"
+          },
+          "bmi": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Bmi"
+          },
+          "egfr": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Egfr"
+          },
+          "diabetes": {
+            "type": "boolean",
+            "title": "Diabetes",
+            "default": false
+          },
+          "fumante": {
+            "type": "boolean",
+            "title": "Fumante",
+            "default": false
+          },
+          "antihtn_use": {
+            "type": "boolean",
+            "title": "Antihtn Use",
+            "default": false
+          },
+          "statin_use": {
+            "type": "boolean",
+            "title": "Statin Use",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "sexo",
+          "idade",
+          "ct_mgdl",
+          "hdl_mgdl",
+          "sbp_mmhg",
+          "bmi",
+          "egfr"
+        ],
+        "title": "PreventCalculateRequest"
+      },
+      "PreventCalculateResponse": {
+        "properties": {
+          "cvd_10a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cvd 10A"
+          },
+          "ascvd_10a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ascvd 10A"
+          },
+          "chd_10a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chd 10A"
+          },
+          "stroke_10a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stroke 10A"
+          },
+          "hf_10a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hf 10A"
+          },
+          "cvd_30a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cvd 30A"
+          },
+          "ascvd_30a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ascvd 30A"
+          },
+          "chd_30a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chd 30A"
+          },
+          "stroke_30a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stroke 30A"
+          },
+          "hf_30a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hf 30A"
+          },
+          "avisos": {
+            "items": {
+              "$ref": "#/components/schemas/PreventAviso"
+            },
+            "type": "array",
+            "title": "Avisos",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "cvd_10a",
+          "ascvd_10a",
+          "chd_10a",
+          "stroke_10a",
+          "hf_10a",
+          "cvd_30a",
+          "ascvd_30a",
+          "chd_30a",
+          "stroke_30a",
+          "hf_30a"
+        ],
+        "title": "PreventCalculateResponse",
+        "description": "Os dez campos do modelo base (cinco desfechos x dois horizontes). `None`\nsegue a regra da AHA, que invalida\ndesfecho a desfecho: idade fora de 30–79 derruba tudo; idade > 59 derruba só\nos 30 anos; CT/HDL fora de faixa derrubam os desfechos que usam lipídios\n(todos menos IC); IMC fora de 18,5–39,9 derruba só os de IC; PAS ou TFGe\nfora de faixa derrubam tudo."
+      },
+      "PreviaPalavraChaveOut": {
+        "properties": {
+          "termo": {
+            "type": "string",
+            "title": "Termo"
+          },
+          "destaques": {
+            "type": "integer",
+            "title": "Destaques"
+          }
+        },
+        "type": "object",
+        "required": [
+          "termo",
+          "destaques"
+        ],
+        "title": "PreviaPalavraChaveOut"
+      },
+      "PubmedValidationOut": {
+        "properties": {
+          "cited_verified": {
+            "items": {
+              "$ref": "#/components/schemas/CitedGuideline"
+            },
+            "type": "array",
+            "title": "Cited Verified",
+            "default": []
+          },
+          "newer_guidelines": {
+            "items": {
+              "$ref": "#/components/schemas/NewerGuideline"
+            },
+            "type": "array",
+            "title": "Newer Guidelines",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "PubmedValidationOut"
+      },
+      "RegisterRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "RegisterRequest"
+      },
+      "ResultadoVerificacaoEnum": {
+        "type": "string",
+        "enum": [
+          "encontrado",
+          "nao_encontrado",
+          "removido"
+        ],
+        "title": "ResultadoVerificacaoEnum"
+      },
+      "SubmissionResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "SubmissionResponse"
+      },
+      "TemaCasadoOut": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "nome_pt": {
+            "type": "string",
+            "title": "Nome Pt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "nome_pt"
+        ],
+        "title": "TemaCasadoOut",
+        "description": "Tema do usuário que casou com o artigo — o 'por que estou vendo isto?'."
+      },
+      "TemaOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "nome_pt": {
+            "type": "string",
+            "title": "Nome Pt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "nome_pt"
+        ],
+        "title": "TemaOut"
+      },
+      "TemaSugeridoOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "nome_pt": {
+            "type": "string",
+            "title": "Nome Pt"
+          },
+          "amostra": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Amostra"
+          },
+          "percentual": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percentual"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "nome_pt"
+        ],
+        "title": "TemaSugeridoOut",
+        "description": "Tema sugerido, com uma amostra do que ele traria (usada no hover)."
+      },
+      "TokenResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "default": "bearer"
+          },
+          "onboarding_complete": {
+            "type": "boolean",
+            "title": "Onboarding Complete"
+          },
+          "onboarding_pendencias": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Onboarding Pendencias",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "onboarding_complete"
+        ],
+        "title": "TokenResponse"
+      },
+      "UpdateProfileRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "specialty_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Specialty Slug"
+          },
+          "crm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm"
+          },
+          "crm_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm State"
+          }
+        },
+        "type": "object",
+        "title": "UpdateProfileRequest"
+      },
+      "UsageResponse": {
+        "properties": {
+          "has_limit": {
+            "type": "boolean",
+            "title": "Has Limit"
+          },
+          "usage_percentage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usage Percentage"
+          },
+          "week_reset_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week Reset At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "has_limit",
+          "usage_percentage",
+          "week_reset_at"
+        ],
+        "title": "UsageResponse"
+      },
+      "UserResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "crm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm"
+          },
+          "crm_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm State"
+          },
+          "phone_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Number"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "med_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Med Status"
+          },
+          "onboarding_complete": {
+            "type": "boolean",
+            "title": "Onboarding Complete"
+          },
+          "intercom_user_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intercom User Hash"
+          },
+          "specialty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Specialty"
+          },
+          "specialty_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Specialty Slug"
+          },
+          "specialty_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Specialty Source"
+          },
+          "specialty_rqe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Specialty Rqe"
+          },
+          "profissao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profissao"
+          },
+          "specialty_editavel": {
+            "type": "boolean",
+            "title": "Specialty Editavel",
+            "default": true
+          },
+          "med_status_opcoes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Med Status Opcoes",
+            "default": []
+          },
+          "onboarding_pendencias": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Onboarding Pendencias",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "name",
+          "crm",
+          "crm_state",
+          "phone_number",
+          "role",
+          "med_status",
+          "onboarding_complete"
+        ],
+        "title": "UserResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VerificacaoRequest": {
+        "properties": {
+          "resultado": {
+            "$ref": "#/components/schemas/ResultadoVerificacaoEnum"
+          },
+          "observacao": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observacao"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resultado"
+        ],
+        "title": "VerificacaoRequest",
+        "description": "\"Estou aqui: encontrei / não encontrei.\"\n\nÉ o motor de manutenção da base. Sem um fluxo barato como este, o mapa vira\num cemitério de pins de 2026."
+      },
+      "VerificacaoResponse": {
+        "properties": {
+          "dispositivo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Dispositivo Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "confianca": {
+            "type": "string",
+            "title": "Confianca"
+          },
+          "confirmacoes": {
+            "type": "integer",
+            "title": "Confirmacoes"
+          },
+          "contestacoes": {
+            "type": "integer",
+            "title": "Contestacoes"
+          },
+          "remocao_relatada": {
+            "type": "boolean",
+            "title": "Remocao Relatada",
+            "default": false
+          },
+          "mensagem": {
+            "type": "string",
+            "title": "Mensagem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dispositivo_id",
+          "status",
+          "confianca",
+          "confirmacoes",
+          "contestacoes",
+          "mensagem"
+        ],
+        "title": "VerificacaoResponse"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

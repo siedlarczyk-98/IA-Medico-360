@@ -7,7 +7,7 @@
 >
 > **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 e C20 em aberto);
 > Fase 3 feita, falta o portão; Fase 4 com C30, C31, C33 e C34 feitos (falta o C32,
-> que espera o P4, e o portão); C43 e o item do NER do histórico feitos. A lista curta do
+> que espera o P4, e o portão); C43, C44 e o item do NER do histórico feitos. A lista curta do
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
@@ -838,6 +838,14 @@ plano anterior.
   colunas, para a migration 024. `alembic check` bloqueia no CI.
 - **C44 — Tipos TypeScript gerados do OpenAPI** (`UserResponse` já existe em
   três versões divergentes).
+  **Feito (2026-12-22):** `scripts/exportar_openapi.py` grava
+  `shared/api/openapi.json`, e o `openapi-typescript` gera `shared/api/esquema.ts`
+  (via npx, porque ele pede TypeScript 5 e o projeto está no 6). O backend reprova
+  o JSON atrás da API (`test_openapi_em_dia`), e o CI reprova os tipos atrás do
+  JSON. `UserResponse` e `TokenResponse` do chat e das calculadoras já vêm do
+  gerado; eram duas cópias, ambas sem `specialty_rqe` e `med_status_opcoes`, e a
+  do calc sem metade dos campos. Os demais tipos escritos à mão migram quando
+  forem tocados.
 - **C45 — `ErrorBoundary` e telemetria de erro nos apps**, com scrubbing desde o
   início.
 - **C46 — Configuração do Railway versionada** e CI como portão.
