@@ -1185,9 +1185,29 @@ Um Dockerfile por app, **contexto na raiz**. No painel do Railway, por serviço:
 Directory `/`, Builder Dockerfile, `RAILWAY_DOCKERFILE_PATH=<app>/Dockerfile`. Duas
 armadilhas silenciosas: sem `RAILWAY_DOCKERFILE_PATH`, o serviço constrói o Dockerfile da
 raiz e sobe o **backend** no lugar do frontend (o log mostra `pip install` em vez de
-`npm ci`); e sem as `VITE_*`, o bundle aponta para o lugar errado. Não há `railway.json`
-nem `nixpacks.toml` no repositório. O Config as Code do Railway deixa de ser lido em
-2026-12-01; a migração para `.railway/railway.ts` está pendente.
+`npm ci`); e sem as `VITE_*`, o bundle aponta para o lugar errado.
+
+**Configuração versionada (C46): `.railway/railway.ts`.** É o IaC do Railway (o
+`railway.json` antigo foi descontinuado). Saiu de `railway config pull` e descreve o
+projeto **inteiro**, inclusive o que não é deste repo (Minuto 360, Phoenix, Postgres,
+Redis e os volumes): o arquivo é autoritativo, e um recurso omitido seria removido no
+`apply`. Regras:
+
+- O Railway **não lê** o arquivo no deploy. Ele vale quando alguém roda
+  `railway config apply` (com `railway link` no projeto Médico 360, ambiente
+  `production`). Antes, sempre `railway config plan`, que só lê e mostra o que mudaria.
+- Variáveis vão só como `preserve()`: o valor fica no Railway. **Variável nova criada no
+  painel precisa entrar no arquivo como `preserve()`**, senão o próximo `apply` a remove.
+  Nunca usar `pull --include-variables` (escreve os segredos em texto puro).
+- `checkSuites: true` em toda fonte do GitHub: o deploy **espera a CI** do commit.
+- O SDK fica em `.railway/package.json` (`npm ci` ali dentro antes do `plan`), para não
+  criar `package.json` na raiz.
+- `tests/test_railway_config.py` cobra as duas regras que dá para cobrar sem falar com o
+  Railway: CI esperada e nenhuma variável com valor.
+
+Nomes no Railway: `Backend Agregador e Calculadoras` = backend; `Frontend_Agregador` =
+chat; `Frontend_Calculadoras`; `News` = notícias; `DEA-Metronomo-App`; `LP-Investimentos`
+= LP finanças; `LP-Contabilidade`; `LP-Parceiros`.
 
 ### 12.3 Subida para produção
 

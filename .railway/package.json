@@ -1,0 +1,8 @@
+{
+  "name": "medico360-railway-iac",
+  "private": true,
+  "description": "SDK do IaC do Railway, so para avaliar railway.ts (C46)",
+  "dependencies": {
+    "railway": "3.26.0"
+  }
+}
