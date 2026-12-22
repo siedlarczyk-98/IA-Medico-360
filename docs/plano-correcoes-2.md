@@ -7,7 +7,7 @@
 >
 > **Status (2026-12-22):** Fases 1 e 2 com portão fechado (só C8 e C20 em aberto);
 > Fase 3 feita, falta o portão; Fase 4 com C30, C31, C33 e C34 feitos (falta o C32,
-> que espera o P4, e o portão); C43 a C47 e o item do NER do histórico feitos. A lista curta do
+> que espera o P4, e o portão); C43 a C47 e o item do NER do histórico feitos; C48 no repo, falta comparar a memória. A lista curta do
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
@@ -876,10 +876,21 @@ plano anterior.
   `DesktopShell` passou a ser `lazy`, pedida já na carga do módulo quando o layout
   é desktop (sem cascata). Pacote de entrada: 371,6 kB (108,9 kB gzip) → 216,1 kB
   (67,9 kB gzip); a casca desktop virou um pedaço de 59,8 kB (13,5 kB gzip) que o
-  celular não baixa. A troca para conversa já aberta deixa de esperar um GET:
-  medir no navegador de produção fica para depois do deploy.
+  celular não baixa. A troca para conversa já aberta deixa de esperar um GET.
+  Conferido em produção por Ruben em 2026-12-22, depois do deploy do PR #37: a
+  conversa já aberta volta na hora.
 - **C48 — Pool de banco** (`pool_size=10, max_overflow=30, pool_recycle=1800`) e
   `MALLOC_ARENA_MAX=2`, comparando o gráfico de memória 24 h antes e depois.
+  **Feito no repo (2026-12-22), falta a comparação.** Pool em `app/core/database.py`
+  (o teto continua 40 por processo; paradas caem de 30 para 10). `MALLOC_ARENA_MAX=2`
+  como `ENV` no Dockerfile, e não no painel: versionado e testado
+  (`tests/test_pool_e_memoria.py`). **Antes** (`railway.memory.usage` do backend,
+  soma das réplicas): na visão de 30 dias com passo de 4 h, ~590 MiB até 9/12, um
+  degrau para ~450 MiB em 9/12 (sem commit de backend que o explique) e, desde
+  então, estável entre 430 e 480 MiB, sem tendência de subir. Na visão de 24 h
+  (passo de 5 min) o patamar é ~440 MiB; os picos estreitos de 0,85 a 1,65 GiB são
+  réplicas sobrepostas nos deploys, não consumo. **Depois:** a mesma visão de 30 dias
+  com passo de 4 h, alguns dias após o deploy; comparar o patamar, não os picos.
 
 ---
 

@@ -16,7 +16,7 @@
 >   uma consulta independente); portão da Fase 4 (homologar o embed, o login e as
 >   LPs depois dos PRs do C34).
 > - **Código:** C20 e C32 (esperam o P4); Fase 5 (C35 primeiro, depende da Q10;
->   C48 conforme medição).
+>   C48: comparar o patamar de memória 24 h depois do deploy).
 > - **Decisões:** Q5 a Q10.
 
 Atualizado em 2026-09-21. Plano completo em `docs/pitacos-do-fable.md`; resultado da

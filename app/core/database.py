@@ -16,8 +16,15 @@ settings = get_settings()
 engine = create_async_engine(
     settings.database_url,
     echo=settings.app_debug and not settings.is_production,
-    pool_size=30,
-    max_overflow=10,
+    # Teto de 40 conexões por processo, mas só 10 ficam abertas paradas (eram 30).
+    # Cada conexão ociosa é um processo do Postgres segurando memória, e o
+    # movimento normal não passa de poucas simultâneas: o stream solta a conexão
+    # antes de chamar o modelo. O pico ainda chega às 40 pelo overflow (C48).
+    pool_size=10,
+    max_overflow=30,
+    # Renova a conexão a cada 30 min, antes de um proxy no caminho derrubá-la por
+    # inatividade e o `pre_ping` ter de descobrir isso no meio de uma requisição.
+    pool_recycle=1800,
     pool_pre_ping=True,
     # Pool esgotado tem de falhar RÁPIDO. O padrão é esperar 30 s por uma conexão:
     # com o banco saturado, toda requisição autenticada ficava meio minuto

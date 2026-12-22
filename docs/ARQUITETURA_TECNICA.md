@@ -182,7 +182,7 @@ app/
 │                            meta, news, orquestrador, uploads, usage
 ├── core/
 │   ├── config.py            Settings, validação fail-closed de produção, origens_confiaveis()
-│   ├── database.py          engine async: pool 30+10, pool_timeout 5 s, idle_in_transaction 180 s
+│   ├── database.py          engine async: pool 10+30 (recycle 30 min), pool_timeout 5 s, idle_in_transaction 180 s
 │   ├── lider.py             eleição de líder por advisory lock (classe Lideranca) — §3.3
 │   ├── limiter.py           slowapi: chave user:<sub> com token, senão IP; Redis em produção
 │   ├── security_headers.py  ASGI: nosniff, no-referrer, X-Frame DENY, no-store, CSP, HSTS;
@@ -1178,7 +1178,8 @@ CMD ["sh", "-c", "python -c 'import app.main' && exec uvicorn app.main:app --hos
 
 - `exec`: o uvicorn vira o processo que recebe o SIGTERM (sem ele, o `sh` engolia o sinal).
 - `--timeout-graceful-shutdown 90` só vale com `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=90` no painel.
-- 2 workers × pool de 30+10 = até 80 conexões; `max_connections` de produção é 500.
+- 2 workers × pool de 10+30 = até 80 conexões (20 paradas); `max_connections` de produção é 500.
+- `ENV MALLOC_ARENA_MAX=2` no Dockerfile: limita as arenas do glibc (C48).
 - Pré-requisitos de ter mais de um worker, todos atendidos: rate limit no Redis, agendadores só no líder, custo com upsert atômico.
 
 ### 12.2 Frontends
