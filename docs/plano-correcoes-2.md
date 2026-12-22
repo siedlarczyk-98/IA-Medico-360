@@ -271,7 +271,8 @@ Depois disso, mover e cifrar ou apagar `backups/` local.
 > manual (run #1) verde nos dois jobs: dump de 7,2 MB com 57 tabelas com dados, enviado
 > cifrado a `diario/`; o ensaio baixou o mesmo objeto, decifrou com a chave
 > pós-quântica e restaurou 57 tabelas (182 mil linhas, revisão `024`, interação mais
-> nova da mesma tarde). Falta só a limpeza de `backups/` local (dumps em claro).
+> nova da mesma tarde). Os 9 dumps em claro de `backups/` (ago–out, ~80 MB) foram
+> apagados no mesmo dia, com OK do Ruben.
 >
 > **Como foi feito.**
 > `.github/workflows/backup.yml`: `pg_dump` diário com `backup_leitura`
