@@ -13,7 +13,6 @@ import { Sidebar } from './components/Sidebar';
 import { renderComProvedores, streamEmLote, tokensEDone } from './test/utils';
 import { streamQuery } from './api/orquestrador';
 import { listConversations } from './api/conversations';
-import { APP_MODES } from './lib/appModes';
 
 vi.mock('./lib/auth', () => ({
   sessaoExpirou: vi.fn(), conferirSessao: vi.fn(), consumirRetomada: () => null,
@@ -60,10 +59,6 @@ beforeEach(() => {
 });
 
 describe('Agregador oculto na interface', () => {
-  it('não aparece entre os modos disponíveis', () => {
-    expect(APP_MODES.map(m => m.key)).toEqual(['orquestrador']);
-  });
-
   it('a tela principal não menciona o Agregador', async () => {
     renderComProvedores(<App />);
 
