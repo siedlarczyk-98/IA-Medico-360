@@ -1,10 +1,5 @@
 import { conferirSessao, getToken } from '../lib/auth';
-
-// Em dev (sem VITE_API_URL) usa caminho relativo → proxy Vite cuida do CORS.
-// Em prod VITE_API_URL aponta para o domínio do backend.
-const BASE = import.meta.env.VITE_API_URL
-  ? import.meta.env.VITE_API_URL.replace(/\/$/, '')
-  : '';
+import { API_BASE, bearer } from './base';
 
 export interface TokenResponse {
   access_token: string;
@@ -23,7 +18,7 @@ export interface UserResponse {
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${BASE}/api/v1${path}`, {
+  const res = await fetch(`${API_BASE}/api/v1${path}`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -47,9 +42,9 @@ export function verifyOTP(email: string, code: string): Promise<TokenResponse> {
 
 export async function getMe(): Promise<UserResponse> {
   const token = getToken();
-  const res = await fetch(`${BASE}/api/v1/auth/me`, {
+  const res = await fetch(`${API_BASE}/api/v1/auth/me`, {
     credentials: 'include',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    headers: bearer(token),
   });
   if (!res.ok) {
     conferirSessao(res);

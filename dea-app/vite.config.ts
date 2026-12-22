@@ -6,8 +6,8 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   // `shared/` na raiz do monorepo. Este app e o unico que NAO e embed: nao vive
-  // em iframe do LMS, nao tem identidade nem onboarding. O alias fica aqui
-  // porque nao custa e evita reconfigurar os tres arquivos se um dia precisar.
+  // em iframe do LMS, nao tem identidade nem onboarding. Do `shared/` usa so a
+  // base da API (`shared/http/base.ts`).
   resolve: {
     alias: {
       '@shared': fileURLToPath(new URL('../shared', import.meta.url)),

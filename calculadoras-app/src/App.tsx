@@ -7,14 +7,9 @@ import { TelaDeEspera } from '@shared/embed/TelaDeEspera';
 import { getToken, guardarDestino, isTokenExpired, sessaoExpirou, setToken } from './lib/auth';
 import { getMe } from './api/auth';
 
-// Mesma convenção de `api/auth.ts`: vazio em dev (o proxy do Vite cuida do
-// CORS), domínio do backend em produção.
-const API_BASE = import.meta.env.VITE_API_URL
-  ? import.meta.env.VITE_API_URL.replace(/\/$/, '')
-  : '';
-
 // Side-effect: registra os formSpecs das calculadoras genéricas.
 import './calculators';
+import { API_BASE } from './api/base';
 
 const LoginPage = lazy(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage })));
 const EmbedAuthPage = lazy(() => import('./pages/EmbedAuthPage').then(m => ({ default: m.EmbedAuthPage })));

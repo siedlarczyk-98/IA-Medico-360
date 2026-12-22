@@ -31,8 +31,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { OnboardingGate } from '@shared/onboarding/OnboardingGate';
 
 import { getToken, isAuthenticated, setToken } from '../lib/auth';
-
-const API_BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
+import { API_BASE } from '@shared/http/base';
 
 export function OnboardingPage() {
   const navigate = useNavigate();

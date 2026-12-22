@@ -24,8 +24,8 @@
 import { useEffect, useState } from 'react'
 
 import { montarOrigensWaid, useIdentidadeSimplesWaid } from '@shared/embed/identidade'
+import { API_BASE } from '@shared/http/base'
 
-const API_BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '')
 const WAID_ORIGIN = import.meta.env.VITE_WAID_ORIGIN ?? 'https://www.medico360.app'
 
 /**

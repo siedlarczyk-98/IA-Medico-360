@@ -1,5 +1,6 @@
 import { guardarFormulariosAbertos } from '@shared/embed/formulario';
 import { reservarReentradaPelaWaid } from '@shared/embed/sessao';
+import { API_BASE, bearer } from '../api/base';
 
 const TOKEN_KEY = 'calc360_token';
 const DESTINO_KEY = 'calc360_destino';
@@ -43,9 +44,6 @@ export function isTokenExpired(): boolean {
   return Date.now() / 1000 > payload.exp;
 }
 
-// Mesma regra de `api/auth.ts`: sem VITE_API_URL o caminho é relativo (proxy do Vite).
-const API_BASE = import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/$/, '') : '';
-
 /**
  * Encerra a sessão NO SERVIDOR. Nunca rejeita: sair não pode falhar.
  *
@@ -66,7 +64,7 @@ export async function encerrarSessaoNoServidor(
       method: 'POST',
       credentials: 'include',
       keepalive: true,
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: bearer(token),
       signal: AbortSignal.timeout(3000),
     });
   } catch {

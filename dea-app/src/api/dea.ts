@@ -1,4 +1,4 @@
-const BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '')
+import { API_BASE } from '@shared/http/base'
 
 export type Acesso = 'publico_livre' | 'balcao_recepcao' | 'restrito_funcionarios'
 export type Confianca = 'alta' | 'media' | 'baixa' | 'contestado'
@@ -130,14 +130,14 @@ export async function buscarLocais(params: {
   if (params.raioKm !== undefined) query.set('raio_km', String(params.raioKm))
   if (params.limite !== undefined) query.set('limite', String(params.limite))
 
-  const resposta = await fetch(`${BASE}/api/v1/dea/locais?${query}`, {
+  const resposta = await fetch(`${API_BASE}/api/v1/dea/locais?${query}`, {
     signal: params.sinal,
   })
   return tratar<BuscaResposta>(resposta)
 }
 
 export async function cadastrarLocal(dados: CadastroPayload): Promise<CadastroResposta> {
-  const resposta = await fetch(`${BASE}/api/v1/dea/locais`, {
+  const resposta = await fetch(`${API_BASE}/api/v1/dea/locais`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(dados),
@@ -150,7 +150,7 @@ export async function verificarDispositivo(
   dados: { resultado: ResultadoVerificacao; observacao?: string; website?: string },
 ): Promise<VerificacaoResposta> {
   const resposta = await fetch(
-    `${BASE}/api/v1/dea/dispositivos/${dispositivoId}/verificacoes`,
+    `${API_BASE}/api/v1/dea/dispositivos/${dispositivoId}/verificacoes`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -1,15 +1,6 @@
 import { getToken } from '../lib/auth';
 import { erroDeResposta } from './erros';
-
-const BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
-
-function authHeaders(): HeadersInit {
-  const token = getToken();
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
-}
+import { API_BASE, cabecalhosJson } from '@shared/http/base';
 
 /**
  * Uma fonte citada.
@@ -108,9 +99,9 @@ export interface StreamParams {
 }
 
 export async function queryOrquestrador(params: StreamParams): Promise<{ response: string; mode: string; conversation_id: string }> {
-  const res = await fetch(`${BASE}/api/v1/orquestrador/query`, {
+  const res = await fetch(`${API_BASE}/api/v1/orquestrador/query`, {
     method: 'POST',
-    headers: authHeaders(),
+    headers: cabecalhosJson(getToken()),
     body: JSON.stringify({
       prompt: params.prompt,
       ...(params.conversation_id       ? { conversation_id: params.conversation_id }           : {}),
@@ -137,9 +128,9 @@ export async function* streamQuery(
   params: StreamParams,
   signal?: AbortSignal,
 ): AsyncGenerator<StreamEvent> {
-  const res = await fetch(`${BASE}/api/v1/orquestrador/stream`, {
+  const res = await fetch(`${API_BASE}/api/v1/orquestrador/stream`, {
     method: 'POST',
-    headers: authHeaders(),
+    headers: cabecalhosJson(getToken()),
     body: JSON.stringify({
       prompt: params.prompt,
       ...(params.conversation_id     ? { conversation_id: params.conversation_id }         : {}),

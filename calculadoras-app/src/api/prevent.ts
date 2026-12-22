@@ -1,8 +1,5 @@
 import { conferirSessao, getToken } from '../lib/auth';
-
-const BASE = import.meta.env.VITE_API_URL
-  ? import.meta.env.VITE_API_URL.replace(/\/$/, '')
-  : '';
+import { API_BASE, bearer } from './base';
 
 export interface PreventCalculateRequest {
   sexo: 'M' | 'F';
@@ -39,17 +36,12 @@ export interface PreventCalculateResponse {
   avisos: PreventAviso[];
 }
 
-function authHeaders(): Record<string, string> {
-  const token = getToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
 /** Escore PREVENT (AHA, Khan et al. 2024) — endpoint dedicado, sem persistir execução/audit log. */
 export async function calculatePrevent(body: PreventCalculateRequest): Promise<PreventCalculateResponse> {
-  const res = await fetch(`${BASE}/api/v1/prevent/calculate`, {
+  const res = await fetch(`${API_BASE}/api/v1/prevent/calculate`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    headers: { 'Content-Type': 'application/json', ...bearer(getToken()) },
     body: JSON.stringify(body),
   });
   if (!res.ok) {

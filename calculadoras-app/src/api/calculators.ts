@@ -1,8 +1,5 @@
 import { conferirSessao, getToken } from '../lib/auth';
-
-const BASE = import.meta.env.VITE_API_URL
-  ? import.meta.env.VITE_API_URL.replace(/\/$/, '')
-  : '';
+import { API_BASE, bearer } from './base';
 
 export interface CalculatorField {
   key: string;
@@ -72,11 +69,6 @@ export class ValidationError extends Error {
   }
 }
 
-function authHeaders(): Record<string, string> {
-  const token = getToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
 /**
  * Erro com o status HTTP junto. Sem o status, quem chama não distingue "não
  * existe" (404) de "sessão acabou" (401) — e a tela da calculadora mostrava
@@ -98,19 +90,19 @@ async function erroDaResposta(res: Response): Promise<ErroHttp> {
 }
 
 async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}/api/v1${path}`, {
+  const res = await fetch(`${API_BASE}/api/v1${path}`, {
     credentials: 'include',
-    headers: authHeaders(),
+    headers: bearer(getToken()),
   });
   if (!res.ok) throw await erroDaResposta(res);
   return res.json() as Promise<T>;
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${BASE}/api/v1${path}`, {
+  const res = await fetch(`${API_BASE}/api/v1${path}`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    headers: { 'Content-Type': 'application/json', ...bearer(getToken()) },
     body: JSON.stringify(body),
   });
 
@@ -149,10 +141,10 @@ export function extractFields(slug: string, text: string): Promise<ExtractRespon
 }
 
 async function withoutBody(method: 'PUT' | 'DELETE', path: string): Promise<void> {
-  const res = await fetch(`${BASE}/api/v1${path}`, {
+  const res = await fetch(`${API_BASE}/api/v1${path}`, {
     method,
     credentials: 'include',
-    headers: authHeaders(),
+    headers: bearer(getToken()),
   });
   if (!res.ok) throw await erroDaResposta(res);
 }
@@ -168,10 +160,10 @@ export function unfavoriteCalculator(slug: string): Promise<void> {
 export class AlreadyRequestedError extends Error {}
 
 export async function requestCalculators(calculators: string[], notifyOnAvailability: boolean): Promise<void> {
-  const res = await fetch(`${BASE}/api/v1/landing-pages/calculators/submit`, {
+  const res = await fetch(`${API_BASE}/api/v1/landing-pages/calculators/submit`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    headers: { 'Content-Type': 'application/json', ...bearer(getToken()) },
     body: JSON.stringify({ calculators, notify_on_availability: notifyOnAvailability }),
   });
 

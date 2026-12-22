@@ -24,12 +24,8 @@ import {
   isTokenExpired,
   setToken,
 } from '../lib/auth';
+import { API_BASE } from '../api/base';
 
-// Mesma convenção de `api/auth.ts`: vazio em dev (o proxy do Vite cuida do
-// CORS), domínio do backend em produção.
-const API_BASE = import.meta.env.VITE_API_URL
-  ? import.meta.env.VITE_API_URL.replace(/\/$/, '')
-  : '';
 const WAID_ORIGIN =
   import.meta.env.VITE_WAID_ORIGIN ?? 'https://www.medico360.app';
 
