@@ -1,3 +1,5 @@
+import hashlib
+
 # Quem é o usuário quando NÃO há especialidade registrada.
 #
 # Antes, sem especialidade o contexto era string vazia — e o generalista era o
@@ -215,3 +217,14 @@ MODE_SYSTEM_PROMPTS: dict[str, str] = {
     "EXAM_REVIEW": SYSTEM_PROMPT_EXAM_REVIEW,
     "DATA_OCEAN": SYSTEM_PROMPT_DATA_OCEAN,
 }
+
+
+def versao_do_prompt(mode: str) -> str | None:
+    """Versão do prompt do modo: os 12 primeiros hex do SHA-256 do texto.
+
+    Do prompt do MODO, sem o sufixo do perfil do médico: a mesma versão para
+    todo mundo, e uma versão nova a cada mudança de texto, sem número para
+    alguém lembrar de subir (C35, item 5). None quando o modo não tem prompt.
+    """
+    texto = MODE_SYSTEM_PROMPTS.get(mode)
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:12] if texto else None

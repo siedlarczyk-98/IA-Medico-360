@@ -28,6 +28,7 @@ def build_response_metadata(
     citations: list[Citacao] | None = None,
     tool_usage: dict | None = None,
     truncada: bool = False,
+    rastreio: dict | None = None,
 ) -> dict | None:
     """
     Monta o `extra_metadata` de uma InteractionResponse.
@@ -60,6 +61,11 @@ def build_response_metadata(
     # quantas são e em que modo, e decidir se o limite está baixo.
     if truncada:
         meta["truncada"] = True
+
+    # Com que prompt, modo e esforço a resposta saiu, e por que parou (C35,
+    # item 5). É o que liga um número da avaliação a uma versão de prompt.
+    if rastreio:
+        meta["rastreio"] = dict(rastreio)
 
     if pubmed is not None:
         cited = [
