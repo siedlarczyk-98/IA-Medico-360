@@ -10,7 +10,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.services import news_digest_service
+from app.news.services import news_digest_service
 from tests.test_news_digest_periodicidade import MANHA, _medico_pronto, _publicado_em, enviados  # noqa: F401
 from tests.test_news_feed import CARDIO, CORE, _escolhe, _tema
 

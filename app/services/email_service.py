@@ -10,7 +10,8 @@ import asyncio
 import logging
 
 from app.core.config import get_settings
-from app.services import email_templates, news_descadastro
+from app.news.services import news_descadastro
+from app.services import email_templates
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +80,7 @@ async def send_news_digest(
 
     Só é chamado quando há pelo menos um artigo: "nada para você hoje" seria
     justamente o ruído que o módulo de notícias existe para eliminar. Ver
-    `app/services/news_digest_service.py`.
+    `app/news/services/news_digest_service.py`.
 
     Com `user_id`, o e-mail leva o link de parar de receber sem login e os
     cabeçalhos `List-Unsubscribe` (RFC 8058), que viram o botão "cancelar

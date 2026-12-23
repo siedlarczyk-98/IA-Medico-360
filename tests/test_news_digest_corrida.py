@@ -18,7 +18,8 @@ from sqlalchemy import func, select
 
 from app.models.models import User
 from app.models.news import DigestSend
-from app.services import email_service, news_digest_service
+from app.news.services import news_digest_service
+from app.services import email_service
 from tests.test_news_feed import (
     CARDIO,
     CORE,

@@ -132,7 +132,7 @@ def test_piso_generalista_nao_fica_vazio():
     essa especialidade na taxonomia, esse usuario recebe lista vazia — e o
     defeito e silencioso, porque nenhuma outra coisa quebra.
     """
-    from app.services.news_feed_service import ESPECIALIDADE_PISO
+    from app.news.services.news_feed_service import ESPECIALIDADE_PISO
 
     ligados = [
         t["slug"]

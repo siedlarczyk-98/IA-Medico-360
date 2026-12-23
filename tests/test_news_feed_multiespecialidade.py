@@ -16,8 +16,8 @@ import pytest
 
 from app.medicina import identidade
 from app.models.news import Topic, TopicSpecialty
+from app.news.services import news_feed_service
 from app.news.taxonomia import CORE, RELEVANTE
-from app.services import news_feed_service
 
 pytestmark = pytest.mark.asyncio
 

@@ -8,14 +8,14 @@ from app.api.v1.endpoints.folders import router as folders_router
 from app.api.v1.endpoints.health import router as health_router
 from app.api.v1.endpoints.landing_pages import router as landing_pages_router
 from app.api.v1.endpoints.meta import router as meta_router
-from app.api.v1.endpoints.news import router as news_router
-from app.api.v1.endpoints.news_descadastro import router as news_descadastro_router
 from app.api.v1.endpoints.orquestrador import router as orquestrador_router
 from app.api.v1.endpoints.uploads import router as uploads_router
 from app.api.v1.endpoints.usage import router as usage_router
 from app.calculators.routers.calculators_router import router as calculators_router
 from app.calculators.routers.prevent_router import router as prevent_router
 from app.dea.routers.dea_router import router as dea_router
+from app.news.routers.descadastro_router import router as news_descadastro_router
+from app.news.routers.news_router import router as news_router
 
 # Anti-CSRF por CLASSE, não rota a rota.
 #

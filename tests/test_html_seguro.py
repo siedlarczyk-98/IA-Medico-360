@@ -7,8 +7,8 @@ terceiro dentro de um prompt. A única barreira contra `<script>` era o navegado
 
 import pytest
 
+from app.news.services.news_writer_service import _citacao_html
 from app.services.html_seguro import sanitizar_html_de_post
-from app.services.news_writer_service import _citacao_html
 
 
 def test_o_que_o_post_precisa_passa_intacto():

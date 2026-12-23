@@ -38,7 +38,8 @@ from app.core.logging_config import RequestIdMiddleware, setup_logging
 from app.core.security_headers import CabecalhosDeSegurancaMiddleware
 from app.core.telemetry import setup_phoenix
 from app.middleware import ner
-from app.services import expurgo_agendado, membros_waid_service, news_agendado, vigilancia_agendada
+from app.news.services import news_agendado
+from app.services import expurgo_agendado, membros_waid_service, vigilancia_agendada
 
 settings = get_settings()
 

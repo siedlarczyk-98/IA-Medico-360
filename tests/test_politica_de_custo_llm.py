@@ -210,7 +210,7 @@ ARQUIVOS_POR_ROTA: dict[tuple[str, str], tuple[str, ...]] = {
         "calculators/routers/calculators_router.py",
         "calculators/services/extraction_service.py",
     ),
-    ("POST", "/api/v1/news/admin/pipeline"): ("services/news_writer_service.py",),
+    ("POST", "/api/v1/news/admin/pipeline"): ("news/services/news_writer_service.py",),
 }
 
 

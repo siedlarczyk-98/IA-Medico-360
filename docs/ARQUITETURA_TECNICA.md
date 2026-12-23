@@ -201,14 +201,16 @@ app/
 ├── middleware/              (utilitários, não middlewares ASGI) dlp.py + ner.py
 ├── medicina/                DOMÍNIO PURO: especialidades.py (vocabulário CFM, grupos [CFM]),
 │                            identidade.py (precedência da especialidade, pendências do perfil)
-├── news/                    DOMÍNIO PURO: taxonomia.py (51 temas ↔ especialidades), journals.py
+├── news/                    fatia vertical: routers/ (news, descadastro), schemas/, services/
+│                            (collector, tagger, writer, feed, keyword, digest, agendado, pubmed),
+│                            taxonomia.py (51 temas ↔ especialidades), journals.py
 ├── calculators/             fatia vertical: engine/, formulas/ (por especialidade), registry/,
 │                            repositories/, routers/ (calculators, prevent), schemas/, services/, cache.py
 ├── dea/                     fatia vertical: routers/, repositories/ (busca por raio), schemas/,
 │                            services/ (anonimato, antivandalismo, cadastro, confianca)
 ├── models/                  models.py (public), calculators.py, landing_pages.py, news.py, dea.py
 ├── repositories/            auth_repository.py (usuário, OTP FOR UPDATE, cascata de exclusão LGPD)
-├── schemas/                 Pydantic: auth, conversations, landing_pages, news, usage
+├── schemas/                 Pydantic: auth, conversations, landing_pages, usage
 └── services/
     ├── orquestrador_modes.py        FONTE ÚNICA de modos, modelos, temperaturas, fallbacks, max_tokens
     ├── orquestrador_shared.py       decidir_rota, clarificação, contexto, pos_processar_interacao, cache
@@ -225,13 +227,11 @@ app/
     ├── pricing.py                   preço por modelo, custo de ferramentas (Data Ocean), BRL_POR_USD
     ├── auth_service.py              JWT, convite, embed (Waid), OTP com HMAC, ContaInativa
     ├── consent_service.py / data_subject_service.py   LGPD: consentimento, export, retenção, expurgo
-    ├── expurgo_agendado.py / vigilancia_agendada.py / vigilancia_service.py / news_agendado.py
-    ├── news_collector / news_tagger / news_writer / news_feed / news_keyword /
-    │   news_digest_service.py / news_digest_agenda.py   pipeline e feed de notícias
+    ├── expurgo_agendado.py / vigilancia_agendada.py / vigilancia_service.py
     ├── email_service.py / email_templates.py / html_seguro.py / cache_service.py
     └── integracoes/                 quem fala com o mundo de fora (§3.5)
         ai_providers.py (1293 linhas), curseduca_service.py, pharmadb_service.py,
-        pubmed_service.py, pubmed_eutils.py, news_pubmed.py
+        pubmed_service.py, pubmed_eutils.py
 ```
 
 Maiores arquivos (2026-12-22): `ai_providers.py` (1280), `pharmadb_service.py` (1059),
@@ -690,7 +690,7 @@ cobertura** — religar exige testes antes.
 - **PREVENT** segue a AHA onde ela diverge do MDCalc; faixas em `_REGRAS` (`formulas/cardiologia/prevent.py`); invalida desfecho a desfecho.
 - **Extração por IA** (`/extract`, `gpt-5.4-mini`) pré-preenche campos a partir de texto livre. A conversão da saída do modelo em entradas tem **0 de 28 ramos cobertos** (§16).
 
-### 7.2 Notícias (`app/news/`, `services/news_*`, `noticias-app/`)
+### 7.2 Notícias (`app/news/`, `noticias-app/`)
 
 ```
 PubMed → collector → tagger (51 temas, vocabulário fechado) → writer (pt-BR, claude-sonnet-5) → published
@@ -1286,7 +1286,6 @@ Sempre `python -m scripts.<nome>` (a forma com caminho quebra os imports de `app
 | `backup_producao` | Dump com carimbo de data que prova ser legível |
 | `verificar_restore` | Compara origem × restaurado, só `SELECT`; sai 1 se divergir |
 | `conferir_backup` | Peças do backup automático: filtra o índice do dump e confere o banco restaurado do ensaio |
-| `verificar_prontidao_producao` | "Subiria com `APP_ENV=production`?" — **defasado**: não confere `DEA_IP_HASH_SALT` (item 84) |
 | `expurgar_dados_vencidos` / `verificar_expurgo` | Expurgo manual / passivo de retenção (sem apagar) |
 | `verificar_vigilancia` | Medições da vigilância agora; sai 1 em alarme |
 | `verificar_sentry` / `simular_erro_de_usuario` | Confere o scrubbing de PII no Sentry real |

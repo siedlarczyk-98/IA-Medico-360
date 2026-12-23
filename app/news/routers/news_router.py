@@ -32,7 +32,7 @@ from app.models.news import (
     TopicFeedback,
     UserTopic,
 )
-from app.schemas.news import (
+from app.news.schemas.news_schemas import (
     AgendaDigest,
     ArticleDetailOut,
     FavoritosOut,
@@ -51,7 +51,7 @@ from app.schemas.news import (
     TemaOut,
     TemaSugeridoOut,
 )
-from app.services import news_digest_agenda, news_feed_service, news_keyword_service
+from app.news.services import news_digest_agenda, news_feed_service, news_keyword_service
 
 logger = logging.getLogger(__name__)
 
@@ -449,7 +449,7 @@ async def rodar_pipeline(
     """Dispara coleta + tagging + redação sob demanda, fora do horário agendado."""
     _exigir_admin(user)
 
-    from app.services import news_agendado
+    from app.news.services import news_agendado
 
     try:
         return await news_agendado.rodar_pipeline(db)

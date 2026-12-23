@@ -15,11 +15,11 @@ Comparação sem acento e sem caixa. Sem barra na primeira rodada.
 
 import asyncio
 
+from app.news.services.news_tagger_service import _classificar
 from app.news.taxonomia import TAXONOMIA
 from app.services.integracoes.openai_json import FalhaJSON
 from app.services.integracoes.pubmed_service import _extract_citations
 from app.services.medication_extractor import extract_medications
-from app.services.news_tagger_service import _classificar
 from tests.evals.comum import PORTOES, ler, relatar, sem_acento
 
 pytestmark = PORTOES

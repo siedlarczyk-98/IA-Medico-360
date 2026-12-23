@@ -37,7 +37,8 @@ from app.models.news import (
     DigestSend,
     UserTopic,
 )
-from app.services import email_service, news_digest_agenda, news_keyword_service
+from app.news.services import news_digest_agenda, news_keyword_service
+from app.services import email_service
 from app.services.vigilancia_service import ACAO_DIGEST_NOTICIAS
 
 logger = logging.getLogger(__name__)

@@ -6,7 +6,7 @@ como TEXTO. As entidades do HTML (`&lt;`, `&amp;`) iam junto e apareciam
 literalmente: "p &lt; 0,05" no lugar de "p < 0,05".
 """
 
-from app.api.v1.endpoints.news import _resumo
+from app.news.routers.news_router import _resumo
 
 
 def test_resumo_do_card_traz_o_caractere_e_nao_a_entidade():

@@ -24,7 +24,8 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.models.models import UserPreference
-from app.services import email_service, news_descadastro
+from app.news.services import news_descadastro
+from app.services import email_service
 
 AGENDA = {"frequencia": "semanal", "dia_semana": 2, "faixa": "noite"}
 

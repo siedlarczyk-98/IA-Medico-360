@@ -25,8 +25,9 @@ from app.models.news import (
     TopicSpecialty,
     UserTopic,
 )
+from app.news.services import news_digest_service, news_feed_service
 from app.news.taxonomia import CORE, RELEVANTE
-from app.services import email_service, news_digest_service, news_feed_service
+from app.services import email_service
 
 pytestmark = pytest.mark.asyncio
 

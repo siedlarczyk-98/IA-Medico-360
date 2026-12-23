@@ -28,7 +28,7 @@ from sqlalchemy import func, select
 
 from app.core.database import async_session_factory
 from app.models.news import Article, ArticleStatus, ArticleTopic, Topic
-from app.services import news_tagger_service
+from app.news.services import news_tagger_service
 
 # Chamadas simultâneas ao modelo. Baixo de propósito: são poucas dezenas de
 # artigos e não há pressa — estourar rate limit para economizar 40 segundos

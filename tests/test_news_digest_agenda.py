@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.services import news_digest_agenda as ag
+from app.news.services import news_digest_agenda as ag
 
 # Segunda-feira, 2026-09-21, meia-noite UTC.
 SEGUNDA = datetime(2026, 9, 21, 0, 0, tzinfo=UTC)
