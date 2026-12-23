@@ -147,6 +147,20 @@ def test_pontos_serializados_e_frase_sem_destaque_ainda_dao_card():
     assert "".join(card["frase"]).strip() == "Oseltamivir na influenza grave"
 
 
+def test_card_embrulhado_numa_chave_card_ainda_da_card():
+    import json
+
+    entrada = _base(figura="so_frase", legenda="x", frase_antes="Oseltamivir na influenza grave")
+    esperado, _ = news_card.montar(entrada, REMAP)
+
+    embrulhado, _ = news_card.montar({"card": entrada}, REMAP)
+    em_texto, _ = news_card.montar({"card": json.dumps(entrada)}, REMAP)
+
+    assert esperado is not None
+    assert embrulhado == esperado
+    assert em_texto == esperado
+
+
 def test_frase_longa_demais_gera_aviso():
     _, avisos = news_card.montar(_base(figura="so_frase", frase_depois="x" * 100), REMAP)
     assert any("caracteres" in a for a in avisos)
