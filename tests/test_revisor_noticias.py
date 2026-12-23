@@ -155,13 +155,15 @@ class _Roteiro:
         self.redacoes = []
         self.revisoes = 0
         self.custos = []
+        self.cards = []
 
         async def redige(article, journal, anterior=None, parecer=None, **kw):
             self.redacoes.append({"anterior": anterior, "parecer": parecer})
             n = len(self.redacoes)
-            return f"Título v{n}", f"<p>Corpo v{n}</p>", {"input_tokens": 100, "output_tokens": 50}
+            return f"Título v{n}", f"<p>Corpo v{n}</p>", {"figura": "so_frase", "v": n}, {"input_tokens": 100, "output_tokens": 50}
 
-        async def revisa(article, titulo, corpo):
+        async def revisa(article, titulo, corpo, card=None):
+            self.cards.append(card)
             self.revisoes += 1
             item = self.pareceres.pop(0)
             if isinstance(item, Exception):
@@ -193,6 +195,9 @@ async def test_aprovado_de_primeira_vai_ao_ar(db, monkeypatch):
     assert len(roteiro.redacoes) == 1 and roteiro.revisoes == 1
     assert resultado["publicados"] == 1 and resultado["retidos"] == 0
     assert roteiro.custos == [custo_ia.REDATOR_NOTICIAS, custo_ia.REVISOR_NOTICIAS]
+    # O card sai junto com o post e passa pelo revisor antes de ser guardado.
+    assert art.card == {"figura": "so_frase", "v": 1}
+    assert roteiro.cards == [{"figura": "so_frase", "v": 1}]
 
 
 @asyncio

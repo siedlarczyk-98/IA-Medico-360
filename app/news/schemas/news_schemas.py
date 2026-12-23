@@ -68,6 +68,9 @@ class HighlightOut(BaseModel):
     # Com a ordem por data, aquilo viraria "o mais recente" em silêncio. Agora
     # a capa escolhe pelo maior score, explicitamente.
     score: float = 0.0
+    # Campos do card do Radar 360 (formato em `news_card.py`). Nulo nos artigos
+    # sem card: o app mostra o título.
+    card: dict | None = None
 
 
 class FeedOut(BaseModel):
@@ -93,6 +96,7 @@ class ArticleDetailOut(BaseModel):
     authors: str | None
     published_date: datetime | None
     visible_at: datetime | None
+    card: dict | None = None
 
 
 class MeusTemasOut(BaseModel):

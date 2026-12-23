@@ -127,6 +127,7 @@ async def listar_highlights(
                 palavras=i.palavras,
                 preenchimento=i.preenchimento,
                 score=i.score,
+                card=i.article.card,
             )
             for i in itens
         ],

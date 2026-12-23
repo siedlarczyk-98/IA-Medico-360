@@ -1263,6 +1263,8 @@ export interface components {
             published_date: string | null;
             /** Visible At */
             visible_at: string | null;
+            /** Card */
+            card?: Record<string, never> | null;
         };
         /**
          * AttachmentOut
@@ -1847,6 +1849,8 @@ export interface components {
              * @default 0
              */
             score: number;
+            /** Card */
+            card?: Record<string, never> | null;
         };
         /** IdentidadeEmbedResponse */
         IdentidadeEmbedResponse: {

@@ -120,7 +120,7 @@ código comum entra por alias de Vite (`@shared`).
 IA-Medico-360/
 ├── app/                   BACKEND (FastAPI). Ver §3.2
 ├── alembic/               migrations
-│   └── versions/            cadeia ativa: 000_baseline … 024_news_datas_not_null
+│   └── versions/            cadeia ativa: 000_baseline … 025_news_card
 ├── tests/                 suíte do backend (121 arquivos test_*.py, ~2.000 testes)
 ├── scripts/               operação: backup, restore, seeds, medições (§14)
 │   └── dados/model_pricing.json   preços dos modelos (fonte da verdade de model_pricing)
@@ -1037,7 +1037,7 @@ erDiagram
 ### 10.4 Migrations
 
 Cadeia linear em `alembic/versions/`. As migrations de antes do baseline saíram do repositório (Q9) e ficam só no histórico do git.
-**Produção deve estar em `024_news_datas_not_null`** — conferir com
+**Produção deve estar em `025_news_card`** — conferir com
 `SELECT version_num FROM alembic_version;` antes de qualquer subida, ou em
 `/api/v1/health/ready`, que responde `schema: desatualizado` quando o banco está atrás da
 imagem (C4). `tests/test_documentacao_em_dia.py` reprova se esta frase ou a tabela abaixo
@@ -1071,6 +1071,7 @@ ficarem para trás do head.
 | `022_gerencial_uso_sincronizacao` | `gerencial.uso` (um evento por linha, com as marcas `conta` e `equipe`) e `gerencial.sincronizacao` (idade da cópia da Waid) |
 | `023_custos_ia` | Tabela `custos_ia` e view `gerencial.custo_ia`: todo gasto com modelo, com o histórico de `interactions.token_cost_usd` antes dela |
 | `024_news_datas_not_null` | NOT NULL nas 9 colunas de data do schema `news`, como os models declaram (deriva achada pelo `alembic check`, C43) |
+| `025_news_card` | Coluna `card` (JSONB, nula) em `news.articles`: os campos do card do Radar 360 que o redator preenche e o revisor confere |
 
 As migrations são escritas para rodar **antes** do código novo e serem compatíveis com o
 antigo: a ordem de subida é **backup → migrations → código**, e reverter é reverter

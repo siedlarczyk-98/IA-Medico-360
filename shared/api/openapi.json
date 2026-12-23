@@ -3055,6 +3055,17 @@
               }
             ],
             "title": "Visible At"
+          },
+          "card": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card"
           }
         },
         "type": "object",
@@ -4550,6 +4561,17 @@
             "type": "number",
             "title": "Score",
             "default": 0.0
+          },
+          "card": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card"
           }
         },
         "type": "object",
