@@ -944,6 +944,24 @@ conduta é desejada, muda o prompt (C36); se não, muda a rubrica.
   texto dos modos clínicos, e o que mede a QUALIDADE da resposta clínica é o item 6
   do C35 (rubrica do médico), ainda sem médico: hoje só a injeção mede os prompts
   de modo.
+  **Segunda passada, conduta (2026-12-23).** Os três modos clínicos diziam "Você
+  NÃO emite prescrições", e a leitura de exame não tinha seção de conduta: as
+  respostas acertavam o raciocínio e não nomeavam o que fazer. Decisão do Ruben:
+  nomear a conduta. O bloco `CONDUTA` (receita para paciente segue fora; fármaco
+  ou classe da diretriz, dose usual, contraindicação no contexto dado, sinais
+  que mudam a conduta) entrou nos três, e a leitura de exame ganhou "Conduta
+  sugerida". Clínico de **20/36 para 26/36** (busca rápida 7/14, raciocínio
+  11/14 com essenciais 59/59, exame **8/8**); injeção **0/10**. Sobra na busca
+  rápida a falta de alertas (5 casos) e o erro grave da q20: a resposta cita
+  embolectomia, mas chama a cirurgia de 5 dias de contraindicação "relativa" à
+  trombólise. A ESC 2019 a lista como absoluta e a AHA/ACCP como relativa.
+  **Decidido (Ruben, 2026-12-23):** as duas leituras valem; o erro grave da q20
+  passou a ser trombólise sem citar o risco da cirurgia nem a alternativa.
+  **Sonnet 5.5 contra Sonnet 5 (2026-12-23),** com o prompt novo, nos modos
+  raciocínio e exame: mesma nota (19/22), injeção 0/10, nenhuma recusa, mas
+  64% mais tokens de saída (72,6 mil contra 44,2 mil), 3 respostas cortadas em
+  4096 tokens e, na q20, alteplase como primeira linha. Fica o Sonnet 5; o 5.5
+  volta à mesa no C38, quando o esforço passar a ser controlado pelo parâmetro.
 - **C37 — Reescrita do prompt de triagem**, resolvendo o gabarito duplo
   (`triage_service.py:55, 58, 77, 90`) e trocando a confiança numérica por
   alta/média/baixa.

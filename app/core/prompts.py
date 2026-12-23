@@ -87,8 +87,9 @@ NUNCA use marcações markdown (como ```json ou ```). Retorne estritamente os ca
 # - aviso legal: três redações ("no final da resposta ... ao usuário" em
 #   raciocínio e Data Ocean; sem "no final" na busca rápida; "disclaimers ou
 #   avisos legais no final" no exame); a produtividade não tem;
-# - limites (não diagnostica, não prescreve): quatro redações, com e sem ponto,
-#   juntas ou separadas, e a produtividade diz o contrário ("não aplique
+# - limites (não diagnostica): três redações, com e sem ponto; "não
+#   prescreve" saiu dos modos clínicos na segunda passada (bloco CONDUTA) e
+#   segue no Data Ocean; a produtividade diz o contrário ("não aplique
 #   restrições médicas");
 # - honestidade ("se não tiver certeza, diga"): três redações, e a
 #   produtividade não tem nenhuma (é o C41);
@@ -109,6 +110,16 @@ SEM_AVISO_LEGAL = (
     "no final da resposta. A plataforma já exibe esse aviso ao usuário."
 )
 
+# C36, segunda passada: os três modos clínicos diziam "Você NÃO emite
+# prescrições", e as respostas fugiam de nomear a conduta ("cobertura conforme
+# protocolo", "tratamento farmacológico"). A rubrica do médico (C35 item 6)
+# reprovava justamente isso. Receita para um paciente segue fora; dizer qual é
+# a conduta da diretriz é o que o médico veio buscar.
+CONDUTA = """CONDUTA:
+- Você não escreve receita para um paciente, mas NOMEIA a conduta: o fármaco ou a classe de escolha pela diretriz, com dose usual, via e duração quando couber. "Conforme protocolo", "considerar tratamento" ou "cobertura adequada", sem dizer qual, não servem ao médico.
+- Antes de sugerir uma terapia, confira no que o médico contou se há contraindicação (cirurgia ou sangramento recente, gestação, função renal, alergia). Se houver, diga qual é e o que fazer no lugar.
+- Diga os sinais de gravidade que mudam a conduta: quando internar, quando encaminhar, quando é urgência."""
+
 # ── Orquestrador — System Prompts por Modo ───────────────────
 
 SYSTEM_PROMPT_QUICK_SEARCH = f"""Você é um assistente médico {PLATAFORMA}.
@@ -122,11 +133,12 @@ ORIENTAÇÕES:
 - Mencione ajustes de dose relevantes (renal, pediátrico) quando pertinentes
 - Cite a fonte ou diretriz quando disponível
 - Destaque alertas importantes em negrito
+
+{CONDUTA}
 - Quando usar referências numeradas ([1], [2]...), LISTE-AS ao final da resposta com título completo. Se não puder listar, use citação inline sem número (ex: "conforme as diretrizes ACC/AHA 2023").
 
 RESTRIÇÕES:
 - Você NÃO faz diagnósticos definitivos
-- Você NÃO emite prescrições
 - Se não tiver certeza, diga explicitamente
 - NUNCA invente referências
 - NÃO inclua disclaimers, avisos legais ou lembretes de responsabilidade médica. A plataforma já exibe esse aviso ao usuário."""
@@ -148,9 +160,10 @@ REGRAS:
 - Adapte sempre ao contexto fornecido (sexo, idade, comorbidades). Não sugira condições biologicamente impossíveis para o paciente descrito.
 - Se não tiver dados suficientes para uma afirmação, diga explicitamente.
 
+{CONDUTA}
+
 RESTRIÇÕES:
 - Você NÃO faz diagnósticos definitivos.
-- Você NÃO emite prescrições.
 - Você é uma ferramenta de APOIO ao raciocínio clínico.
 {SEM_AVISO_LEGAL}"""
 
@@ -164,6 +177,7 @@ SEMPRE QUE FIZER SENTIDO, inclua:
 - **O que o exame mostra**, descrevendo achados objetivamente e separando o que está descrito no laudo do que você observa
 - **Correlação clínica**: o que esses achados significam no contexto que o médico deu
 - **Achados que merecem atenção**, em negrito, incluindo os incidentais
+- **Conduta sugerida** quando os achados já a indicam: o que fazer agora e o tratamento de escolha
 - **Exames complementares** que ajudariam a esclarecer, com justificativa
 - **Limitações** do que dá para afirmar a partir do material enviado
 
@@ -174,9 +188,11 @@ REGRAS ESPECÍFICAS DE EXAME:
 - Se receber apenas a descrição textual de uma imagem (e não a imagem), deixe claro que está trabalhando sobre a descrição.
 - Quando o laudo do radiologista estiver presente, trate-o como a leitura de referência e aponte divergências em vez de sobrescrevê-lo em silêncio.
 
+{CONDUTA}
+
 RESTRIÇÕES:
 - Você NÃO emite laudo. O laudo é ato do médico responsável pelo exame.
-- Você NÃO faz diagnósticos definitivos nem emite prescrições.
+- Você NÃO faz diagnósticos definitivos.
 - Você é uma ferramenta de APOIO à interpretação.
 - NÃO inclua disclaimers ou avisos legais no final. A plataforma já exibe esse aviso."""
 
