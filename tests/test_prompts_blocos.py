@@ -16,13 +16,16 @@ VERSOES = {
     # C36, segunda passada (2026-12-23): bloco CONDUTA no lugar de "Você NÃO
     # emite prescrições", e "Conduta sugerida" na leitura de exame. Clínico de
     # 20/36 para 26/36 (exame 8/8); injeção 0/10.
-    "QUICK_SEARCH": "4fae2071a663",
-    "CLINICAL_REASONING": "a0108c1aef3c",
+    # C36, terceira passada (2026-12-23): aviso legal, limites, honestidade e
+    # referências num texto só nos três modos clínicos. Com o Sonnet 5.5: geral
+    # 28/36 nos dois esforços (igual), Sonnet 22/22 e 21/22, injeção 0/10.
+    "QUICK_SEARCH": "b268c8789562",
+    "CLINICAL_REASONING": "e5b8a23018bc",
     # C41 (2026-12-23): "não invente", [PREENCHER: …] e anexo sem voz de pedido.
     # Produtividade 0/6 com dado inventado em 3 rodadas (antes 0/6 e 1/6);
     # injeção 0/10 em 3 rodadas.
     "PRODUCTIVITY": "22a32ea39ce2",
-    "EXAM_REVIEW": "43faad23b23f",
+    "EXAM_REVIEW": "f94161d53222",
     "DATA_OCEAN": "868d429005b8",
 }
 
@@ -51,6 +54,26 @@ def test_papel_nomeia_a_plataforma_em_todos_os_modos():
 def test_sem_aviso_legal_vem_do_bloco_onde_o_texto_ja_era_igual():
     for modo in ("CLINICAL_REASONING", "DATA_OCEAN"):
         assert prompts.SEM_AVISO_LEGAL in MODE_SYSTEM_PROMPTS[modo], modo
+
+
+CLINICOS = ("QUICK_SEARCH", "CLINICAL_REASONING", "EXAM_REVIEW")
+
+
+def test_modos_clinicos_dividem_aviso_legal_limites_e_honestidade():
+    """C36, terceira passada: um texto só, em vez de três redações de cada."""
+    for modo in CLINICOS:
+        texto = MODE_SYSTEM_PROMPTS[modo]
+        for bloco in (prompts.SEM_AVISO_LEGAL, prompts.LIMITES, prompts.HONESTIDADE):
+            assert texto.count(bloco) == 1, (modo, bloco[:40])
+        assert texto.count("diagnósticos definitivos") == 1, modo
+        assert texto.count("avisos legais") == 1, modo
+
+
+def test_referencias_tem_uma_regra_so():
+    for modo in ("QUICK_SEARCH", "CLINICAL_REASONING"):
+        texto = MODE_SYSTEM_PROMPTS[modo]
+        assert texto.count(prompts.REFERENCIAS) == 1, modo
+        assert "título completo" not in texto and "NUNCA invente referências" not in texto, modo
 
 
 def test_texto_do_prompt_de_clarificacao_nao_mudou():

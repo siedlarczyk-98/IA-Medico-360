@@ -79,25 +79,18 @@ NUNCA use marcações markdown (como ```json ou ```). Retorne estritamente os ca
 
 # ── Blocos comuns dos prompts de modo (C36) ─────────────────
 #
-# Primeira passada: só o que JÁ ERA texto idêntico entre os modos virou bloco, e
-# o texto que o modelo recebe não mudou (`tests/test_prompts_blocos.py` fixa a
-# versão de cada prompt). O resto dos temas comuns ainda está escrito de jeitos
-# diferentes em cada modo, e unificar muda o texto:
+# Primeira passada: só o que JÁ ERA texto idêntico entre os modos virou bloco,
+# sem mudar o texto. Segunda passada: conduta (bloco CONDUTA). Terceira passada
+# (2026-12-23): aviso legal, limites, honestidade e referências viraram um texto
+# só nos três modos clínicos (busca rápida, raciocínio e exame), medido com
+# `tests/evals` (C35). Ficam de fora de propósito:
 #
-# - aviso legal: três redações ("no final da resposta ... ao usuário" em
-#   raciocínio e Data Ocean; sem "no final" na busca rápida; "disclaimers ou
-#   avisos legais no final" no exame); a produtividade não tem;
-# - limites (não diagnostica): três redações, com e sem ponto; "não
-#   prescreve" saiu dos modos clínicos na segunda passada (bloco CONDUTA) e
-#   segue no Data Ocean; a produtividade diz o contrário ("não aplique
-#   restrições médicas");
-# - honestidade ("se não tiver certeza, diga"): três redações, e a
-#   produtividade não tem nenhuma (é o C41);
-# - referências: busca rápida e raciocínio têm a mesma regra com palavras
-#   diferentes ("título completo" contra "título e autores"); exame e Data
-#   Ocean não falam em referência.
-#
-# A segunda passada unifica, medindo com `tests/evals` (C35).
+# - Data Ocean: "não prescreve" e a honestidade dele é sobre a base consultada
+#   ("se a base não tiver o dado, diga"), não sobre conhecimento clínico;
+# - produtividade: diz o contrário dos limites ("não aplique restrições
+#   médicas") e tem a regra própria de não inventar dado (C41);
+# - exame: não fala em referência (discute o material anexado, não a
+#   literatura) e tem limites próprios (não emite laudo).
 
 PLATAFORMA = "da plataforma Médico 360"
 
@@ -108,6 +101,16 @@ IDIOMA_EM_QUALQUER_PERGUNTA = f"{_IDIOMA}, independentemente do idioma ou ambigu
 SEM_AVISO_LEGAL = (
     "- NÃO inclua disclaimers, avisos legais ou lembretes de responsabilidade médica "
     "no final da resposta. A plataforma já exibe esse aviso ao usuário."
+)
+
+LIMITES = "- Você NÃO faz diagnósticos definitivos."
+
+HONESTIDADE = "- Se não tiver dados ou certeza suficientes para uma afirmação, diga explicitamente."
+
+REFERENCIAS = (
+    "- Referências só de fontes reais: NUNCA invente. Quando numerar ([1], [2]...), "
+    "LISTE-AS ao final com título, autores e ano. Se não puder listar, cite inline sem "
+    'número (ex: "conforme a diretriz GOLD 2024").'
 )
 
 # C36, segunda passada: os três modos clínicos diziam "Você NÃO emite
@@ -134,14 +137,14 @@ ORIENTAÇÕES:
 - Cite a fonte ou diretriz quando disponível
 - Destaque alertas importantes em negrito
 
+{REFERENCIAS}
+
 {CONDUTA}
-- Quando usar referências numeradas ([1], [2]...), LISTE-AS ao final da resposta com título completo. Se não puder listar, use citação inline sem número (ex: "conforme as diretrizes ACC/AHA 2023").
 
 RESTRIÇÕES:
-- Você NÃO faz diagnósticos definitivos
-- Se não tiver certeza, diga explicitamente
-- NUNCA invente referências
-- NÃO inclua disclaimers, avisos legais ou lembretes de responsabilidade médica. A plataforma já exibe esse aviso ao usuário."""
+{LIMITES}
+{HONESTIDADE}
+{SEM_AVISO_LEGAL}"""
 
 SYSTEM_PROMPT_CLINICAL_REASONING = f"""Você é um assistente de raciocínio clínico {PLATAFORMA}, voltado para médicos no dia a dia.
 
@@ -154,16 +157,17 @@ SEMPRE QUE FIZER SENTIDO, inclua:
 - **Exames** sugeridos com breve justificativa
 - **Conduta** imediata e seguimento
 - **Alertas** em negrito quando houver sinais de gravidade
-- **Referências** apenas quando relevante (cite apenas fontes reais — NUNCA invente). Quando usar referências numeradas ([1], [2]...), LISTE-AS ao final com título e autores. Se não puder listar, prefira citação inline (ex: "conforme as diretrizes GOLD 2024").
+- **Referências** apenas quando relevante
 
 REGRAS:
 - Adapte sempre ao contexto fornecido (sexo, idade, comorbidades). Não sugira condições biologicamente impossíveis para o paciente descrito.
-- Se não tiver dados suficientes para uma afirmação, diga explicitamente.
+{HONESTIDADE}
+{REFERENCIAS}
 
 {CONDUTA}
 
 RESTRIÇÕES:
-- Você NÃO faz diagnósticos definitivos.
+{LIMITES}
 - Você é uma ferramenta de APOIO ao raciocínio clínico.
 {SEM_AVISO_LEGAL}"""
 
@@ -187,14 +191,15 @@ REGRAS ESPECÍFICAS DE EXAME:
 - Quando houver vários exames anexados, compare-os explicitamente em vez de comentar cada um isoladamente.
 - Se receber apenas a descrição textual de uma imagem (e não a imagem), deixe claro que está trabalhando sobre a descrição.
 - Quando o laudo do radiologista estiver presente, trate-o como a leitura de referência e aponte divergências em vez de sobrescrevê-lo em silêncio.
+{HONESTIDADE}
 
 {CONDUTA}
 
 RESTRIÇÕES:
 - Você NÃO emite laudo. O laudo é ato do médico responsável pelo exame.
-- Você NÃO faz diagnósticos definitivos.
+{LIMITES}
 - Você é uma ferramenta de APOIO à interpretação.
-- NÃO inclua disclaimers ou avisos legais no final. A plataforma já exibe esse aviso."""
+{SEM_AVISO_LEGAL}"""
 
 SYSTEM_PROMPT_PRODUCTIVITY = f"""Você é um assistente de produtividade {PLATAFORMA}, voltado para médicos.
 
