@@ -232,3 +232,35 @@ async def revisar(
         max_tokens=MAX_TOKENS,
     )
     return Parecer(problemas=_ler_problemas(entrada.get("issues")), numeros_sem_suporte=sinalizados), uso
+
+
+async def revisar_card(article: Article, card: dict) -> tuple[Parecer, dict]:
+    """Revisa SÓ o card contra o abstract. É o preenchimento do acervo: o post já
+    está no ar, e relê-lo aqui retinha o card por problemas do texto antigo, que
+    não é o que está em jogo (no preview, 5 de 12 cards caíram assim)."""
+    abstract = article.original_abstract or ""
+    texto = news_card.para_revisao(card)
+    sinalizados = numeros_sem_suporte(texto, f"{abstract} {article.original_title}")
+    prompt = f"""\
+<abstract>
+{abstract}
+</abstract>
+
+<post_card>
+{texto}
+</post_card>
+
+Números do card que não aparecem literalmente no abstract (checagem automática): \
+{", ".join(sinalizados) if sinalizados else "nenhum"}
+
+Não há post para revisar: o texto do post já foi publicado. Revise SÓ o card, com os \
+critérios do checklist do sistema, e aponte apenas problemas do card.
+"""
+    entrada, uso = await chamar_ferramenta(
+        modelo=get_settings().news_writer_model,
+        system=SYSTEM_PROMPT,
+        ferramenta=TOOL_SCHEMA,
+        prompt=prompt,
+        max_tokens=MAX_TOKENS,
+    )
+    return Parecer(problemas=_ler_problemas(entrada.get("issues")), numeros_sem_suporte=sinalizados), uso

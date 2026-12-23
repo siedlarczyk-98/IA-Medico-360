@@ -124,6 +124,27 @@ async def test_revisor_recebe_abstract_post_e_numeros_sinalizados(monkeypatch):
 
 
 @asyncio
+async def test_acervo_revisa_so_o_card(monkeypatch):
+    """No preenchimento do acervo o post já está no ar: o revisor recebe só o card,
+    e o número checado é o do card."""
+    cliente = _Cliente(_Resposta({"issues": []}))
+    monkeypatch.setattr(news_llm, "get_client", lambda: cliente)
+    card = {
+        "figura": "so_frase", "frase": ["", "Oseltamivir", " na influenza grave"],
+        "titulo_curto": "Oseltamivir", "achado": "Mortes 3 vezes maiores", "legenda": "x",
+        "pontos": [{"rotulo": "Resultado", "texto": "Mais mortes com oseltamivir."}],
+    }
+
+    parecer, _ = await news_revisor_service.revisar_card(_artigo_solto(), card)
+
+    assert parecer.aprovado
+    assert parecer.numeros_sem_suporte == ["3"]
+    prompt = cliente.payloads[0]["messages"][0]["content"]
+    assert "<post_card>" in prompt and "<post_corpo>" not in prompt
+    assert "Revise SÓ o card" in prompt
+
+
+@asyncio
 async def test_parecer_cortado_no_teto_e_erro(monkeypatch):
     cliente = _Cliente(_Resposta({"issues": []}, stop_reason="max_tokens"))
     monkeypatch.setattr(news_llm, "get_client", lambda: cliente)

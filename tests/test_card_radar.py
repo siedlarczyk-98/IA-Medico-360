@@ -70,7 +70,20 @@ def test_dois_grupos_com_numero_inventado_vira_so_frase():
 
     assert card["figura"] == "so_frase"
     assert card["legenda"] == "Mortes: 20%, contra 14% sem antiviral"
-    assert "fora do abstract" in avisos[0]
+    assert "não é percentual do abstract" in avisos[0]
+
+
+def test_dois_grupos_so_com_percentual():
+    """Bitopertina: 41,1 horas de sol sem dor contra 28,9. Os números estão no
+    abstract, mas são horas; o anel diria 41,1%."""
+    abstract = "Mean time in sunlight without pain was 41·1 h versus 28·9 h with placebo (p<0·001)."
+    card, avisos = news_card.montar(_base(
+        figura="dois_grupos", medida="horas de sol sem dor", grupo_a_nome="bitopertina",
+        grupo_a_valor=41.1, grupo_b_nome="placebo", grupo_b_valor=28.9,
+    ), abstract)
+
+    assert card["figura"] == "so_frase"
+    assert "percentual" in avisos[0]
 
 
 def test_reducao_relativa_sai_de_hazard_ratio():
@@ -119,6 +132,19 @@ def test_melhora_piora_guarda_ate_tres_setas_validas():
 def test_sem_os_textos_basicos_nao_ha_card():
     assert news_card.montar({"figura": "so_frase", "frase_destaque": "x"}, REMAP)[0] is None
     assert news_card.montar(None, REMAP)[0] is None
+
+
+def test_pontos_serializados_e_frase_sem_destaque_ainda_dao_card():
+    import json
+
+    entrada = _base(figura="so_frase", legenda="x", frase_antes="Oseltamivir na influenza grave",
+                    frase_destaque="", frase_depois="")
+    entrada["pontos"] = json.dumps(entrada["pontos"])
+    card, _ = news_card.montar(entrada, REMAP)
+
+    assert card is not None
+    assert [p["rotulo"] for p in card["pontos"]] == ["Resultado", "Em quem"]
+    assert "".join(card["frase"]).strip() == "Oseltamivir na influenza grave"
 
 
 def test_frase_longa_demais_gera_aviso():

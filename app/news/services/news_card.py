@@ -30,10 +30,11 @@ o desenho é que não tinha como bater com o abstract). Sem os textos básicos, 
 há card: o app mostra o título.
 """
 
+import json
 import logging
 import re
 
-from app.news.services.news_llm import _numeros
+from app.news.services.news_llm import _numeros, texto_puro
 
 logger = logging.getLogger(__name__)
 
@@ -95,8 +96,10 @@ SCHEMA = {
 REGRAS = """\
 Regras do card (campo `card`), um resumo visual da notícia no app:
 - figura: escolha UMA.
-  - "dois_grupos": o mesmo desfecho em dois grupos, com o percentual de cada um no abstract \
-(ex.: morreram 14% sem antiviral e 20% com oseltamivir). Preencha medida, grupo_a_* e grupo_b_*.
+  - "dois_grupos": o mesmo desfecho em dois grupos, com o PERCENTUAL de cada um no abstract \
+(ex.: morreram 14% sem antiviral e 20% com oseltamivir). Preencha medida, grupo_a_* e grupo_b_*. \
+Média, horas, dias, pontos de escala ou eventos por paciente-ano NÃO são percentual: use \
+melhora_piora ou so_frase.
   - "reducao_relativa": o abstract traz hazard ratio, risco relativo ou razão de taxas (rate \
 ratio, IRR). valor = (1 − medida) × 100, arredondado (HR 0,70 = 30); valor_texto "−30%"; \
 legenda "no risco relativo de <desfecho>". NUNCA use com odds ratio: odds ratio não é risco.
@@ -130,6 +133,16 @@ def _limpo(v) -> str:
 
 def _no_abstract(numero, abstract_nums: set[str]) -> bool:
     return any(n in abstract_nums for n in _numeros(str(numero)))
+
+
+_PERCENTUAL = re.compile(r"(\d+(?:[.,·]\d+)?)\s?(?:%|percent\b|por cento\b)", re.I)
+
+
+def _percentuais(abstract: str) -> set[str]:
+    """Os números que o abstract escreve COMO PERCENTUAL. O anel desenha "quantos
+    em cada cem": 41,1 horas de sol no mês não é 41,1%, ainda que o número esteja
+    no abstract."""
+    return {n for m in _PERCENTUAL.findall(texto_puro(abstract)) for n in _numeros(m)}
 
 
 def _num(v) -> float | None:
@@ -183,13 +196,23 @@ def montar(entrada: dict | None, abstract: str) -> tuple[dict | None, list[str]]
     if frase[2] and frase[2][0] not in ",.;:?!":
         frase[2] = " " + frase[2]
     titulo, achado = _limpo(entrada.get("titulo_curto")), _limpo(entrada.get("achado_curto"))
+    brutos = entrada.get("pontos") or []
+    if isinstance(brutos, str):
+        # O modelo às vezes manda a lista serializada como texto.
+        try:
+            brutos = json.loads(brutos)
+        except ValueError:
+            brutos = []
     pontos = [
         {"rotulo": p["rotulo"], "texto": _limpo(p.get("texto"))}
-        for p in (entrada.get("pontos") or [])
+        for p in (brutos if isinstance(brutos, list) else [])
         if isinstance(p, dict) and p.get("rotulo") in ROTULOS and _limpo(p.get("texto"))
     ]
-    if not (frase[1] and titulo and achado and pontos):
-        return None, ["card sem frase, título curto, achado ou pontos"]
+    # A frase sem trecho em destaque ainda é frase: o app só não pinta nada.
+    faltando = [nome for nome, v in (("frase", "".join(frase).strip()), ("título curto", titulo),
+                                     ("achado", achado), ("pontos", pontos)) if not v]
+    if faltando:
+        return None, [f"card sem {', '.join(faltando)}"]
     if len("".join(frase)) > MAX_FRASE:
         avisos.append(f"frase com {len(''.join(frase))} caracteres")
     if len(titulo) > MAX_TITULO_CURTO or len(achado) > MAX_ACHADO:
@@ -197,6 +220,7 @@ def montar(entrada: dict | None, abstract: str) -> tuple[dict | None, list[str]]
 
     card = {"frase": frase, "titulo_curto": titulo, "achado": achado, "pontos": pontos}
     nums = set(_numeros(abstract))
+    pcts = _percentuais(abstract)
     figura = entrada.get("figura")
     legenda = _limpo(entrada.get("legenda"))
 
@@ -205,8 +229,8 @@ def montar(entrada: dict | None, abstract: str) -> tuple[dict | None, list[str]]
         texto = _limpo(entrada.get("valor_texto"))
         if valor is None or not texto or not legenda:
             avisos.append(f"{figura} sem valor ou legenda")
-        elif figura == "proporcao" and not _no_abstract(valor, nums):
-            avisos.append(f"proporção {valor} não está no abstract")
+        elif figura == "proporcao" and not _no_abstract(valor, pcts):
+            avisos.append(f"proporção {valor} não está no abstract como percentual")
         elif figura == "reducao_relativa" and not _reducao_confere(valor, abstract, nums):
             avisos.append(
                 "redução relativa sem HR/RR/razão de taxas que a sustente"
@@ -222,8 +246,8 @@ def montar(entrada: dict | None, abstract: str) -> tuple[dict | None, list[str]]
         medida = _limpo(entrada.get("medida"))
         if a is None or b is None or not (na and nb and medida):
             avisos.append("dois_grupos incompleto")
-        elif not (_no_abstract(a, nums) and _no_abstract(b, nums)):
-            avisos.append(f"dois_grupos com número fora do abstract ({a}, {b})")
+        elif not (_no_abstract(a, pcts) and _no_abstract(b, pcts)):
+            avisos.append(f"dois_grupos com número que não é percentual do abstract ({a}, {b})")
         else:
             card.update(
                 figura=figura, medida=medida,
