@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models.models import UserPreference
-from app.services import news_digest_service
+from app.news.services import news_digest_service
 from tests.test_news_feed import (
     CARDIO,
     CORE,

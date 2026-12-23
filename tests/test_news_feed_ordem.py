@@ -21,7 +21,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.services import news_feed_service
+from app.news.services import news_feed_service
 from tests.conftest import auth_headers
 from tests.test_news_feed import CARDIO, CORE, _escolhe, _publicado, _tema
 
@@ -86,7 +86,7 @@ async def test_palavras_chave_entram_na_mesma_ordem(db, user):
     preenchimento). Ordenar dentro de cada consulta ordenaria os BLOCOS, e a
     lista final continuaria pulando entre eles — que era exatamente o defeito.
     """
-    from app.services import news_keyword_service
+    from app.news.services import news_keyword_service
 
     tema = await _tema(db, "cardio", [(CARDIO, CORE)])
     user.specialty = CARDIO

@@ -181,7 +181,7 @@ async def test_origem_do_app_continua_funcionando(
             return {"coletados": 0, "redigidos": 0}
 
         monkeypatch.setattr(
-            "app.services.news_agendado.rodar_pipeline", _pipeline_falso
+            "app.news.services.news_agendado.rodar_pipeline", _pipeline_falso
         )
 
     resp = await client.request(

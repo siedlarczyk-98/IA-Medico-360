@@ -45,7 +45,7 @@ from app.models.news import (
     TopicSpecialty,
     UserTopic,
 )
-from app.services import news_keyword_service
+from app.news.services import news_keyword_service
 
 logger = logging.getLogger(__name__)
 

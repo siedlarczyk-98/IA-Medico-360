@@ -2,7 +2,7 @@
 `/api/v1/news/digest/sair`: parar de receber o digest pelo link do e-mail.
 
 Sem login: o token assinado na query é a autorização (ver
-`app/services/news_descadastro.py`).
+`app/news/services/news_descadastro.py`).
 
 A GUARDA DE ORIGEM DO `/api/v1` VALE AQUI TAMBÉM
 A página de confirmação é servida por esta própria rota, então o POST do botão
@@ -28,7 +28,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.models.models import UserPreference
-from app.services import email_templates, news_descadastro
+from app.news.services import news_descadastro
+from app.services import email_templates
 
 logger = logging.getLogger(__name__)
 

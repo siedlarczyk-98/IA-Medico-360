@@ -12,13 +12,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.services import (
-    email_service,
-    expurgo_agendado,
-    membros_waid_service,
-    news_agendado,
-    vigilancia_agendada,
-)
+from app.news.services import news_agendado
+from app.services import email_service, expurgo_agendado, membros_waid_service, vigilancia_agendada
 
 
 @pytest.mark.parametrize(

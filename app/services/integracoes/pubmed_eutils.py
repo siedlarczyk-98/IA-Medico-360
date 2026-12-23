@@ -5,7 +5,7 @@ POR QUE ESTE MÓDULO EXISTE
 Dois consumidores batem no mesmo E-utilities com a MESMA chave da NCBI:
 
   - `app/services/pubmed_service.py` — valida citações do orquestrador.
-  - `app/services/news_collector_service.py` — coleta os destaques dos journals.
+  - `app/news/services/news_collector_service.py` — coleta os destaques dos journals.
 
 O rate limit da NCBI é por chave (3 req/s sem chave, 10 req/s com). Com dois
 clientes montando os próprios parâmetros, ninguém tem visão do orçamento comum e

@@ -19,8 +19,9 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.models.models import UserPreference
 from app.models.news import Article, ArticleStatus, ArticleTopic, Topic, TopicSpecialty, UserTopic
+from app.news.services import news_digest_service, news_feed_service, news_keyword_service
 from app.news.taxonomia import CORE
-from app.services import email_service, news_digest_service, news_feed_service, news_keyword_service
+from app.services import email_service
 from tests.test_news_feed import NA_HORA_PADRAO
 
 # Marca apenas as funcoes async: um `pytestmark` global faria o pytest-asyncio

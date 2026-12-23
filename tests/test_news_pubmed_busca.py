@@ -9,7 +9,7 @@ meses antes. A busca agora é por `[Journal]`, só com abstract, por `[EDAT]`.
 
 import logging
 
-from app.services.integracoes import news_pubmed
+from app.news.services import news_pubmed
 
 
 class _Resposta:

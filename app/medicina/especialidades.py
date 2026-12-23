@@ -43,7 +43,7 @@ from dataclasses import dataclass, field
 
 # O generalista sem especialidade declarada cai aqui. Existe porque o SSO de
 # embed cria usuário só com e-mail, e porque generalista/graduando nunca foram
-# perguntados no onboarding. Ver `app/services/news_feed_service.py`.
+# perguntados no onboarding. Ver `app/news/services/news_feed_service.py`.
 ESPECIALIDADE_GENERALISTA = "clinica-medica"
 
 

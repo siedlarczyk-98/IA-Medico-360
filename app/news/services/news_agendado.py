@@ -28,12 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import async_session_factory
-from app.services import (
-    news_collector_service,
-    news_digest_service,
-    news_tagger_service,
-    news_writer_service,
-)
+from app.news.services import news_collector_service, news_digest_service, news_tagger_service, news_writer_service
 
 logger = logging.getLogger(__name__)
 

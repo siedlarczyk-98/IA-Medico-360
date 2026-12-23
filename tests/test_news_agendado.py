@@ -12,8 +12,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.services import news_agendado
-from app.services.news_agendado import (
+from app.news.services import news_agendado
+from app.news.services.news_agendado import (
     FOLGA_APOS_VIRADA_SEGUNDOS,
     MAX_HORAS_RECUPERADAS,
     horas_a_processar,
