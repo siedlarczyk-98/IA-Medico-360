@@ -15,7 +15,12 @@ from sqlalchemy import select
 
 from app.models.news import Article, ArticleStatus, ArticleTopic, Topic
 from app.news.journals import JOURNALS_BY_SLUG
-from app.news.services import news_collector_service, news_tagger_service, news_writer_service
+from app.news.services import (
+    news_collector_service,
+    news_revisor_service,
+    news_tagger_service,
+    news_writer_service,
+)
 from app.news.services.news_pubmed import ArtigoPubMed, _parse_efetch
 from app.services.integracoes import openai_json
 
@@ -24,6 +29,16 @@ from app.services.integracoes import openai_json
 asyncio = pytest.mark.asyncio
 
 LANCET = JOURNALS_BY_SLUG["lancet"]
+
+
+@pytest.fixture(autouse=True)
+def revisor_aprova(monkeypatch):
+    """Os testes do lote daqui são sobre o redator; o revisor aprova tudo. O
+    que acontece quando ele reprova está em `test_revisor_noticias.py`."""
+    async def aprova(article, titulo, corpo):
+        return news_revisor_service.Parecer(), {}
+
+    monkeypatch.setattr(news_revisor_service, "revisar", aprova)
 
 # Acima do piso de 800 caracteres do filtro editorial (C14): um abstract de
 # pesquisa de verdade tem esse tamanho.

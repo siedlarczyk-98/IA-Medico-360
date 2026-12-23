@@ -11,6 +11,8 @@ CICLO DE VIDA DE UM ARTIGO
     tagged               -> Tagger atribuiu temas; pronto para o Redator
     writing              -> Redator pegou o item
     published            -> texto pronto e visível no feed
+    needs_review         -> o revisor reprovou duas vezes; texto guardado, fora
+                            do feed, parecer em `last_error`. Revisão humana.
     skipped_no_abstract  -> terminal, e NÃO é erro: sem abstract não há
                             matéria-prima, e escrever a partir do título solto
                             é o cenário de maior risco de alucinação
@@ -51,6 +53,7 @@ class ArticleStatus(str, enum.Enum):
     TAGGED = "tagged"
     WRITING = "writing"
     PUBLISHED = "published"
+    NEEDS_REVIEW = "needs_review"
     SKIPPED_NO_ABSTRACT = "skipped_no_abstract"
     FAILED = "failed"
 
