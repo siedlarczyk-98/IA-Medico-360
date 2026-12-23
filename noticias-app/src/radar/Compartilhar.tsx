@@ -20,6 +20,9 @@
  * No app da Waid o Radar roda numa WebView, que não tem a folha. Lá o botão é um
  * link que abre esta mesma tela no navegador interno do app (Safari View
  * Controller / Chrome Custom Tabs), onde ela existe: ver `PaginaCompartilhar`.
+ * Lá a tela é um passo só (o card e o botão): as escolhas já foram feitas no
+ * app, e o toque de novo é obrigatório, porque o navegador só abre a folha
+ * logo depois de um toque NAQUELA página.
  *
  * A imagem é gerada ANTES do toque, a cada mudança de cor, formato ou
  * assinatura. O navegador só abre a folha de compartilhar logo depois de um
@@ -214,7 +217,9 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar, in
   const crm = inicial ? inicial.assinatura?.crm ?? '' : eu?.crm && eu.crm_state ? `CRM-${eu.crm_state} ${eu.crm}` : '';
   const assinatura = assinar && nome ? { nome, crm } : null;
   const { w, h } = TAMANHO[formato];
-  const altura = 300;
+  // Na página do navegador as escolhas já vieram do app: sobra o card e o botão.
+  const pagina = inicial != null;
+  const altura = pagina ? 420 : 300;
   const escala = altura / h;
   // No Stories o texto não vai no post: vai o link, para a figurinha de link.
   const linkDoRadar = `${window.location.origin}/artigo/${nota.id}`;
@@ -257,7 +262,8 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar, in
     if (navigator.canShare?.({ files: [arquivo] })) {
       navigator.share({ files: [arquivo] }).then(
         async () => {
-          if (await copia) aoAvisar(avisoDoCopiado);
+          if (pagina) aoAvisar('Pronto. Pode fechar esta janela e voltar ao app.');
+          else if (await copia) aoAvisar(avisoDoCopiado);
           aoFechar?.();
         },
         async (e: unknown) => {
@@ -289,7 +295,7 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar, in
     <div className="kx" role="dialog" aria-modal="true" aria-label="Compartilhar">
       <header className="rd-hdr">
         {aoFechar && <button type="button" className="ib" aria-label="Fechar" onClick={aoFechar}><Icone n="x" /></button>}
-        <b style={{ fontSize: 16 }}>Compartilhar</b>
+        <b style={{ fontSize: 16 }}>{pagina ? 'Seu card está pronto' : 'Compartilhar'}</b>
       </header>
       <div className="rn-pv">
         <span />
@@ -302,7 +308,7 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar, in
             </div>
           </div>
         )}
-        {!soTexto && (
+        {!soTexto && !pagina && (
           <div className="rn-sw">
             {TEMAS.map(([k, l]) => (
               <button type="button" key={k} className={tema === k ? 'on' : ''} aria-label={'Cor do card: ' + l}
@@ -313,25 +319,27 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar, in
       </div>
       {destino === 'stories' ? (
         <div className="rn-r"><Icone n="copy" s={18} /><span>O link vai copiado, é só colar na figurinha</span></div>
+      ) : pagina ? (
+        <div className="rn-r"><Icone n="copy" s={18} /><span>A legenda vai copiada, é só colar no post</span></div>
       ) : (
         <button type="button" className="rn-r" onClick={() => setEditando(true)}>
           <Icone n="edit" s={18} /><span>{leg.split('\n')[0]}</span><em>Editar</em>
         </button>
       )}
-      {nome && !soTexto && (
+      {nome && !soTexto && !pagina && (
         <button type="button" className="rn-r" role="switch" aria-checked={assinar} onClick={() => setAssinar(!assinar)}>
           <Icone n="user" s={18} /><span>{crm ? 'Assinar com nome e CRM' : 'Assinar com seu nome'}</span>
           <span className={'rd-sw' + (assinar ? ' on' : '')} />
         </button>
       )}
-      <div className="rn-ds">
+      {!pagina && <div className="rn-ds">
         {DESTINOS.map((x) => (
           <button type="button" key={x.k} className={destino === x.k ? 'on' : ''} aria-pressed={destino === x.k} onClick={() => setDestino(x.k)}>
             <i><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={x.traco ?? 1.8} strokeLinecap="round" strokeLinejoin="round"><path d={x.d} /></svg></i>
             {x.nome}
           </button>
         ))}
-      </div>
+      </div>}
       <div className="rn-acts" style={{ paddingTop: 6 }}>
         {soTexto ? (
           <a className="rn-b g" style={{ flex: 1, textDecoration: 'none' }} target="_blank" rel="noopener noreferrer"
@@ -355,6 +363,7 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar, in
           </button>
         )}
       </div>
+      {pagina && <p className="rd-dica">Toque para abrir o compartilhar do celular.</p>}
 
       {/* O molde em tamanho real, fora da tela: é dele que sai o PNG. */}
       <div className="rd-molde" aria-hidden="true">

@@ -110,10 +110,13 @@ it('a página no navegador abre com as escolhas feitas no app', async () => {
 
   render(<PaginaCompartilhar />);
 
-  expect(await screen.findByRole('button', { name: /^Feed$/ })).toHaveAttribute('aria-pressed', 'true');
+  // Um passo só: as escolhas vieram do app, sobra o card e o botão.
+  expect(await screen.findByText('Seu card está pronto')).toBeInTheDocument();
   expect(buscarCompartilhamento).toHaveBeenCalledWith('tok123');
   expect(screen.getAllByText('Dra. Teste').length).toBeGreaterThan(0);
   expect(screen.getAllByText('Infectologia').length).toBeGreaterThan(0);
-  expect(screen.getByRole('button', { name: 'Cor do card: Claro' })).toHaveAttribute('aria-pressed', 'true');
+  expect(document.querySelector('.rn-pvb .rn-claro')).not.toBeNull();
+  expect(screen.queryByRole('button', { name: /^Feed$/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Cor do card/ })).not.toBeInTheDocument();
   expect(await screen.findByRole('button', { name: 'Compartilhar no Feed' }, { timeout: 2000 })).toBeEnabled();
 });
