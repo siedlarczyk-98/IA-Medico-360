@@ -2,6 +2,7 @@
   {"model_id": "claude-haiku-4-5", "provider": "Anthropic", "provider_type": "anthropic", "display_name": "Claude Haiku 4.5", "input_per_million": "1.0000", "output_per_million": "5.0000", "status": true},
   {"model_id": "claude-sonnet-4-6", "provider": "Anthropic", "provider_type": "anthropic", "display_name": "Claude Sonnet 4", "input_per_million": "3.0000", "output_per_million": "15.0000", "status": true},
   {"model_id": "claude-sonnet-5", "provider": "Anthropic", "provider_type": "anthropic", "display_name": "Claude Sonnet 5", "input_per_million": "2.0000", "output_per_million": "10.0000", "status": true},
+  {"model_id": "claude-sonnet-5-5", "provider": "Anthropic", "provider_type": "anthropic", "display_name": "Claude Sonnet 5.5", "input_per_million": "2.0000", "output_per_million": "10.0000", "status": true},
   {"model_id": "gemini-2.5-flash", "provider": "Google", "provider_type": "google", "display_name": "Gemini 2.5 Flash", "input_per_million": "0.0750", "output_per_million": "0.3000", "status": true},
   {"model_id": "gemini-3-flash", "provider": "Google", "provider_type": "google", "display_name": "Gemini 3 Flash", "input_per_million": "0.5000", "output_per_million": "3.0000", "status": false},
   {"model_id": "gpt-4o", "provider": "OpenAI", "provider_type": "openai", "display_name": "GPT-4o", "input_per_million": "2.5000", "output_per_million": "10.0000", "status": true},

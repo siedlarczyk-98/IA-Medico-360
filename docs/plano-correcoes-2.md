@@ -989,6 +989,18 @@ conduta é desejada, muda o prompt (C36); se não, muda a rubrica.
   Rápido, Sonnet: **de 3/22 para 17/22, cortadas de 22 para 0**, 19,9 mil tokens
   de saída contra 44,1 mil do detalhado. Detalhado igual ao de antes (19/22, sem
   corte); injeção 0/10. O fallback de modelo segue sem o toggle (teto padrão).
+  **Sonnet 5.5 nos modos clínicos (2026-12-23).** Com o esforço explícito, o A/B
+  do C36 virou: nos 22 casos do Sonnet, o 5.5 fez **21/22 no rápido (duas
+  rodadas; o Sonnet 5 fez 17/22 nas duas) e 21/22 no detalhado (19/22)**, sem
+  corte nem erro grave, com 50 a 60% mais tokens de saída (mesmo preço por token;
+  ~US$ 0,005 a mais por resposta no rápido, ~US$ 0,012 no detalhado). Com o 5.5
+  já no `MODE_MODEL_MAP`: 21/22 nos dois esforços, injeção 0/10. Recusa
+  (`stop_reason: "refusal"`): o fallback do servidor da Anthropic só repete
+  `cyber` e `frontier_llm`, então a repetição é nossa: recusa antes de qualquer
+  texto vai para o Sonnet 5 (`FALLBACK_DE_RECUSA`); sem resposta ainda, ou recusa
+  no meio do texto, o médico lê `AVISO_RECUSA`, e a resposta não entra no cache.
+  Leitura de cache do 5.5 a 5% da entrada (`CACHE_LEITURA_FRACAO_POR_MODELO`).
+  Preço cadastrado em produção pelo seed antes do deploy.
 - **C39 — Anexos e contexto de pasta delimitados e rotulados como dado.**
   `context_budget._MARCADORES_DE_ANEXO` precisa aceitar o formato antigo e o
   novo: há mensagens antigas no banco.

@@ -15,7 +15,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models.models import ModelPricing
-from app.services.orquestrador_modes import FALLBACK_MODELS, MODE_MODEL_MAP
+from app.services.orquestrador_modes import FALLBACK_DE_RECUSA, FALLBACK_MODELS, MODE_MODEL_MAP
 from scripts import seed_models
 
 MODELO = {
@@ -28,6 +28,7 @@ MODELO = {
 def _usados_pelo_codigo() -> set[str]:
     usados = {m for m in MODE_MODEL_MAP.values() if m}
     usados |= {m for cadeia in FALLBACK_MODELS.values() for m in cadeia}
+    usados |= set(FALLBACK_DE_RECUSA.values())
     return usados - {"pharmadb"}
 
 

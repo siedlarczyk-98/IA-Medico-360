@@ -52,6 +52,9 @@ async def get_model_pricing(db: AsyncSession, model_id: str) -> Pricing | None:
 # cache dentro de `prompt_tokens`, com desconto: lá contamos tudo pelo preço
 # cheio, um pouco acima da fatura.
 CACHE_LEITURA_FRACAO = Decimal("0.1")
+# Exceções à fração de leitura: o Sonnet 5.5 cobra $0,10 por milhão sobre $2 de
+# entrada (5%).
+CACHE_LEITURA_FRACAO_POR_MODELO: dict[str, Decimal] = {"claude-sonnet-5-5": Decimal("0.05")}
 CACHE_ESCRITA_FRACAO = Decimal("1.25")
 
 _MILHAO = Decimal("1000000")
@@ -82,7 +85,8 @@ async def calculate_cost(
         return Decimal("0")
 
     entrada = Decimal(str(tokens_in or 0))
-    entrada += Decimal(str(cache_leitura or 0)) * CACHE_LEITURA_FRACAO
+    fracao_leitura = CACHE_LEITURA_FRACAO_POR_MODELO.get(model_id, CACHE_LEITURA_FRACAO)
+    entrada += Decimal(str(cache_leitura or 0)) * fracao_leitura
     entrada += Decimal(str(cache_escrita or 0)) * CACHE_ESCRITA_FRACAO
     cost_in = entrada * pricing.input_per_million / _MILHAO
     cost_out = Decimal(str(tokens_out or 0)) * pricing.output_per_million / _MILHAO

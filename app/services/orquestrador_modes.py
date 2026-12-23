@@ -83,9 +83,12 @@ PHARMA_CHECK_MIN_CONFIDENCE = 0.90
 # modelo não se aplica a eles.
 MODE_MODEL_MAP: dict[str, str | None] = {
     OrquestradorMode.QUICK_SEARCH: "sonar-pro",
-    OrquestradorMode.CLINICAL_REASONING: "claude-sonnet-5",
+    # Sonnet 5.5 desde 2026-12-23: com o esforço explícito (C38) ganhou do
+    # Sonnet 5 na avaliação clínica, 21/22 contra 17/22 no rápido (duas rodadas)
+    # e 21/22 contra 19/22 no detalhado. Recusa: ver `FALLBACK_DE_RECUSA`.
+    OrquestradorMode.CLINICAL_REASONING: "claude-sonnet-5-5",
     OrquestradorMode.PRODUCTIVITY: "gpt-5.4-nano",
-    OrquestradorMode.EXAM_REVIEW: "claude-sonnet-5",
+    OrquestradorMode.EXAM_REVIEW: "claude-sonnet-5-5",
     # `sabia-4-thinking`: a ferramenta Data Ocean só existe nos modelos
     # `sabia-4*` (a API devolve 400 nos demais), e a variante `thinking` é a
     # que raciocina sobre quais bases cruzar.
@@ -184,6 +187,19 @@ FALLBACK_MODELS: dict[str, list[str]] = {
     # exame feita sem o exame.
     OrquestradorMode.EXAM_REVIEW: ["gpt-4o", "gemini-2.5-flash"],
 }
+
+# Recusa (`stop_reason: "refusal"`, HTTP 200). O Sonnet 5.5 recusa em mais
+# categorias que o Sonnet 5, e `general_harms` pega pergunta benigna às vezes. O
+# fallback do servidor da Anthropic só repete `cyber` e `frontier_llm`, que não
+# são as de uma pergunta clínica, então a repetição é nossa: recusa ANTES de
+# qualquer texto vai para o modelo daqui. Recusa no meio do texto não repete (o
+# começo já foi para a tela); nos dois casos sem resposta, o médico lê o aviso.
+FALLBACK_DE_RECUSA: dict[str, str] = {"claude-sonnet-5-5": "claude-sonnet-5"}
+
+AVISO_RECUSA = (
+    "\n\n> ⚠️ O modelo de IA interrompeu esta resposta pelo filtro de segurança "
+    "dele. Se for uma dúvida clínica, reformule com o contexto do caso."
+)
 
 # Modos que um anexo promove a EXAM_REVIEW. `QUICK_SEARCH` está aqui porque é
 # o que a triagem devolve para "e esse aqui?" — texto curto que só faz sentido
