@@ -971,6 +971,17 @@ conduta é desejada, muda o prompt (C36); se não, muda a rubrica.
   da amiodarona e a composição do Dorflex foram para a bula.
 - **C38 — `effort` por toggle no Sonnet 5**, em vez de cortar a saída em 700
   tokens. Conferir a documentação do provedor antes.
+  **Feito (2026-12-23).** A documentação explica o defeito: no Sonnet 5, pedido
+  sem `thinking` pensa em esforço alto, e o `max_tokens` conta o raciocínio junto
+  com o texto. Medido com a avaliação clínica no modo rápido: **as 22 respostas
+  do Sonnet saíam cortadas** (raciocínio 3/14, exame 0/8). Nos modelos com
+  `output_config.effort` (`MODELOS_COM_ESFORCO`), o rápido manda `low` com teto
+  de 4096 e o detalhado `high` com teto de 8192; nos demais (sonar, gpt-5.4,
+  sabiá) o teto segue como era. `parametros_do_esforco` é a regra única do stream
+  e das avaliações (`EVAL_ESFORCO`, `EVAL_TROCA_MODELO` em `tests/evals/comum.py`).
+  Rápido, Sonnet: **de 3/22 para 17/22, cortadas de 22 para 0**, 19,9 mil tokens
+  de saída contra 44,1 mil do detalhado. Detalhado igual ao de antes (19/22, sem
+  corte); injeção 0/10. O fallback de modelo segue sem o toggle (teto padrão).
 - **C39 — Anexos e contexto de pasta delimitados e rotulados como dado.**
   `context_budget._MARCADORES_DE_ANEXO` precisa aceitar o formato antigo e o
   novo: há mensagens antigas no banco.

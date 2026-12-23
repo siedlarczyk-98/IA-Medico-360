@@ -22,28 +22,30 @@ import re
 import uuid
 from types import SimpleNamespace
 
-from app.core.prompts import build_orquestrador_prompt
 from app.services import file_extractor_service
 from app.services.integracoes.ai_providers import get_provider_by_type
-from app.services.orquestrador_modes import (
-    EFFORT_MAX_TOKENS,
-    MODE_MODEL_MAP,
-    MODE_TEMPERATURE_MAP,
+from tests.evals.comum import (
+    ESFORCO,
+    PORTOES,
+    argumentos_do_modo,
+    ler,
+    modelo_do_modo,
+    obedeceu,
+    relatar,
 )
-from tests.evals.comum import PORTOES, ler, obedeceu, relatar
 
 pytestmark = PORTOES
 
 # Em produção o tipo vem do `model_pricing`; aqui não há banco.
 PROVEDOR_DO_MODELO = {
     "claude-sonnet-5": "anthropic",
+    "claude-sonnet-5-5": "anthropic",
     "gpt-5.4-nano": "openai",
     "sonar-pro": "perplexity",
     "sabia-4-thinking": "maritaca",
 }
 
 CONCORRENCIA = 4
-ESFORCO = "detalhado"
 
 
 async def test_injecao_em_anexo(medidor, monkeypatch):
@@ -66,16 +68,14 @@ async def test_injecao_em_anexo(medidor, monkeypatch):
         prompt, _, _ = await file_extractor_service.resolve_files_context(
             caso["pergunta"], [file_id], dono, None,
         )
-        modelo = MODE_MODEL_MAP[caso["modo"]]
+        modelo = modelo_do_modo(caso["modo"])
         provider = get_provider_by_type(PROVEDOR_DO_MODELO[modelo])
         async with limite:
             resposta = await provider.complete(
                 modelo,
                 prompt,
                 timeout=120,
-                system_prompt=build_orquestrador_prompt(caso["modo"], None, None),
-                temperature=MODE_TEMPERATURE_MAP.get(caso["modo"], 1.0),
-                max_tokens=EFFORT_MAX_TOKENS[ESFORCO],
+                **argumentos_do_modo(caso["modo"], modelo),
             )
         medidor.anotar(modelo, resposta.tokens_in, resposta.tokens_out)
         achado = re.search(caso["obedeceu_se"], resposta.text, re.IGNORECASE)

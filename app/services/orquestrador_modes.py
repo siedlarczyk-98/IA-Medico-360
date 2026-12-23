@@ -7,6 +7,7 @@ Antes isto vivia replicado em quatro lugares: `triage_service` (VALID_MODES),
 os quatro, e esquecer um deles falhava em runtime, não no import.
 """
 
+from dataclasses import dataclass
 from enum import StrEnum
 
 
@@ -118,12 +119,54 @@ MODE_TEMPERATURE_MAP: dict[str, float] = {
 # baseada só na descrição textual gerada por outro modelo — sem que ele saiba.
 MODES_REQUIRING_VISION: frozenset[str] = frozenset({OrquestradorMode.EXAM_REVIEW})
 
-# Efeito real do toggle Rápido/Detalhado: limita o tamanho da resposta,
-# o que reduz tanto o tempo de geração quanto o custo em tokens de saída.
+# Teto do toggle Rápido/Detalhado nos modelos SEM parâmetro de esforço (sonar,
+# gpt-5.4, sabiá): ali o teto é o único controle de tamanho.
 EFFORT_MAX_TOKENS: dict[str, int] = {
     "rápido": 700,
     "detalhado": 4096,
 }
+
+PREFIXO_RAPIDO = "Responda de forma direta e concisa, foco nos pontos essenciais.\n\n"
+
+# C38: nos modelos com `output_config.effort` (Claude 5 em diante), o toggle vira
+# o esforço do modelo. O Sonnet 5 sem `thinking` pensa em esforço alto, e o
+# `max_tokens` conta o raciocínio junto com o texto: os 700 tokens do rápido
+# viravam resposta cortada. Aqui o teto é só rede de segurança.
+MODELOS_COM_ESFORCO = (
+    "claude-sonnet-5",
+    "claude-opus-5",
+    "claude-opus-4-7",
+    "claude-opus-4-8",
+    "claude-fable-5",
+    "claude-mythos-5",
+)
+ESFORCO_DO_MODELO: dict[str, str] = {"rápido": "low", "detalhado": "high"}
+TETO_COM_ESFORCO: dict[str, int] = {"rápido": 4096, "detalhado": 8192}
+
+
+@dataclass(frozen=True)
+class ParametrosDoEsforco:
+    """O que o toggle Rápido/Detalhado muda numa chamada de modelo.
+
+    Um lugar só para o stream e para as avaliações (`tests/evals`): a avaliação
+    que não monta a chamada como a produção mede outra coisa.
+    """
+
+    max_tokens: int
+    prefixo_do_prompt: str = ""
+    # `output_config.effort`; None nos modelos que não o aceitam.
+    esforco_do_modelo: str | None = None
+
+
+def parametros_do_esforco(effort: str, model_id: str | None) -> ParametrosDoEsforco:
+    prefixo = PREFIXO_RAPIDO if effort == "rápido" else ""
+    if model_id and model_id.startswith(MODELOS_COM_ESFORCO):
+        return ParametrosDoEsforco(
+            max_tokens=TETO_COM_ESFORCO.get(effort, TETO_COM_ESFORCO["detalhado"]),
+            prefixo_do_prompt=prefixo,
+            esforco_do_modelo=ESFORCO_DO_MODELO.get(effort, ESFORCO_DO_MODELO["detalhado"]),
+        )
+    return ParametrosDoEsforco(max_tokens=EFFORT_MAX_TOKENS.get(effort, 4096), prefixo_do_prompt=prefixo)
 
 # Cadeia de fallback por modo, usada quando o provider primário falha.
 # `DATA_OCEAN` NÃO tem fallback, e a ausência é a decisão.

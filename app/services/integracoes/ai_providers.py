@@ -172,11 +172,11 @@ class BaseProvider(ABC):
     """Interface base para todos os providers de IA."""
 
     @abstractmethod
-    async def complete(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> ProviderResponse:
+    async def complete(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None, esforco: str | None = None) -> ProviderResponse:
         ...
 
     @abstractmethod
-    async def stream(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> AsyncIterator[StreamToken]:
+    async def stream(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None, esforco: str | None = None) -> AsyncIterator[StreamToken]:
         ...
 
 
@@ -286,7 +286,7 @@ class AnthropicProvider(BaseProvider):
             {"type": "text", "text": prompt},
         ]
 
-    async def complete(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> ProviderResponse:
+    async def complete(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None, esforco: str | None = None) -> ProviderResponse:
         sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         client = get_client()
         payload: dict = {
@@ -299,6 +299,8 @@ class AnthropicProvider(BaseProvider):
                 {"role": "user", "content": self._build_user_content(prompt, image_content)},
             ],
         }
+        if esforco:
+            payload["output_config"] = {"effort": esforco}
         if web_search:
             payload["tools"] = self._web_search_tool()
         headers = {
@@ -346,7 +348,7 @@ class AnthropicProvider(BaseProvider):
             _set_llm_output(span, result.text, result.tokens_in, result.tokens_out)
             return result
 
-    async def stream(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> AsyncIterator[StreamToken]:
+    async def stream(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None, esforco: str | None = None) -> AsyncIterator[StreamToken]:
         sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         client = get_stream_client()
         tokens_in: int | None = None
@@ -362,6 +364,8 @@ class AnthropicProvider(BaseProvider):
                 {"role": "user", "content": self._build_user_content(prompt, image_content)},
             ],
         }
+        if esforco:
+            payload["output_config"] = {"effort": esforco}
         if web_search:
             payload["tools"] = self._web_search_tool()
         stream_headers = {
@@ -478,7 +482,7 @@ class OpenAIProvider(BaseProvider):
             ],
         }]
 
-    async def complete(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> ProviderResponse:
+    async def complete(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None, esforco: str | None = None) -> ProviderResponse:
         sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         client = get_client()
         async with async_llm_span("openai", model_id, prompt) as span:
@@ -571,7 +575,7 @@ class OpenAIProvider(BaseProvider):
             _set_llm_output(span, result.text, result.tokens_in, result.tokens_out)
             return result
 
-    async def stream(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> AsyncIterator[StreamToken]:
+    async def stream(self, model_id: str, prompt: str, timeout: int = 30, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None, esforco: str | None = None) -> AsyncIterator[StreamToken]:
         sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         client = get_stream_client()
         span = start_llm_span("openai", model_id, prompt)
@@ -732,7 +736,7 @@ class GeminiProvider(BaseProvider):
             for m in history
         ]
 
-    async def complete(self, model_id: str, prompt: str, timeout: int = 15, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> ProviderResponse:
+    async def complete(self, model_id: str, prompt: str, timeout: int = 15, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None, esforco: str | None = None) -> ProviderResponse:
         sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}"
@@ -784,7 +788,7 @@ class GeminiProvider(BaseProvider):
             _set_llm_output(span, result.text, result.tokens_in, result.tokens_out)
             return result
 
-    async def stream(self, model_id: str, prompt: str, timeout: int = 15, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> AsyncIterator[StreamToken]:
+    async def stream(self, model_id: str, prompt: str, timeout: int = 15, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None, esforco: str | None = None) -> AsyncIterator[StreamToken]:
         sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}"
@@ -890,7 +894,7 @@ class PerplexityProvider(BaseProvider):
         # imagem vai junto: delimitada como dado, igual ao anexo (C39).
         return "\n\n".join([AVISO_ANEXOS, *descricoes, "---", prompt])
 
-    async def complete(self, model_id: str, prompt: str, timeout: int = 45, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> ProviderResponse:
+    async def complete(self, model_id: str, prompt: str, timeout: int = 45, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None, esforco: str | None = None) -> ProviderResponse:
         prompt = self._apply_image_fallback(prompt, image_content)
         sys_prompt = _exigir_prompt_de_sistema(system_prompt)
         client = get_client()
@@ -936,7 +940,7 @@ class PerplexityProvider(BaseProvider):
             _set_llm_output(span, result.text, result.tokens_in, result.tokens_out)
             return result
 
-    async def stream(self, model_id: str, prompt: str, timeout: int = 45, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> AsyncIterator[StreamToken]:
+    async def stream(self, model_id: str, prompt: str, timeout: int = 45, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None, esforco: str | None = None) -> AsyncIterator[StreamToken]:
         """Streaming REAL, com `usage` pedido explicitamente.
 
         Antes isto chamava `complete()` e fatiava o texto em pedaços de 20
@@ -1116,6 +1120,7 @@ class MaritacaProvider(BaseProvider):
         max_tokens: int = 4096,
         history: list[dict] | None = None,
         data_ocean: bool = True,
+        esforco: str | None = None,
     ) -> ProviderResponse:
         if data_ocean and model_id not in self.MODELOS_COM_FERRAMENTAS:
             raise ValueError(
@@ -1183,6 +1188,7 @@ class MaritacaProvider(BaseProvider):
         image_content: dict | None = None,
         max_tokens: int = 4096,
         history: list[dict] | None = None,
+        esforco: str | None = None,
     ) -> AsyncIterator[StreamToken]:
         """Streaming SIMULADO: chama `complete()` e fatia o texto.
 
@@ -1287,10 +1293,10 @@ class DlpEnforcingProvider(BaseProvider):
             for m in history
         ]
 
-    async def complete(self, model_id: str, prompt: str, timeout: int | None = None, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> ProviderResponse:
+    async def complete(self, model_id: str, prompt: str, timeout: int | None = None, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None, esforco: str | None = None) -> ProviderResponse:
         safe_prompt = (await sanitize_prompt_async(prompt)).sanitized_text
         safe_history = await self._sanitize_history(history)
-        return await self._inner.complete(model_id, safe_prompt, **self._timeout(timeout), system_prompt=system_prompt, temperature=temperature, web_search=web_search, image_content=image_content, max_tokens=max_tokens, history=safe_history)
+        return await self._inner.complete(model_id, safe_prompt, **self._timeout(timeout), system_prompt=system_prompt, temperature=temperature, web_search=web_search, image_content=image_content, max_tokens=max_tokens, history=safe_history, esforco=esforco)
 
     @staticmethod
     def _timeout(timeout: int | None) -> dict:
@@ -1314,10 +1320,10 @@ class DlpEnforcingProvider(BaseProvider):
         """
         return {} if timeout is None else {"timeout": timeout}
 
-    async def stream(self, model_id: str, prompt: str, timeout: int | None = None, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> AsyncIterator[StreamToken]:
+    async def stream(self, model_id: str, prompt: str, timeout: int | None = None, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None, esforco: str | None = None) -> AsyncIterator[StreamToken]:
         safe_prompt = (await sanitize_prompt_async(prompt)).sanitized_text
         safe_history = await self._sanitize_history(history)
-        async for token in self._inner.stream(model_id, safe_prompt, **self._timeout(timeout), system_prompt=system_prompt, temperature=temperature, web_search=web_search, image_content=image_content, max_tokens=max_tokens, history=safe_history):
+        async for token in self._inner.stream(model_id, safe_prompt, **self._timeout(timeout), system_prompt=system_prompt, temperature=temperature, web_search=web_search, image_content=image_content, max_tokens=max_tokens, history=safe_history, esforco=esforco):
             yield token
 
 

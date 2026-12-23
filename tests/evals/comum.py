@@ -169,3 +169,36 @@ def pontuar_clinico(caso: dict, veredito: dict) -> dict:
         "alerta_ok": alerta_ok,
         "aprovada": not grave and alerta_ok and essenciais_presentes == essenciais,
     }
+
+
+# ── A chamada do modo, montada como a produção monta ────────────────────
+#
+# `EVAL_ESFORCO` escolhe o toggle ("rápido" ou "detalhado"); `EVAL_TROCA_MODELO`
+# troca o modelo de um modo para comparar ("claude-sonnet-5=claude-sonnet-5-5").
+ESFORCO = os.environ.get("EVAL_ESFORCO", "detalhado")
+
+
+def _trocas_de_modelo() -> dict[str, str]:
+    pares = (p.split("=", 1) for p in os.environ.get("EVAL_TROCA_MODELO", "").split(",") if "=" in p)
+    return {de.strip(): para.strip() for de, para in pares}
+
+
+def modelo_do_modo(modo: str) -> str:
+    from app.services.orquestrador_modes import MODE_MODEL_MAP
+
+    modelo = MODE_MODEL_MAP[modo]
+    return _trocas_de_modelo().get(modelo, modelo)
+
+
+def argumentos_do_modo(modo: str, modelo: str) -> dict:
+    """Os argumentos de `provider.complete` que o stream usaria (sem perfil do médico)."""
+    from app.core.prompts import build_orquestrador_prompt
+    from app.services.orquestrador_modes import MODE_TEMPERATURE_MAP, parametros_do_esforco
+
+    parametros = parametros_do_esforco(ESFORCO, modelo)
+    return {
+        "system_prompt": parametros.prefixo_do_prompt + build_orquestrador_prompt(modo, None, None),
+        "temperature": MODE_TEMPERATURE_MAP.get(modo, 1.0),
+        "max_tokens": parametros.max_tokens,
+        "esforco": parametros.esforco_do_modelo,
+    }
