@@ -6,7 +6,7 @@
  */
 import { useEffect } from 'react';
 import { Route, Routes, useNavigate, useParams } from 'react-router-dom';
-import HighlightsMagazine from './components/HighlightsMagazine';
+import Radar from './radar/Radar';
 import { TemasPage } from './pages/TemasPage';
 
 export function Conteudo({
@@ -46,7 +46,7 @@ export function Conteudo({
 function Rotas({ aoEditarTemas }: { aoEditarTemas: () => void }) {
   const navegar = useNavigate();
   const feed = (artigo: number | null) => (
-    <HighlightsMagazine
+    <Radar
       aoEditarTemas={aoEditarTemas}
       artigoInicial={artigo}
       // `replace` para o "voltar" do navegador sair do app em vez de reabrir o

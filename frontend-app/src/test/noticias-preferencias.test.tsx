@@ -22,7 +22,7 @@ vi.mock('../../../noticias-app/src/pages/TemasPage', () => ({
     </div>
   ),
 }));
-vi.mock('../../../noticias-app/src/components/HighlightsMagazine', () => ({
+vi.mock('../../../noticias-app/src/radar/Radar', () => ({
   default: () => <p>Feed de destaques</p>,
 }));
 

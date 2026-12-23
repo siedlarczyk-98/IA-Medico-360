@@ -21,6 +21,9 @@ const BACKEND_TO_CHIP: Record<string, string> = {
   PRODUCTIVITY:      'produtividade',
   EXAM_REVIEW:       'exames',
   DATA_OCEAN:        'dados',
+  // Conversa sobre um estudo do Radar 360. Não é escolhível no app: chega pelo
+  // botão Kortex do Radar, mas a conversa aparece no histórico daqui.
+  NOTICIA:           'estudo',
 };
 
 // Identidade da mensagem em streaming. Contador de módulo, e não crypto.randomUUID(),

@@ -2712,7 +2712,7 @@
           "Orquestrador Multi-Agente"
         ],
         "summary": "Orquestrador Stream",
-        "description": "Orquestrador Multi-Agente com streaming SSE (Server-Sent Events).\nRetorna tokens em tempo real conforme o modelo gera a resposta.\n\nEventos SSE:\n- start      → modo e confiança da triagem\n- cache_hit  → resposta completa cacheada (encerra stream)\n- token      → fragmento de texto do modelo\n- text_done  → texto completo; o cliente já pode liberar a digitação\n- done       → metadados finais (PubMed, custo, specialty, etc.)\n- error      → erro fatal\n\nModos (triagem automática, ou o escolhido pelo médico):\n- QUICK_SEARCH → Perplexity (respostas rápidas com fontes)\n- CLINICAL_REASONING → Claude Sonnet (raciocínio clínico avançado)\n- PHARMA_CHECK → PharmaDB (interações medicamentosas entre 2+ fármacos)\n- PHARMA_BULA → PharmaDB (bula completa de um medicamento)\n- PHARMA_RECEITA → PharmaDB (receituário e dispensação — Portaria 344)\n- PHARMA_GENERICO → PharmaDB (genéricos e similares intercambiáveis)\n- PRODUCTIVITY → GPT-5.4 Nano (tarefas não clínicas)\n- DATA_OCEAN → Sabiá 4 Thinking (bases públicas brasileiras). Só por escolha\n  explícita do médico; o fluxo agêntico roda inteiro na Maritaca antes do texto.\n\nOs modos de farmácia são atendidos por `orquestrador_pharma`: a base responde\nde uma vez, então o texto chega num único evento `token`. É o único caminho\ndo orquestrador desde que o `/query` foi aposentado (C32).",
+        "description": "Orquestrador Multi-Agente com streaming SSE (Server-Sent Events).\nRetorna tokens em tempo real conforme o modelo gera a resposta.\n\nEventos SSE:\n- start      → modo e confiança da triagem\n- cache_hit  → resposta completa cacheada (encerra stream)\n- token      → fragmento de texto do modelo\n- text_done  → texto completo; o cliente já pode liberar a digitação\n- done       → metadados finais (PubMed, custo, specialty, etc.)\n- error      → erro fatal\n\nModos (triagem automática, ou o escolhido pelo médico):\n- QUICK_SEARCH → Perplexity (respostas rápidas com fontes)\n- CLINICAL_REASONING → Claude Sonnet (raciocínio clínico avançado)\n- PHARMA_CHECK → PharmaDB (interações medicamentosas entre 2+ fármacos)\n- PHARMA_BULA → PharmaDB (bula completa de um medicamento)\n- PHARMA_RECEITA → PharmaDB (receituário e dispensação — Portaria 344)\n- PHARMA_GENERICO → PharmaDB (genéricos e similares intercambiáveis)\n- PRODUCTIVITY → GPT-5.4 Nano (tarefas não clínicas)\n- NOTICIA → Claude Sonnet (conversa sobre um estudo do Radar 360). Só com\n  `noticia_id`; o estudo entra no contexto de cada mensagem.\n- DATA_OCEAN → Sabiá 4 Thinking (bases públicas brasileiras). Só por escolha\n  explícita do médico; o fluxo agêntico roda inteiro na Maritaca antes do texto.\n\nOs modos de farmácia são atendidos por `orquestrador_pharma`: a base responde\nde uma vez, então o texto chega num único evento `token`. É o único caminho\ndo orquestrador desde que o `/query` foi aposentado (C32).",
         "operationId": "orquestrador_stream_api_v1_orquestrador_stream_post",
         "requestBody": {
           "content": {
@@ -3055,6 +3055,17 @@
               }
             ],
             "title": "Visible At"
+          },
+          "card": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card"
           }
         },
         "type": "object",
@@ -4550,6 +4561,17 @@
             "type": "number",
             "title": "Score",
             "default": 0.0
+          },
+          "card": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card"
           }
         },
         "type": "object",
@@ -5078,7 +5100,19 @@
               }
             ],
             "title": "Mode",
-            "description": "Modo explícito (QUICK_SEARCH, CLINICAL_REASONING, PHARMA_CHECK, PHARMA_BULA, PHARMA_RECEITA, PHARMA_GENERICO, PRODUCTIVITY, EXAM_REVIEW, DATA_OCEAN). Se informado, pula a triagem automática. DATA_OCEAN só chega por aqui: a triagem nunca o escolhe."
+            "description": "Modo explícito (QUICK_SEARCH, CLINICAL_REASONING, PHARMA_CHECK, PHARMA_BULA, PHARMA_RECEITA, PHARMA_GENERICO, PRODUCTIVITY, EXAM_REVIEW, DATA_OCEAN, NOTICIA). Se informado, pula a triagem automática. DATA_OCEAN e NOTICIA só chegam por aqui: a triagem nunca os escolhe. NOTICIA exige `noticia_id`."
+          },
+          "noticia_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noticia Id",
+            "description": "Conversa sobre um estudo do Radar 360 (botão Kortex da notícia). Força o modo NOTICIA e põe o abstract e o texto do Radar no contexto do modelo. Mande em TODA mensagem da conversa: o histórico guarda só as perguntas e as respostas."
           },
           "folder_id": {
             "anyOf": [

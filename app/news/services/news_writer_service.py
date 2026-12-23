@@ -40,7 +40,7 @@ from app.core.config import get_settings
 from app.models.models import utcnow
 from app.models.news import Article, ArticleStatus
 from app.news.journals import JOURNALS_BY_SLUG
-from app.news.services import news_revisor_service
+from app.news.services import news_card, news_revisor_service
 from app.news.services.news_llm import chamar_ferramenta, numeros_sem_suporte
 from app.services import custo_ia
 from app.services.html_seguro import sanitizar_html_de_post
@@ -97,6 +97,8 @@ O campo body_html deve ser HTML simples e válido: parágrafos em <p>, pode usar
 conteúdo interno do post.
 """
 
+SYSTEM_PROMPT += "\n" + news_card.REGRAS
+
 TOOL_SCHEMA = {
     "name": "submit_post",
     "description": "Envia o título e o corpo HTML do post reescrito.",
@@ -105,8 +107,9 @@ TOOL_SCHEMA = {
         "properties": {
             "title": {"type": "string", "description": "Título do post em português"},
             "body_html": {"type": "string", "description": "Corpo do post em HTML simples"},
+            "card": news_card.SCHEMA,
         },
-        "required": ["title", "body_html"],
+        "required": ["title", "body_html", "card"],
     },
 }
 
@@ -171,9 +174,12 @@ async def redigir(
     anterior: tuple[str, str] | None = None,
     parecer: str | None = None,
     timeout: int = 120,
-) -> tuple[str, str, dict]:
+) -> tuple[str, str, dict | None, dict]:
     """
-    Chama o Claude para reescrever um artigo. Retorna (título, corpo_html, uso).
+    Chama o Claude para reescrever um artigo. Retorna (título, corpo_html, card, uso).
+
+    `card` são os campos do card do Radar 360, já conferidos por `news_card.montar`
+    (None se faltarem os textos básicos).
 
     O corpo volta SEM a citação da fonte: ela é anexada no lote, depois da
     revisão, para o revisor ler só o que o modelo escreveu.
@@ -217,13 +223,57 @@ async def redigir(
             article.id, ", ".join(sem_suporte),
         )
 
-    return titulo, corpo, uso
+    card, avisos = news_card.montar(entrada.get("card"), article.original_abstract or "")
+    if avisos:
+        logger.warning("Card do artigo id=%s: %s", article.id, "; ".join(avisos))
+
+    return titulo, corpo, card, uso
+
+
+CARD_TOOL = {
+    "name": "submit_card",
+    "description": "Envia os campos do card de um post já publicado.",
+    "input_schema": news_card.SCHEMA,
+}
+
+
+async def gerar_card(article: Article, journal: str, timeout: int = 120) -> tuple[dict | None, dict]:
+    """O card de um post JÁ publicado, a partir do abstract e do texto do post.
+
+    É o preenchimento do acervo: os posts anteriores ao card não o têm. O card
+    sai coerente com o post que o médico já leu. Devolve (card, uso); quem chama
+    passa o card pelo revisor antes de gravar.
+    """
+    corpo = (article.rewritten_body or "").rsplit("<p><em>Fonte:", 1)[0]
+    prompt = (
+        _prompt_usuario(article, journal).rsplit("Gere o título e o corpo do post", 1)[0]
+        + f"""<post_publicado>
+Título: {article.rewritten_title}
+{corpo}
+</post_publicado>
+
+Este post já foi publicado. Gere SÓ o card dele, com a ferramenta `submit_card`, coerente com \
+o post e seguindo as regras do card.
+"""
+    )
+    entrada, uso = await chamar_ferramenta(
+        modelo=get_settings().news_writer_model,
+        system=SYSTEM_PROMPT,
+        ferramenta=CARD_TOOL,
+        prompt=prompt,
+        max_tokens=2000,
+        timeout=timeout,
+    )
+    card, avisos = news_card.montar(entrada, article.original_abstract or "")
+    if avisos:
+        logger.warning("Card do artigo id=%s: %s", article.id, "; ".join(avisos))
+    return card, uso
 
 
 async def _redigir_e_revisar(db: AsyncSession, article: Article, journal: str):
     """Escreve, revisa e, se reprovado, reescreve com o parecer (até
-    MAX_REESCRITAS vezes). Devolve (título, corpo, parecer, custo) da última
-    versão, aprovada ou não. Cada chamada ao modelo tem o custo registrado."""
+    MAX_REESCRITAS vezes). Devolve (título, corpo, card, parecer, custo) da última
+    versão, aprovada ou não, e o card. Cada chamada ao modelo tem o custo registrado."""
     modelo = get_settings().news_writer_model
     custo = Decimal("0")
 
@@ -238,9 +288,9 @@ async def _redigir_e_revisar(db: AsyncSession, article: Article, journal: str):
             tokens_in=uso.get("input_tokens"), tokens_out=uso.get("output_tokens"),
         )
 
-    titulo, corpo, uso = await redigir(article, journal)
+    titulo, corpo, card, uso = await redigir(article, journal)
     await registrar(custo_ia.REDATOR_NOTICIAS, uso)
-    parecer, uso = await news_revisor_service.revisar(article, titulo, corpo)
+    parecer, uso = await news_revisor_service.revisar(article, titulo, corpo, card)
     await registrar(custo_ia.REVISOR_NOTICIAS, uso)
 
     for tentativa in range(1, MAX_REESCRITAS + 1):
@@ -250,14 +300,14 @@ async def _redigir_e_revisar(db: AsyncSession, article: Article, journal: str):
             "Artigo id=%s reprovado na revisão (%d bloqueante(s)); reescrevendo (%d/%d)",
             article.id, len(parecer.bloqueantes), tentativa, MAX_REESCRITAS,
         )
-        titulo, corpo, uso = await redigir(
+        titulo, corpo, card, uso = await redigir(
             article, journal, anterior=(titulo, corpo), parecer=parecer.para_redator()
         )
         await registrar(custo_ia.REDATOR_NOTICIAS, uso)
-        parecer, uso = await news_revisor_service.revisar(article, titulo, corpo)
+        parecer, uso = await news_revisor_service.revisar(article, titulo, corpo, card)
         await registrar(custo_ia.REVISOR_NOTICIAS, uso)
 
-    return titulo, corpo, parecer, custo
+    return titulo, corpo, card, parecer, custo
 
 
 async def redigir_lote(db: AsyncSession, tamanho_lote: int = 10) -> dict:
@@ -321,11 +371,12 @@ async def redigir_lote(db: AsyncSession, tamanho_lote: int = 10) -> dict:
         journal = config.display_name if config else article.journal_slug
 
         try:
-            titulo, corpo, parecer, custo = await _redigir_e_revisar(db, article, journal)
+            titulo, corpo, card, parecer, custo = await _redigir_e_revisar(db, article, journal)
             custo_do_lote += custo
 
             article.rewritten_title = titulo
             article.rewritten_body = f"{corpo}\n{_citacao_html(article, journal)}"
+            article.card = card
             if parecer.aprovado:
                 # Publicar é marcar visibilidade. Não há mais chamada externa a um
                 # CMS: o texto já está aqui, e o feed personalizado precisa servi-lo

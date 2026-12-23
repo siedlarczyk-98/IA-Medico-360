@@ -12,13 +12,12 @@ const buscarArtigo = vi.fn();
 vi.mock('../../../noticias-app/src/api/news', () => ({
   buscarFeed: (...a: unknown[]) => buscarFeed(...a),
   buscarArtigo: (...a: unknown[]) => buscarArtigo(...a),
-  naoInteressa: vi.fn(),
 }));
 vi.mock('../../../noticias-app/src/hooks/useFavorites', () => ({
   useFavorites: () => ({ favoriteIds: new Set(), toggleFavorite: vi.fn(), canFavorite: false }),
 }));
 
-const { default: HighlightsMagazine } = await import('../../../noticias-app/src/components/HighlightsMagazine');
+const { default: Radar } = await import('../../../noticias-app/src/radar/Radar');
 
 const destaqueDoFeed = {
   id: 1,
@@ -39,7 +38,7 @@ beforeEach(() => {
   buscarArtigo.mockReset();
 });
 
-it('artigo fora do feed é buscado pelo id e abre no modal', async () => {
+it('artigo fora do feed é buscado pelo id e abre na leitura', async () => {
   buscarArtigo.mockResolvedValue({
     id: 999,
     journal_slug: 'lancet',
@@ -52,7 +51,7 @@ it('artigo fora do feed é buscado pelo id e abre no modal', async () => {
     visible_at: '2026-11-02T10:00:00Z',
   });
 
-  render(<HighlightsMagazine aoEditarTemas={() => {}} artigoInicial={999} />);
+  render(<Radar aoEditarTemas={() => {}} artigoInicial={999} />);
 
   expect(await screen.findByRole('heading', { name: 'Destaque de um digest antigo' })).toBeInTheDocument();
   expect(buscarArtigo).toHaveBeenCalledWith(999);
@@ -61,7 +60,7 @@ it('artigo fora do feed é buscado pelo id e abre no modal', async () => {
 it('artigo que não existe mostra "não encontrado" em vez do feed calado', async () => {
   buscarArtigo.mockRejectedValue(new Error('Erro 404'));
 
-  render(<HighlightsMagazine aoEditarTemas={() => {}} artigoInicial={424242} />);
+  render(<Radar aoEditarTemas={() => {}} artigoInicial={424242} />);
 
   expect(await screen.findByText('Destaque não encontrado')).toBeInTheDocument();
 });
@@ -69,16 +68,16 @@ it('artigo que não existe mostra "não encontrado" em vez do feed calado', asyn
 it('artigo que já está no feed não gera busca extra', async () => {
   buscarArtigo.mockResolvedValue({ ...destaqueDoFeed, rewritten_body: '<p>x</p>', doi: null, authors: null });
 
-  render(<HighlightsMagazine aoEditarTemas={() => {}} artigoInicial={1} />);
+  render(<Radar aoEditarTemas={() => {}} artigoInicial={1} />);
 
-  // O título também está no card de capa; o botão "Fechar" é só do modal.
-  expect(await screen.findByLabelText('Fechar')).toBeInTheDocument();
+  // Sem card, a leitura mostra o corpo direto; "Voltar" é só da leitura.
+  expect(await screen.findByLabelText('Voltar')).toBeInTheDocument();
   expect(await screen.findByText('x')).toBeInTheDocument();
-  // A única busca é a do corpo, feita pelo modal ao abrir.
+  // A única busca é a do corpo, feita pela leitura ao abrir.
   expect(buscarArtigo).toHaveBeenCalledTimes(1);
 });
 
-it('o modal mostra autores e DOI do artigo original (C17)', async () => {
+it('a leitura mostra autores e o link do DOI do artigo original (C17)', async () => {
   buscarArtigo.mockResolvedValue({
     ...destaqueDoFeed,
     rewritten_body: '<p>Corpo</p>',
@@ -86,17 +85,17 @@ it('o modal mostra autores e DOI do artigo original (C17)', async () => {
     authors: 'Ana Silva; Bruno Costa; Carla Dias; Davi Lima',
   });
 
-  render(<HighlightsMagazine aoEditarTemas={() => {}} artigoInicial={1} />);
+  render(<Radar aoEditarTemas={() => {}} artigoInicial={1} />);
 
-  expect(await screen.findByText('Ana Silva, Bruno Costa, Carla Dias et al.')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: /10\.1000\/xyz/ })).toHaveAttribute('href', 'https://doi.org/10.1000/xyz');
+  expect(await screen.findByText(/^Ana Silva, Bruno Costa, Carla Dias et al\. /)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Publicação original/ })).toHaveAttribute('href', 'https://doi.org/10.1000/xyz');
 });
 
-it('sem autores nem DOI o modal não mostra linha vazia', async () => {
+it('sem autores nem DOI a leitura não mostra link vazio', async () => {
   buscarArtigo.mockResolvedValue({ ...destaqueDoFeed, rewritten_body: '<p>Corpo</p>', doi: null, authors: null });
 
-  render(<HighlightsMagazine aoEditarTemas={() => {}} artigoInicial={1} />);
+  render(<Radar aoEditarTemas={() => {}} artigoInicial={1} />);
 
   expect(await screen.findByText('Corpo')).toBeInTheDocument();
-  expect(screen.queryByText(/DOI/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /Publicação original/ })).not.toBeInTheDocument();
 });

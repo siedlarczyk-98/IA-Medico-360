@@ -1118,6 +1118,8 @@ export interface paths {
          *     - PHARMA_RECEITA → PharmaDB (receituário e dispensação — Portaria 344)
          *     - PHARMA_GENERICO → PharmaDB (genéricos e similares intercambiáveis)
          *     - PRODUCTIVITY → GPT-5.4 Nano (tarefas não clínicas)
+         *     - NOTICIA → Claude Sonnet (conversa sobre um estudo do Radar 360). Só com
+         *       `noticia_id`; o estudo entra no contexto de cada mensagem.
          *     - DATA_OCEAN → Sabiá 4 Thinking (bases públicas brasileiras). Só por escolha
          *       explícita do médico; o fluxo agêntico roda inteiro na Maritaca antes do texto.
          *
@@ -1263,6 +1265,8 @@ export interface components {
             published_date: string | null;
             /** Visible At */
             visible_at: string | null;
+            /** Card */
+            card?: Record<string, never> | null;
         };
         /**
          * AttachmentOut
@@ -1847,6 +1851,8 @@ export interface components {
              * @default 0
              */
             score: number;
+            /** Card */
+            card?: Record<string, never> | null;
         };
         /** IdentidadeEmbedResponse */
         IdentidadeEmbedResponse: {
@@ -2037,9 +2043,14 @@ export interface components {
             effort: string;
             /**
              * Mode
-             * @description Modo explícito (QUICK_SEARCH, CLINICAL_REASONING, PHARMA_CHECK, PHARMA_BULA, PHARMA_RECEITA, PHARMA_GENERICO, PRODUCTIVITY, EXAM_REVIEW, DATA_OCEAN). Se informado, pula a triagem automática. DATA_OCEAN só chega por aqui: a triagem nunca o escolhe.
+             * @description Modo explícito (QUICK_SEARCH, CLINICAL_REASONING, PHARMA_CHECK, PHARMA_BULA, PHARMA_RECEITA, PHARMA_GENERICO, PRODUCTIVITY, EXAM_REVIEW, DATA_OCEAN, NOTICIA). Se informado, pula a triagem automática. DATA_OCEAN e NOTICIA só chegam por aqui: a triagem nunca os escolhe. NOTICIA exige `noticia_id`.
              */
             mode?: string | null;
+            /**
+             * Noticia Id
+             * @description Conversa sobre um estudo do Radar 360 (botão Kortex da notícia). Força o modo NOTICIA e põe o abstract e o texto do Radar no contexto do modelo. Mande em TODA mensagem da conversa: o histórico guarda só as perguntas e as respostas.
+             */
+            noticia_id?: number | null;
             /**
              * Folder Id
              * @description Pasta onde a nova conversa será criada (opcional).

@@ -92,6 +92,7 @@ const STREAMING_LABELS: Record<string, string> = {
   // dezenas de segundos enquanto o modelo consulta as bases. Sem dizer o que
   // está acontecendo, parece travado.
   DATA_OCEAN:         'Consultando bases de dados oficiais…',
+  NOTICIA:            'Lendo o estudo…',
 };
 
 interface Props {
@@ -331,7 +332,7 @@ const AssistantMessage = memo(function AssistantMessage({ content, mode, confide
       <div style={{ flex: 1, minWidth: 0, paddingTop: 4 }}>
         {mode && (
           <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-            {['raciocinio','farmaco','busca','produtividade','exames'].includes(mode)
+            {['raciocinio','farmaco','busca','produtividade','exames','estudo'].includes(mode)
               ? <ModeChip mode={mode} confidence={confidence} />
               : <span style={{
                   display: 'inline-flex', alignItems: 'center', gap: 6,

@@ -21,11 +21,12 @@ export default defineConfig({
     // `noticias-app` (ver `noticias-preferencias.test.tsx`) precisa usar o
     // MESMO contexto de rota do `MemoryRouter` do teste. O react-query, pelo
     // mesmo motivo, para os testes que importam o `calculadoras-app`.
-    // O dompurify nao e do chat: entra porque o `HighlightsMagazine` do
-    // `noticias-app` o importa, e na CI so este pacote tem node_modules. Sem
-    // ele aqui (e na devDependency), o teste passa na maquina de quem tem o
-    // noticias-app instalado e quebra no runner.
-    dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom', '@tanstack/react-query', 'dompurify'],
+    // O dompurify, o react-markdown, o remark-gfm e o html-to-image entram
+    // porque o Radar do `noticias-app` os importa, e na CI so este pacote tem
+    // node_modules. Sem eles aqui (e no package.json), o teste passa na maquina
+    // de quem tem o noticias-app instalado e quebra no runner.
+    dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom', '@tanstack/react-query', 'dompurify',
+      'react-markdown', 'remark-gfm', 'html-to-image'],
   },
   build: {
     rollupOptions: {

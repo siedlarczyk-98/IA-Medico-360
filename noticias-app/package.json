@@ -16,9 +16,12 @@
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "dompurify": "^3.4.13",
+    "html-to-image": "^1.11.13",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
+    "react-markdown": "^10.1.0",
     "react-router-dom": "^7.18.4",
+    "remark-gfm": "^4.0.1",
     "serve": "^14.2.4"
   },
   "devDependencies": {

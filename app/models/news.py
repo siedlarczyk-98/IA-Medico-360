@@ -103,6 +103,10 @@ class Article(Base):
     # --- Conteúdo gerado (redator) ---
     rewritten_title: Mapped[str | None] = mapped_column(Text, nullable=True)
     rewritten_body: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Campos do card do Radar 360 (desenho, números, frase, título curto, achado
+    # e os tópicos Resultado/Em quem/Ressalva). Formato em
+    # `app/news/services/news_card.py`. Nulo = sem card: o app mostra o título.
+    card: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
     # Índice de busca das palavras-chave do médico, mantido pelo próprio
     # Postgres a partir do título e do corpo.
