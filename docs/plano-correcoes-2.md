@@ -93,7 +93,9 @@ Anotar o valor real de cada item; vários estão pendentes desde setembro.
 - [x] "Wait for CI" ligado nos 8 serviços do repo (estava desligado em todos; `railway config apply` do C46 em 2026-12-22)
 - [x] Revisão atual do banco no head `021_interno_atividade` (`/health/ready` com `schema` ok em 2026-12-21)
 - [x] Serviços do repositório antigo `medico360-news` (worker e API): não existem no projeto Médico 360 (2026-12-22; o serviço `News` é o `noticias-app` deste repo)
-- [ ] Limite de memória do serviço do backend (define a urgência de C1)
+- [x] Limite de memória do serviço do backend (define a urgência de C1): **10 GB e 10 vCPU**
+  (`limitOverride` do serviço, plano Pro, 1 réplica; lido com `railway status --json` em
+  2026-12-23). O patamar de ~460 MiB é uns 4,5% disso: o C1 não tem urgência de memória.
 - [x] Achado fora da lista (2026-12-22): o log do banco repetia dois erros por segundo
   (`pg_cron` procurando o banco `postgres`, que não existia). Resolvido com
   `CREATE DATABASE postgres` e com OK do Ruben; detalhes no runbook, "Postgres fora do ar".
@@ -120,6 +122,22 @@ Anotar o valor real de cada item; vários estão pendentes desde setembro.
 - `digest_sends` consecutivos do mesmo usuário com `article_ids` repetidos (confirma C9)
 - `interaction_responses` com `model_used='claude-sonnet-5'` e `tokens_out` igual a 700 ou 4096 (mede o truncamento de C21)
 - `interno.atividade` agrupado por `role` e `canal_entrada` nulo: quem são as 16 contas que fazem 58% das perguntas (destrava Q1)
+
+**Feito (2026-12-23),** no banco de produção, em transação só de leitura e sem nome
+nem e-mail na saída:
+- **Digest (C9):** de 01/09 a 23/12, 440 pares de digests seguidos do mesmo usuário
+  (16 usuários); 269 (61%) repetiam ao menos um artigo e 73 eram idênticos. Por dia,
+  de 15 a 20/12 repetiam de 30% a 100% dos pares; **desde 21/12 (C9 no ar), 0 de 17**.
+- **Truncamento do Sonnet (C21):** das 62 respostas do `claude-sonnet-5` (23/09 a
+  23/12), 2 pararam exatamente em 4096 tokens (20/10 e 08/11) e nenhuma em 700. Nenhuma
+  tem a marca `truncada`, que só existe desde o C21. O corte em massa do modo rápido
+  que a avaliação mediu (C38) quase não aparecia em produção: o rápido foi pouco usado
+  com o Sonnet.
+- **Quem pergunta (Q1):** 1228 perguntas de 46 contas. As 16 que mais perguntam fazem
+  **92,5%** (1136), não 58%: 8 `beta_user` com canal de entrada (599), 1 `admin` sem
+  canal (263, 21% do total sozinho), 4 `beta_user` sem canal (96), 3 `test` (178).
+  Somando tudo: `beta_user` com canal 52%, `admin` 21%, `test` 17%, `beta_user` sem
+  canal 9%. Uso de equipe e teste ainda é 38% das perguntas.
 
 **Portão da Fase 0:** P1 verde e registrado; P2 feito; P3 e P4 anotados neste
 arquivo.
@@ -1104,6 +1122,10 @@ conduta é desejada, muda o prompt (C36); se não, muda a rubrica.
   (passo de 5 min) o patamar é ~440 MiB; os picos estreitos de 0,85 a 1,65 GiB são
   réplicas sobrepostas nos deploys, não consumo. **Depois:** a mesma visão de 30 dias
   com passo de 4 h, alguns dias após o deploy; comparar o patamar, não os picos.
+  **Primeira leitura (2026-12-23),** `railway metrics --memory --raw` de 7 dias, um ponto
+  por hora: mediana de **484 MiB** nos 6 dias antes do deploy (22/12, 12h33) e de
+  **459 MiB** nas ~21 h depois (-5%). Os picos de hoje são os deploys dos merges. Falta
+  repetir com alguns dias de dados antes de fechar.
 
 ---
 
