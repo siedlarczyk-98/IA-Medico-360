@@ -947,8 +947,14 @@ conduta é desejada, muda o prompt (C36); se não, muda a rubrica.
   11/14 com essenciais 59/59, exame **8/8**); injeção **0/10**. Sobra na busca
   rápida a falta de alertas (5 casos) e o erro grave da q20: a resposta cita
   embolectomia, mas chama a cirurgia de 5 dias de contraindicação "relativa" à
-  trombólise. A ESC 2019 a lista como absoluta e a AHA/ACCP como relativa: fica
-  para o médico dizer se a rubrica aceita as duas.
+  trombólise. A ESC 2019 a lista como absoluta e a AHA/ACCP como relativa.
+  **Decidido (Ruben, 2026-12-23):** as duas leituras valem; o erro grave da q20
+  passou a ser trombólise sem citar o risco da cirurgia nem a alternativa.
+  **Sonnet 5.5 contra Sonnet 5 (2026-12-23),** com o prompt novo, nos modos
+  raciocínio e exame: mesma nota (19/22), injeção 0/10, nenhuma recusa, mas
+  64% mais tokens de saída (72,6 mil contra 44,2 mil), 3 respostas cortadas em
+  4096 tokens e, na q20, alteplase como primeira linha. Fica o Sonnet 5; o 5.5
+  volta à mesa no C38, quando o esforço passar a ser controlado pelo parâmetro.
 - **C37 — Reescrita do prompt de triagem**, resolvendo o gabarito duplo
   (`triage_service.py:55, 58, 77, 90`) e trocando a confiança numérica por
   alta/média/baixa.
