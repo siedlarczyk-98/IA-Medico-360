@@ -113,6 +113,18 @@ export interface ArticleDetail {
   card?: CardRadar | null;
 }
 
+/** O card de uma notícia, para a página de compartilhar fora do app (sem sessão). */
+export interface Compartilhamento {
+  id: number;
+  journal_slug: string;
+  rewritten_title: string | null;
+  source_url: string | null;
+  published_date: string | null;
+  visible_at: string | null;
+  card?: CardRadar | null;
+  assunto: string | null;
+}
+
 export interface MeusTemas {
   ja_escolheu: boolean;
   selecionados: Tema[];
@@ -191,6 +203,19 @@ function consumirFeedAdiantado(): Promise<Feed> | null {
 
 export function buscarArtigo(id: number): Promise<ArticleDetail> {
   return request<ArticleDetail>(`/news/articles/${id}`);
+}
+
+/**
+ * Token para abrir a peça no navegador do celular. No app da Waid o Radar roda
+ * numa WebView, sem folha de compartilhar; no navegador interno do app ela existe.
+ */
+export function pedirLinkDeCompartilhar(articleId: number): Promise<{ token: string }> {
+  return request<{ token: string }>(`/news/articles/${articleId}/compartilhar`, { method: 'POST' });
+}
+
+/** Público: a página de compartilhar não tem a sessão do app. */
+export function buscarCompartilhamento(token: string): Promise<Compartilhamento> {
+  return request<Compartilhamento>(`/news/compartilhar/${encodeURIComponent(token)}`);
 }
 
 export function buscarMeusTemas(): Promise<MeusTemas> {

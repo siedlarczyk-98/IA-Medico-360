@@ -15,18 +15,20 @@ import html
 import logging
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
+from app.core.limiter import limiter
 from app.medicina import identidade
 from app.models.models import User, UserPreference
 from app.models.news import (
     Article,
     ArticleStatus,
+    ArticleTopic,
     Favorite,
     Topic,
     TopicFeedback,
@@ -35,10 +37,12 @@ from app.models.news import (
 from app.news.schemas.news_schemas import (
     AgendaDigest,
     ArticleDetailOut,
+    CompartilhamentoOut,
     FavoritosOut,
     FavoritoToggleIn,
     FeedOut,
     HighlightOut,
+    LinkDeCompartilharOut,
     MeusTemasIn,
     MeusTemasOut,
     NaoInteressaIn,
@@ -51,7 +55,7 @@ from app.news.schemas.news_schemas import (
     TemaOut,
     TemaSugeridoOut,
 )
-from app.news.services import news_digest_agenda, news_feed_service, news_keyword_service
+from app.news.services import news_compartilhar, news_digest_agenda, news_feed_service, news_keyword_service
 
 logger = logging.getLogger(__name__)
 
@@ -154,6 +158,58 @@ async def detalhe_artigo(
     if article is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Destaque não encontrado")
     return article
+
+
+# ── Compartilhar fora do app ─────────────────────────────────────────────────
+
+
+async def _publicado(db: AsyncSession, article_id: int) -> Article:
+    article = await db.scalar(
+        select(Article).where(Article.id == article_id, Article.status == ArticleStatus.PUBLISHED.value)
+    )
+    if article is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Destaque não encontrado")
+    return article
+
+
+@router.post("/articles/{article_id}/compartilhar", response_model=LinkDeCompartilharOut)
+async def link_de_compartilhar(
+    article_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> LinkDeCompartilharOut:
+    """Token para abrir a peça no navegador do celular. Ver `news_compartilhar`."""
+    await _publicado(db, article_id)
+    return LinkDeCompartilharOut(token=news_compartilhar.emitir(article_id))
+
+
+@router.get("/compartilhar/{token}", response_model=CompartilhamentoOut)
+@limiter.limit("60/minute")
+async def compartilhamento(
+    request: Request,
+    token: str,
+    db: AsyncSession = Depends(get_db),
+) -> CompartilhamentoOut:
+    """Público: a página de compartilhar abre no navegador, sem a sessão do app.
+    O token assinado é a autorização, e só dá o que vai na imagem."""
+    article = await _publicado(db, news_compartilhar.ler(token))
+    assunto = await db.scalar(
+        select(Topic.nome_pt)
+        .join(ArticleTopic, ArticleTopic.topic_id == Topic.id)
+        .where(ArticleTopic.article_id == article.id)
+        .order_by(ArticleTopic.score.desc())
+        .limit(1)
+    )
+    return CompartilhamentoOut(
+        id=article.id,
+        journal_slug=article.journal_slug,
+        rewritten_title=article.rewritten_title,
+        source_url=article.source_url,
+        published_date=article.published_date,
+        visible_at=article.visible_at,
+        card=article.card,
+        assunto=assunto,
+    )
 
 
 # ── Temas ────────────────────────────────────────────────────────────────────

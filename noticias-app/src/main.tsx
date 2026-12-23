@@ -6,6 +6,7 @@ import { BrowserRouter } from 'react-router-dom'
 import '@fontsource-variable/plus-jakarta-sans'
 import './index.css'
 import App from './App.tsx'
+import PaginaCompartilhar from './radar/PaginaCompartilhar'
 import { API_BASE } from '@shared/http/base'
 import { LimiteDeErro } from '@shared/erro/LimiteDeErro'
 import { instalarRelatoDeErros } from '@shared/erro/relatar'
@@ -21,11 +22,16 @@ instalarRelatoDeErros('noticias', API_BASE)
 //
 // O `serve.json` já reescreve qualquer caminho fora de `/assets` para o
 // index.html, então não é preciso mexer no servidor.
+// A folha de compartilhar aberta no navegador do celular, fora do app da Waid:
+// não passa pela entrada (identidade, login, temas) — o link traz um token
+// próprio. Ver `radar/PaginaCompartilhar.tsx`.
+const foraDoApp = window.location.pathname.startsWith('/compartilhar/')
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <LimiteDeErro>
       <BrowserRouter>
-        <App />
+        {foraDoApp ? <PaginaCompartilhar /> : <App />}
       </BrowserRouter>
     </LimiteDeErro>
   </StrictMode>,

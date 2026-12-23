@@ -8,6 +8,15 @@
  * folha (computador, ou iframe sem permissão), a imagem é baixada e a legenda
  * vai copiada.
  *
+ * Os destinos do design (WhatsApp, Stories, Feed, LinkedIn, Mais) escolhem o
+ * formato e o texto do botão; todos abrem a folha do celular, porque a web não
+ * entrega imagem direto a um app. No WhatsApp a legenda vai junto da imagem;
+ * nos outros, vai copiada (o Instagram ignora o texto que vem com a imagem).
+ *
+ * No app da Waid o Radar roda numa WebView, que não tem a folha. Lá o botão é um
+ * link que abre esta mesma tela no navegador interno do app (Safari View
+ * Controller / Chrome Custom Tabs), onde ela existe: ver `PaginaCompartilhar`.
+ *
  * A imagem é gerada ANTES do toque, a cada mudança de cor, formato ou
  * assinatura. O navegador só abre a folha de compartilhar logo depois de um
  * toque (no iPhone, sem nenhum `await` no meio); gerar a imagem no clique leva
@@ -16,22 +25,31 @@
 import { useEffect, useRef, useState } from 'react';
 import { toBlob } from 'html-to-image';
 
+import { temPonteNativa } from '@shared/embed/identidade';
 import { API_BASE } from '@shared/http/base';
 import { buscarPerfil } from '@shared/onboarding/api';
 import type { Perfil } from '@shared/onboarding/tipos';
+import { pedirLinkDeCompartilhar } from '../api/news';
 import { getToken } from '../lib/auth';
 import { diaCurto, legenda, type Nota } from './dados';
 import { LOGO_PATHS, LOGO_VIEWBOX } from './logo';
 import { Desenho, Frase, Icone } from './pecas';
 
-type Tema = 'noite' | 'menta' | 'claro';
+export type Tema = 'noite' | 'menta' | 'claro';
 type Formato = 'post' | 'story';
+export type Destino = 'whats' | 'stories' | 'feed' | 'linkedin' | 'mais';
+export interface Assinatura { nome: string; crm: string }
 
 const TEMAS: [Tema, string][] = [['noite', 'Escuro'], ['menta', 'Menta'], ['claro', 'Claro']];
-const FORMATOS: { k: Formato; nome: string; d: string }[] = [
-  { k: 'post', nome: 'Post', d: 'M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zM4 15l4.5-4.5 5 5L16 13l4 4M15.5 8v.3' },
-  { k: 'story', nome: 'Stories', d: 'M12 8.5v7M8.5 12h7M9.5 3.4a9 9 0 015 0M18.4 5.7a9 9 0 012.4 4.4M20.8 14a9 9 0 01-2.4 4.4M14.5 20.6a9 9 0 01-5 0M5.6 18.4A9 9 0 013.2 14M3.2 10a9 9 0 012.4-4.4' },
+export const TEMAS_VALIDOS = new Set<string>(['noite', 'menta', 'claro']);
+const DESTINOS: { k: Destino; nome: string; d: string; formato: Formato; traco?: number }[] = [
+  { k: 'whats', nome: 'WhatsApp', formato: 'post', d: 'M12 4c4.4 0 8 3.2 8 7.2s-3.6 7.2-8 7.2c-1.2 0-2.3-.2-3.3-.6L4.5 19.5l1.3-3.7A6.8 6.8 0 014 11.2C4 7.2 7.6 4 12 4zM8.5 11.3h7' },
+  { k: 'stories', nome: 'Stories', formato: 'story', d: 'M12 8.5v7M8.5 12h7M9.5 3.4a9 9 0 015 0M18.4 5.7a9 9 0 012.4 4.4M20.8 14a9 9 0 01-2.4 4.4M14.5 20.6a9 9 0 01-5 0M5.6 18.4A9 9 0 013.2 14M3.2 10a9 9 0 012.4-4.4' },
+  { k: 'feed', nome: 'Feed', formato: 'post', d: 'M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zM4 15l4.5-4.5 5 5L16 13l4 4M15.5 8v.3' },
+  { k: 'linkedin', nome: 'LinkedIn', formato: 'post', d: 'M4 8h16a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1zM8.5 8V5a1 1 0 011-1h5a1 1 0 011 1v3M3 13h18' },
+  { k: 'mais', nome: 'Mais', formato: 'post', d: 'M5 12h.01M12 12h.01M19 12h.01', traco: 3.4 },
 ];
+export const DESTINOS_VALIDOS = new Set<string>(DESTINOS.map((x) => x.k));
 const TAMANHO: Record<Formato, { w: number; h: number }> = { post: { w: 360, h: 450 }, story: { w: 360, h: 640 } };
 
 // Um pedido de perfil por sessão: nome e CRM não mudam enquanto o app está aberto.
@@ -147,39 +165,62 @@ function Peca({ n, formato, tema, assinatura }: { n: Nota; formato: Formato; tem
   );
 }
 
-export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar }: {
+export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar, inicial }: {
   nota: Nota;
   temaInicial: Tema;
-  aoFechar: () => void;
+  /** Ausente na página fora do app: lá não há para onde voltar. */
+  aoFechar?: () => void;
   aoAvisar: (texto: string) => void;
+  /** Na página fora do app: o que foi escolhido no app (lá não há sessão para buscar o perfil). */
+  inicial?: { destino: Destino; assinatura: Assinatura | null; legenda: string | null; assinar: boolean };
 }) {
   const [tema, setTema] = useState<Tema>(temaInicial);
-  const [formato, setFormato] = useState<Formato>('post');
-  const [assinar, setAssinar] = useState(true);
-  const [texto, setTexto] = useState<string | null>(null);
+  const [destino, setDestino] = useState<Destino>(inicial?.destino ?? 'whats');
+  const [assinar, setAssinar] = useState(inicial?.assinar ?? true);
+  const [texto, setTexto] = useState<string | null>(inicial?.legenda ?? null);
   const [editando, setEditando] = useState(false);
   const [pronta, setPronta] = useState<{ chave: string; arquivo: File | null } | null>(null);
   const [eu, setEu] = useState<Perfil | null>(null);
   const molde = useRef<HTMLDivElement>(null);
+  // Dentro do app da Waid: sem folha de compartilhar, o botão vira link.
+  const [naWebView] = useState(() => !inicial && temPonteNativa());
+  const [token, setToken] = useState<string | null>(null);
 
   useEffect(() => {
+    if (inicial) return;
     let vivo = true;
     void meuPerfil().then((p) => { if (vivo) setEu(p); });
     return () => { vivo = false; };
-  }, []);
+  }, [inicial]);
 
+  useEffect(() => {
+    if (!naWebView) return;
+    let vivo = true;
+    pedirLinkDeCompartilhar(nota.id)
+      .then((r) => { if (vivo) setToken(r.token); })
+      .catch(() => { if (vivo) aoAvisar('Não deu para preparar o link agora.'); });
+    return () => { vivo = false; };
+  }, [naWebView, nota.id, aoAvisar]);
+
+  const D = DESTINOS.find((x) => x.k === destino) ?? DESTINOS[0];
+  const formato = D.formato;
   const padrao = legenda(nota);
   const leg = texto ?? padrao;
-  const nome = eu?.name?.trim() ?? '';
-  const crm = eu?.crm && eu.crm_state ? `CRM-${eu.crm_state} ${eu.crm}` : '';
+  const nome = inicial ? inicial.assinatura?.nome ?? '' : eu?.name?.trim() ?? '';
+  const crm = inicial ? inicial.assinatura?.crm ?? '' : eu?.crm && eu.crm_state ? `CRM-${eu.crm_state} ${eu.crm}` : '';
   const assinatura = assinar && nome ? { nome, crm } : null;
   const { w, h } = TAMANHO[formato];
   const altura = 300;
   const escala = altura / h;
+  // No Stories o texto não vai no post: vai o link, para a figurinha de link.
+  const linkDoRadar = `${window.location.origin}/artigo/${nota.id}`;
+  const copiado = destino === 'stories' ? linkDoRadar : leg;
+  const rotulo = destino === 'mais' ? 'Ver mais opções' : `Compartilhar no ${D.nome}`;
 
   // Tudo o que muda a imagem. A legenda não entra: vai à parte.
   const chave = [nota.id, tema, formato, assinatura?.nome ?? '', assinatura?.crm ?? ''].join('|');
   useEffect(() => {
+    if (naWebView) return;
     let vivo = true;
     // Espera o molde pintar com a escolha nova (e não gera a cada toque seguido).
     const t = setTimeout(() => {
@@ -189,10 +230,13 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar }: 
         .then((arquivo) => { if (vivo) setPronta({ chave, arquivo }); });
     }, 250);
     return () => { vivo = false; clearTimeout(t); };
-  }, [chave, w, h, nota.id]);
+  }, [chave, w, h, nota.id, naWebView]);
 
   const atual = pronta?.chave === chave ? pronta : null;
   const gerando = atual == null;
+
+  const copiar = () => navigator.clipboard?.writeText(copiado).then(() => true, () => false) ?? Promise.resolve(false);
+  const avisoDoCopiado = destino === 'stories' ? 'Link copiado: é só colar na figurinha.' : 'Legenda copiada: é só colar no post.';
 
   // Sem `await` antes do `share`: é o que mantém a permissão do toque.
   function compartilhar() {
@@ -202,36 +246,43 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar }: 
       aoAvisar('Não deu para gerar a imagem agora.');
       return;
     }
-    // O Instagram ignora o texto que vai junto da imagem: a legenda vai copiada
-    // para colar no post. Antes do `share`, que gasta a permissão do toque.
-    const copia = navigator.clipboard?.writeText(leg).then(() => true, () => false) ?? Promise.resolve(false);
+    // Antes do `share`, que gasta a permissão do toque.
+    const copia = copiar();
     if (navigator.canShare?.({ files: [arquivo] })) {
-      navigator.share({ files: [arquivo] }).then(
+      // O WhatsApp usa o texto como legenda da imagem; os outros o ignoram.
+      const dados: ShareData = destino === 'whats' ? { files: [arquivo], text: leg } : { files: [arquivo] };
+      navigator.share(dados).then(
         async () => {
-          if (await copia) aoAvisar('Legenda copiada: é só colar no post.');
-          aoFechar();
+          if (destino !== 'whats' && (await copia)) aoAvisar(avisoDoCopiado);
+          aoFechar?.();
         },
         async (e: unknown) => {
           if (e instanceof DOMException && e.name === 'AbortError') return;
           // Iframe sem permissão de compartilhar: cai para baixar.
           baixar(arquivo);
-          aoAvisar((await copia) ? 'Imagem baixada e legenda copiada.' : 'Imagem baixada.');
-          aoFechar();
+          aoAvisar((await copia) ? 'Imagem baixada e texto copiado.' : 'Imagem baixada.');
+          aoFechar?.();
         },
       );
       return;
     }
     baixar(arquivo);
     void copia.then((copiou) => {
-      aoAvisar(copiou ? 'Imagem baixada e legenda copiada.' : 'Imagem baixada.');
-      aoFechar();
+      aoAvisar(copiou ? 'Imagem baixada e texto copiado.' : 'Imagem baixada.');
+      aoFechar?.();
     });
   }
+
+  // O que foi escolhido aqui segue para a página no navegador. Depois do `#`:
+  // nome, CRM e legenda não chegam ao servidor.
+  const escolhas = new URLSearchParams({ d: destino, t: tema, a: assinar ? '1' : '0', n: nome, c: crm });
+  if (texto != null) escolhas.set('l', texto);
+  const href = token ? `${window.location.origin}/compartilhar/${encodeURIComponent(token)}#${escolhas}` : null;
 
   return (
     <div className="kx" role="dialog" aria-modal="true" aria-label="Compartilhar">
       <header className="rd-hdr">
-        <button type="button" className="ib" aria-label="Fechar" onClick={aoFechar}><Icone n="x" /></button>
+        {aoFechar && <button type="button" className="ib" aria-label="Fechar" onClick={aoFechar}><Icone n="x" /></button>}
         <b style={{ fontSize: 16 }}>Compartilhar</b>
       </header>
       <div className="rn-pv">
@@ -248,9 +299,13 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar }: 
           ))}
         </div>
       </div>
-      <button type="button" className="rn-r" onClick={() => setEditando(true)}>
-        <Icone n="edit" s={18} /><span>{leg.split('\n')[0]}</span><em>Editar</em>
-      </button>
+      {destino === 'stories' ? (
+        <div className="rn-r"><Icone n="copy" s={18} /><span>O link vai copiado, é só colar na figurinha</span></div>
+      ) : (
+        <button type="button" className="rn-r" onClick={() => setEditando(true)}>
+          <Icone n="edit" s={18} /><span>{leg.split('\n')[0]}</span><em>Editar</em>
+        </button>
+      )}
       {nome && (
         <button type="button" className="rn-r" role="switch" aria-checked={assinar} onClick={() => setAssinar(!assinar)}>
           <Icone n="user" s={18} /><span>{crm ? 'Assinar com nome e CRM' : 'Assinar com seu nome'}</span>
@@ -258,17 +313,30 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar }: 
         </button>
       )}
       <div className="rn-ds">
-        {FORMATOS.map((x) => (
-          <button type="button" key={x.k} className={formato === x.k ? 'on' : ''} aria-pressed={formato === x.k} onClick={() => setFormato(x.k)}>
-            <i><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d={x.d} /></svg></i>
+        {DESTINOS.map((x) => (
+          <button type="button" key={x.k} className={destino === x.k ? 'on' : ''} aria-pressed={destino === x.k} onClick={() => setDestino(x.k)}>
+            <i><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={x.traco ?? 1.8} strokeLinecap="round" strokeLinejoin="round"><path d={x.d} /></svg></i>
             {x.nome}
           </button>
         ))}
       </div>
       <div className="rn-acts" style={{ paddingTop: 6 }}>
-        <button type="button" className="rn-b g" style={{ flex: 1 }} onClick={compartilhar} disabled={gerando}>
-          <Icone n="share" s={19} />{gerando ? 'Preparando a imagem…' : 'Compartilhar'}
-        </button>
+        {naWebView ? (
+          href ? (
+            // Link de verdade, e não `window.open`: é o toque num <a> que o app
+            // da Waid manda para o navegador interno.
+            <a className="rn-b g" style={{ flex: 1, textDecoration: 'none' }} href={href} target="_blank" rel="noopener noreferrer"
+              onClick={() => { void copiar(); aoAvisar('Abrindo no navegador para compartilhar…'); }}>
+              <Icone n="share" s={19} />{rotulo}
+            </a>
+          ) : (
+            <button type="button" className="rn-b g" style={{ flex: 1 }} disabled><Icone n="share" s={19} />Preparando…</button>
+          )
+        ) : (
+          <button type="button" className="rn-b g" style={{ flex: 1 }} onClick={compartilhar} disabled={gerando}>
+            <Icone n="share" s={19} />{gerando ? 'Preparando a imagem…' : rotulo}
+          </button>
+        )}
       </div>
 
       {/* O molde em tamanho real, fora da tela: é dele que sai o PNG. */}
