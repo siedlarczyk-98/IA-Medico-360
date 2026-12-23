@@ -32,6 +32,13 @@ const icons: Record<string, ReactElement> = {
       <path d="M5 11.5 H11" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
     </svg>
   ),
+  // Mesmo ícone de produtividade (folha com linhas): o estudo é um texto lido.
+  estudo: (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+      <rect x="2.5" y="3" width="11" height="10" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M5 6 H11 M5 8.5 H11 M5 11 H8.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  ),
   dados: (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
       <ellipse cx="8" cy="4" rx="5.5" ry="2" stroke="currentColor" strokeWidth="1.4" />
@@ -48,6 +55,7 @@ const labels: Record<string, string> = {
   produtividade:'Produtividade',
   exames:       'Exames',
   dados:        'Dados do Brasil',
+  estudo:       'Discussão de estudo',
 };
 
 interface Props {

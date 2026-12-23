@@ -27,6 +27,10 @@ VERSOES = {
     "PRODUCTIVITY": "22a32ea39ce2",
     "EXAM_REVIEW": "f94161d53222",
     "DATA_OCEAN": "868d429005b8",
+    # Radar 360, botão Kortex (2026-12-23): conversa sobre um estudo publicado.
+    # Linha de base SEM rodada de avaliação — ainda não há casos de NOTICIA em
+    # tests/evals. A primeira mudança de texto depois desta deve vir com eles.
+    "NOTICIA": "90f559083620",
 }
 
 

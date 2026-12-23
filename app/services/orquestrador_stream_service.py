@@ -99,6 +99,8 @@ class OrquestradorStreamService:
         folder_id: UUID | None = None,
         image_content: dict | list | None = None,
         attachment_ids: list | None = None,
+        contexto: str | None = None,
+        noticia_id: int | None = None,
     ) -> AsyncIterator[str]:
         """
         Gerador SSE. Yields strings no formato 'event: ...\ndata: ...\n\n'.
@@ -111,6 +113,11 @@ class OrquestradorStreamService:
                            a digitação. O que falta depois disto é metadado.
           - done         → metadados finais (PubMed, custo, etc.)
           - error        → erro fatal
+
+        `contexto` é material que vai ao MODELO à frente da pergunta e não é
+        gravado com ela (hoje, o estudo do Radar no modo NOTICIA — ver
+        `news_conversa`). O histórico guarda a pergunta do médico; o contexto é
+        montado de novo a cada mensagem.
         """
         start_time = time.monotonic()
 
@@ -125,6 +132,11 @@ class OrquestradorStreamService:
                 # 2. DLP
                 dlp_result = await sanitize_prompt_async(prompt)
                 sanitized_prompt = dlp_result.sanitized_text
+                # O contexto entra DEPOIS do DLP: é texto público do banco (abstract
+                # e post), e o NER mascararia nomes de autores e de estudos.
+                prompt_do_modelo = (
+                    f"{contexto}\n\n---\n\n{sanitized_prompt}" if contexto else sanitized_prompt
+                )
 
                 # 2a. Saudação / mensagem sem conteúdo clínico — atalho local, sem
                 # gastar uma chamada de modelo. Independe do modo selecionado na UI,
@@ -373,7 +385,7 @@ class OrquestradorStreamService:
                     async def _gerar(prov, modelo):
                         async for token in prov.stream(
                             modelo,
-                            sanitized_prompt,
+                            prompt_do_modelo,
                             system_prompt=system_prompt,
                             temperature=temperature,
                             image_content=image_content,
@@ -452,7 +464,7 @@ class OrquestradorStreamService:
                         fallback_result = await self._fallback_complete(
                             db,
                             mode,
-                            sanitized_prompt,
+                            prompt_do_modelo,
                             system_prompt,
                             history=history_messages,
                             image_content=image_content,
@@ -501,6 +513,9 @@ class OrquestradorStreamService:
                     "motivo_parada": motivo_parada,
                     "cache_leitura": cache_leitura,
                     "cache_escrita": cache_escrita,
+                    # De qual notícia do Radar saiu a conversa: é o que diz quais
+                    # estudos puxam discussão.
+                    "noticia_id": noticia_id,
                 }
                 rastreio = {k: v for k, v in rastreio.items() if v is not None}
                 set_rastreio(get_current_span(), rastreio)

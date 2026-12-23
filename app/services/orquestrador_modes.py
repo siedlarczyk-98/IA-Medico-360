@@ -29,6 +29,10 @@ class OrquestradorMode(StrEnum):
     # escolhido pela triagem: o médico o seleciona na interface — ver
     # `decidir_rota` e o comentário em MODOS_NAO_TRIADOS.
     DATA_OCEAN = "DATA_OCEAN"
+    # Conversa sobre um estudo do Radar 360 (botão Kortex da notícia). NÃO é
+    # escolhido pela triagem: só chega com `noticia_id`, que traz o abstract
+    # para o contexto — sem ele, o modo responderia sobre um estudo que não viu.
+    NOTICIA = "NOTICIA"
     # Saudação / mensagem sem conteúdo clínico. Atendido por atalho local,
     # sem gastar chamada de modelo.
     OFF_TOPIC = "OFF_TOPIC"
@@ -74,7 +78,10 @@ MODOS_CACHEAVEIS: frozenset[str] = frozenset({
 #
 # A defesa real está em `decidir_rota`, que descarta o modo se a triagem o
 # devolver mesmo assim; esta lista é o registro de QUAIS modos têm essa regra.
-MODOS_NAO_TRIADOS: frozenset[str] = frozenset({OrquestradorMode.DATA_OCEAN})
+#
+# `NOTICIA` está aqui porque depende do estudo no contexto: escolhido pela
+# triagem numa pergunta solta, ele discutiria "o estudo" sem estudo nenhum.
+MODOS_NAO_TRIADOS: frozenset[str] = frozenset({OrquestradorMode.DATA_OCEAN, OrquestradorMode.NOTICIA})
 
 # Threshold mínimo de confiança para acionar o PharmaDB.
 PHARMA_CHECK_MIN_CONFIDENCE = 0.90
@@ -93,6 +100,9 @@ MODE_MODEL_MAP: dict[str, str | None] = {
     # `sabia-4*` (a API devolve 400 nos demais), e a variante `thinking` é a
     # que raciocina sobre quais bases cruzar.
     OrquestradorMode.DATA_OCEAN: "sabia-4-thinking",
+    # O mesmo modelo do raciocínio clínico: discutir um estudo é clínico, e o
+    # modelo do Produtividade (nano) não lê evidência com o rigor necessário.
+    OrquestradorMode.NOTICIA: "claude-sonnet-5-5",
     OrquestradorMode.PHARMA_CHECK: None,
     OrquestradorMode.PHARMA_BULA: None,
     OrquestradorMode.PHARMA_RECEITA: None,
@@ -115,6 +125,7 @@ MODE_TEMPERATURE_MAP: dict[str, float] = {
     OrquestradorMode.EXAM_REVIEW: 0.0,
     # Resposta ancorada em números consultados na hora: não há o que inventar.
     OrquestradorMode.DATA_OCEAN: 0.0,
+    OrquestradorMode.NOTICIA: 0.0,
 }
 
 # Modos que só funcionam com um modelo capaz de ver a imagem. Rotear um deles
@@ -186,6 +197,9 @@ FALLBACK_MODELS: dict[str, list[str]] = {
     # Todos com visão — cair num modelo cego aqui devolveria uma leitura de
     # exame feita sem o exame.
     OrquestradorMode.EXAM_REVIEW: ["gpt-4o", "gemini-2.5-flash"],
+    # Os do raciocínio clínico. O estudo vai junto na mensagem, então o
+    # fallback responde com o mesmo abstract à frente.
+    OrquestradorMode.NOTICIA: ["gpt-4o", "gemini-2.5-flash"],
 }
 
 # Recusa (`stop_reason: "refusal"`, HTTP 200). O Sonnet 5.5 recusa em mais

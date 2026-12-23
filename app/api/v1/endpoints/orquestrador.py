@@ -11,7 +11,9 @@ from app.core.database import async_session_factory, get_db
 from app.core.limiter import limiter
 from app.core.sse import com_heartbeat
 from app.models.models import User
+from app.news.services.news_conversa import contexto_da_noticia
 from app.services.file_extractor_service import resolve_files_context
+from app.services.orquestrador_modes import OrquestradorMode
 from app.services.orquestrador_stream_service import OrquestradorStreamService
 from app.services.usage_service import check_limit
 
@@ -51,7 +53,15 @@ class OrquestradorRequest(BaseModel):
     )
     mode: str | None = Field(
         default=None,
-        description="Modo explícito (QUICK_SEARCH, CLINICAL_REASONING, PHARMA_CHECK, PHARMA_BULA, PHARMA_RECEITA, PHARMA_GENERICO, PRODUCTIVITY, EXAM_REVIEW, DATA_OCEAN). Se informado, pula a triagem automática. DATA_OCEAN só chega por aqui: a triagem nunca o escolhe.",
+        description="Modo explícito (QUICK_SEARCH, CLINICAL_REASONING, PHARMA_CHECK, PHARMA_BULA, PHARMA_RECEITA, PHARMA_GENERICO, PRODUCTIVITY, EXAM_REVIEW, DATA_OCEAN, NOTICIA). Se informado, pula a triagem automática. DATA_OCEAN e NOTICIA só chegam por aqui: a triagem nunca os escolhe. NOTICIA exige `noticia_id`.",
+    )
+    noticia_id: int | None = Field(
+        default=None,
+        description=(
+            "Conversa sobre um estudo do Radar 360 (botão Kortex da notícia). Força o modo "
+            "NOTICIA e põe o abstract e o texto do Radar no contexto do modelo. Mande em TODA "
+            "mensagem da conversa: o histórico guarda só as perguntas e as respostas."
+        ),
     )
     folder_id: UUID | None = Field(
         default=None,
@@ -78,6 +88,12 @@ class OrquestradorRequest(BaseModel):
             if not self.anexos():
                 raise ValueError("Envie uma pergunta ou um arquivo.")
             self.prompt = PROMPT_SO_ANEXO
+        # Sem o id o modo discutiria "o estudo" sem estudo nenhum no contexto.
+        if self.mode == OrquestradorMode.NOTICIA and self.noticia_id is None:
+            raise ValueError("O modo NOTICIA precisa do `noticia_id`.")
+        # A notícia decide o modo: o botão é a única porta de entrada dele.
+        if self.noticia_id is not None:
+            self.mode = OrquestradorMode.NOTICIA.value
         return self
 
     def anexos(self) -> list[UUID]:
@@ -116,6 +132,8 @@ async def orquestrador_stream(
     - PHARMA_RECEITA → PharmaDB (receituário e dispensação — Portaria 344)
     - PHARMA_GENERICO → PharmaDB (genéricos e similares intercambiáveis)
     - PRODUCTIVITY → GPT-5.4 Nano (tarefas não clínicas)
+    - NOTICIA → Claude Sonnet (conversa sobre um estudo do Radar 360). Só com
+      `noticia_id`; o estudo entra no contexto de cada mensagem.
     - DATA_OCEAN → Sabiá 4 Thinking (bases públicas brasileiras). Só por escolha
       explícita do médico; o fluxo agêntico roda inteiro na Maritaca antes do texto.
 
@@ -124,6 +142,9 @@ async def orquestrador_stream(
     do orquestrador desde que o `/query` foi aposentado (C32).
     """
     await check_limit(db, user)
+    # Antes dos anexos e do commit: notícia inexistente é 404, não um stream que
+    # começa e falha.
+    contexto = await contexto_da_noticia(db, body.noticia_id) if body.noticia_id is not None else None
     prompt, images, extractions = await resolve_files_context(body.prompt, body.anexos(), user.id, db)
     attachment_ids = [e.id for e in extractions]
 
@@ -157,6 +178,8 @@ async def orquestrador_stream(
             folder_id=body.folder_id,
             image_content=images,
             attachment_ids=attachment_ids,
+            contexto=contexto,
+            noticia_id=body.noticia_id,
         )),
         media_type="text/event-stream",
         headers={
