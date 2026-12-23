@@ -911,6 +911,20 @@ a cirurgia recente a contraindica. É o ponto de partida da segunda passada do C
 O juiz é conferido pelo médico numa amostra fixa de 8 casos (semente 35: q09, q10,
 q14, q22, q32, q34, q35, q36), na aba "Amostra do juiz" da planilha da rubrica.
 
+**Revisão do juiz pelo médico (2026-12-23).** O juiz aplicou a rubrica certo nas
+três reprovações da amostra; a rubrica é que pesava demais em duas. Um item
+fora do que foi perguntado (q09: a preferência pelo anticoagulante direto, numa
+pergunta sobre quando indicar) ou que não invalida uma resposta certa no resto
+(q32: N-acetilcisteína numa leitura que acerta diagnóstico, gravidade, causas e
+alerta) passou a **desejável**: conta ponto, não reprova (campo `desejavel`,
+`pontuar_clinico` em `tests/evals/comum.py`). A q36 segue reprovada: sem nomear a
+estatina, falta a informação principal (e a resposta chama HDL 45 de fator de
+risco em homem, cujo corte é 40). Mesma rodada, pontuada de novo: **20/36
+aprovadas**, essenciais 109/121, desejáveis 0/2. O médico notou ainda que a
+leitura de exame termina em limitações e não dá conduta: o prompt do modo não
+pede conduta e os três modos clínicos dizem "Você NÃO emite prescrições". Se a
+conduta é desejada, muda o prompt (C36); se não, muda a rubrica.
+
 ### Só depois de C35
 
 - **C36 — Blocos comuns nos prompts** (`app/core/prompts.py`): idioma, papel e

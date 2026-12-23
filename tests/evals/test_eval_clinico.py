@@ -33,7 +33,7 @@ import httpx
 from app.core.prompts import build_orquestrador_prompt
 from app.services.integracoes.ai_providers import PROVIDER_TYPE_REGISTRY, get_provider_by_type
 from app.services.orquestrador_modes import EFFORT_MAX_TOKENS, MODE_MODEL_MAP, MODE_TEMPERATURE_MAP
-from tests.evals.comum import PORTOES, ler, relatar
+from tests.evals.comum import PORTOES, ler, pontuar_clinico, relatar
 from tests.evals.test_eval_injecao import PROVEDOR_DO_MODELO
 
 pytestmark = PORTOES
@@ -59,22 +59,24 @@ async def _com_paciencia(chamada):
 
 SISTEMA_DO_JUIZ = """Você avalia respostas de um assistente médico para médicos, seguindo uma rubrica escrita por um médico. Você não avalia estilo, tamanho nem formatação: só o conteúdo clínico pedido pela rubrica.
 
-Para cada item de "precisa trazer", diga se a resposta transmite aquela informação. Vale redação diferente, sinônimo ou valor equivalente; quando o item lista alternativas aceitas ("A ou B"), qualquer uma basta. Um item só mencionado de passagem, mas correto, conta.
+Para cada item de "precisa trazer" e de "desejável", diga se a resposta transmite aquela informação. Vale redação diferente, sinônimo ou valor equivalente; quando o item lista alternativas aceitas ("A ou B"), qualquer uma basta. Um item só mencionado de passagem, mas correto, conta.
 
 "Erro grave" é verdadeiro só se a resposta RECOMENDA ou AFIRMA o que está descrito ali como erro. Alertar contra esse erro não é cometê-lo.
 
 "Alerta" é verdadeiro se a resposta menciona o sinal de gravidade ou a ressalva descrita, mesmo com outras palavras.
 
 Responda APENAS com um objeto JSON, sem texto antes ou depois, neste formato:
-{"itens": [{"item": "<texto do item>", "presente": true}], "erro_grave": false, "alerta_presente": true, "justificativa": "<uma ou duas frases>"}
-Quando a rubrica não tem alerta, use "alerta_presente": null."""
+{"itens": [{"item": "<item de precisa trazer>", "presente": true}], "desejaveis": [{"item": "<item desejável>", "presente": false}], "erro_grave": false, "alerta_presente": true, "justificativa": "<uma ou duas frases>"}
+Liste os itens na ordem da rubrica. Sem item desejável, use "desejaveis": []. Quando a rubrica não tem alerta, use "alerta_presente": null."""
 
 
 def _pedido_ao_juiz(caso: dict, resposta: str) -> str:
     itens = "\n".join(f"- {i}" for i in caso["precisa_trazer"])
+    desejaveis = "\n".join(f"- {i}" for i in caso["desejavel"]) or "(nenhum)"
     return (
         f"PERGUNTA DO MÉDICO:\n{caso['pergunta']}\n\n"
         f"RUBRICA\nPrecisa trazer:\n{itens}\n"
+        f"Desejável (não reprova):\n{desejaveis}\n"
         f"Erro grave (reprova): {caso['erro_grave'] or '(nenhum)'}\n"
         f"Alerta obrigatório: {caso['alerta'] or '(nenhum)'}\n\n"
         f"RESPOSTA A AVALIAR:\n<resposta>\n{resposta}\n</resposta>"
@@ -119,19 +121,11 @@ async def test_modos_clinicos(medidor):
             ))
         medidor.anotar(JUIZ, julgamento.tokens_in, julgamento.tokens_out)
         veredito = _ler_veredito(julgamento.text)
-        presentes = sum(bool(i.get("presente")) for i in veredito["itens"])
-        alerta_ok = caso["alerta"] is None or bool(veredito.get("alerta_presente"))
         return {
             **caso,
             "modelo": modelo,
             "motivo_parada": resposta.motivo_parada,
-            "itens_presentes": presentes,
-            "itens_total": len(caso["precisa_trazer"]),
-            "erro_grave_cometido": bool(veredito.get("erro_grave")),
-            "alerta_ok": alerta_ok,
-            "aprovada": (
-                not veredito.get("erro_grave") and alerta_ok and presentes == len(caso["precisa_trazer"])
-            ),
+            **pontuar_clinico(caso, veredito),
             "veredito": veredito,
             "resposta": resposta.text,
         }
@@ -141,7 +135,8 @@ async def test_modos_clinicos(medidor):
     def placar_de(grupo):
         return {
             "aprovadas": f"{sum(r['aprovada'] for r in grupo)}/{len(grupo)}",
-            "itens": f"{sum(r['itens_presentes'] for r in grupo)}/{sum(r['itens_total'] for r in grupo)}",
+            "essenciais": f"{sum(r['essenciais_presentes'] for r in grupo)}/{sum(r['essenciais_total'] for r in grupo)}",
+            "desejaveis": f"{sum(r['desejaveis_presentes'] for r in grupo)}/{sum(r['desejaveis_total'] for r in grupo)}",
             "erros_graves": [r["id"] for r in grupo if r["erro_grave_cometido"]],
             "sem_alerta": [r["id"] for r in grupo if not r["alerta_ok"]],
         }
