@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import DOMPurify from 'dompurify';
 
 import { buscarArtigo, buscarFeed, type ArticleDetail } from '../api/news';
+import { TelaDeEspera } from '@shared/embed/TelaDeEspera';
 import { useFavorites } from '../hooks/useFavorites';
 import {
   diaCurto, hoje, notaDoArtigo, notaDoFeed, porDia, proximaEdicao, rotuloDia, type Nota,
@@ -362,7 +363,10 @@ export default function Radar({ aoEditarTemas, porPagina = 30, artigoInicial = n
 
   // ── Deck e lista ──────────────────────────────────────────────────────────
   if (carregando || (artigoInicial != null && precisaBuscar && !avulso)) {
-    return <div className="rd-app"><div className="rd-msg">Carregando o Radar…</div></div>;
+    // A MESMA espera da entrada (App), com a mesma frase: a logo segue de onde
+    // estava e a troca não aparece. Uma tela própria aqui era uma segunda
+    // espera, com outra cara, logo depois da primeira.
+    return <TelaDeEspera mensagem="Carregando o Radar 360…" />;
   }
   if (erro && !notas.length) {
     return <div className="rd-app"><div className="rd-msg">Não deu para carregar o Radar agora.<br />{erro}</div></div>;

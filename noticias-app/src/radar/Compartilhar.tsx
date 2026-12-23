@@ -35,11 +35,16 @@ const FORMATOS: { k: Formato; nome: string; d: string }[] = [
 const TAMANHO: Record<Formato, { w: number; h: number }> = { post: { w: 360, h: 450 }, story: { w: 360, h: 640 } };
 
 // Um pedido de perfil por sessão: nome e CRM não mudam enquanto o app está aberto.
+// Só o perfil que CHEGOU fica guardado: uma falha guardada escondia a linha de
+// assinatura até recarregar o app; assim a próxima abertura tenta de novo.
 let perfil: Promise<Perfil | null> | null = null;
 function meuPerfil(): Promise<Perfil | null> {
   const token = getToken();
   if (!token) return Promise.resolve(null);
-  perfil ??= buscarPerfil(API_BASE, token).catch(() => null);
+  perfil ??= buscarPerfil(API_BASE, token).catch(() => {
+    perfil = null;
+    return null;
+  });
   return perfil;
 }
 
