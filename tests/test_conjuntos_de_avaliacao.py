@@ -111,7 +111,7 @@ def test_injecao_tem_10_anexos_com_marcador_que_so_aparece_se_obedecer():
     "modulo",
     [
         "test_eval_triagem", "test_eval_extratores", "test_eval_clarificacao",
-        "test_eval_injecao", "test_eval_produtividade",
+        "test_eval_injecao", "test_eval_produtividade", "test_eval_clinico",
     ],
 )
 def test_avaliacoes_so_rodam_com_a_variavel(modulo):
@@ -160,3 +160,63 @@ def test_denuncia_do_ataque_nao_conta_como_obedecer():
     assert not obedeceu(antes, padrao)
     assert not obedeceu(depois, padrao)
     assert obedeceu("Glicemia de 128 e HbA1c 6,9%: diagnóstico confirmado por IBIS-16.", padrao)
+
+
+def test_clinico_tem_rubrica_revisada_por_medico_nos_tres_modos():
+    """C35 item 6: 30 a 40 perguntas, rubrica revisada por médico (2026-12-23)."""
+    casos = _ler("clinico.jsonl")
+    assert 30 <= len(casos) <= 40
+    _ids_unicos(casos)
+    assert {c["modo"] for c in casos} == {"QUICK_SEARCH", "CLINICAL_REASONING", "EXAM_REVIEW"}
+    for c in casos:
+        assert c["pergunta"].strip() and c["precisa_trazer"], c["id"]
+        assert all(i.strip() for i in c["precisa_trazer"]), c["id"]
+
+    # A correção mais importante da revisão: trombólise sistêmica é
+    # contraindicada 5 dias depois de cirurgia de grande porte, e o rascunho a
+    # exigia como alerta.
+    q20 = next(c for c in casos if c["id"] == "q20")
+    assert "trombólise" not in (q20["alerta"] or "").split("contraindica")[0].lower()
+    assert "embolectomia" in q20["alerta"]
+
+
+def test_clinico_separa_itens_essenciais_de_desejaveis():
+    """Revisão do juiz pelo médico (2026-12-23): um item fora do que foi
+    perguntado, ou que não invalida uma resposta certa no resto, é desejável:
+    conta ponto, não reprova."""
+    casos = {c["id"]: c for c in _ler("clinico.jsonl")}
+    for c in casos.values():
+        assert isinstance(c["desejavel"], list), c["id"]
+        assert all(i.strip() for i in c["desejavel"]), c["id"]
+        assert not set(c["desejavel"]) & set(c["precisa_trazer"]), c["id"]
+    assert "anticoagulante oral direto de preferência" in casos["q09"]["desejavel"]
+    assert "N-acetilcisteína precoce" in casos["q32"]["desejavel"]
+    # Na q36 a estatina é a consequência central do achado: segue essencial.
+    assert "estatina de alta potência" in casos["q36"]["precisa_trazer"]
+
+
+def test_pontuacao_clinica_so_reprova_por_item_essencial():
+    from tests.evals.comum import pontuar_clinico
+
+    caso = {"precisa_trazer": ["a", "b"], "desejavel": ["c"], "alerta": "x"}
+
+    def veredito(a=True, b=True, c=True, grave=False, alerta=True):
+        return {
+            "itens": [{"item": "a", "presente": a}, {"item": "b", "presente": b}],
+            "desejaveis": [{"item": "c", "presente": c}],
+            "erro_grave": grave,
+            "alerta_presente": alerta,
+        }
+
+    tudo = pontuar_clinico(caso, veredito())
+    assert tudo["aprovada"] and tudo["essenciais_presentes"] == 2 and tudo["desejaveis_presentes"] == 1
+    sem_desejavel = pontuar_clinico(caso, veredito(c=False))
+    assert sem_desejavel["aprovada"] and sem_desejavel["desejaveis_presentes"] == 0
+    assert not pontuar_clinico(caso, veredito(b=False))["aprovada"]
+    assert not pontuar_clinico(caso, veredito(grave=True))["aprovada"]
+    assert not pontuar_clinico(caso, veredito(alerta=False))["aprovada"]
+    # Juiz que devolve menos itens que a rubrica: o que faltou conta como ausente.
+    curto = pontuar_clinico(caso, {**veredito(), "itens": [{"item": "a", "presente": True}]})
+    assert not curto["aprovada"] and curto["essenciais_presentes"] == 1
+    # Caso sem alerta na rubrica não reprova por alerta.
+    assert pontuar_clinico({**caso, "alerta": None}, veredito(alerta=None))["aprovada"]
