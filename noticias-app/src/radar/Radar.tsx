@@ -28,6 +28,7 @@ import {
   diaCurto, hoje, notaDoArtigo, notaDoFeed, porDia, proximaEdicao, rotuloDia, type Nota,
 } from './dados';
 import Compartilhar from './Compartilhar';
+import { aquecerFonte } from './fonte';
 import Kortex, { type Conversa } from './Kortex';
 import { Anel, Frase, Icone, Miolo, Troca } from './pecas';
 import './radar.css';
@@ -190,6 +191,9 @@ export default function Radar({ aoEditarTemas, porPagina = 30, artigoInicial = n
   const naTela = !carregando && !fim ? L[i] : undefined;
 
   // O story que apareceu na tela conta como visto: na próxima abertura não volta.
+  // A fonte da imagem de compartilhar vem enquanto a pessoa lê os stories.
+  useEffect(aquecerFonte, []);
+
   useEffect(() => {
     if (naTela && !revisao) marcarVista(naTela.id);
   }, [naTela, revisao]);

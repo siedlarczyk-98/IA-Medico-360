@@ -36,6 +36,7 @@ import type { Perfil } from '@shared/onboarding/tipos';
 import { pedirLinkDeCompartilhar } from '../api/news';
 import { getToken } from '../lib/auth';
 import { diaCurto, legenda, type Nota } from './dados';
+import { fonteEmbutida } from './fonte';
 import { LOGO_PATHS, LOGO_VIEWBOX } from './logo';
 import { Desenho, Frase, Icone } from './pecas';
 
@@ -68,30 +69,6 @@ function meuPerfil(): Promise<Perfil | null> {
     return null;
   });
   return perfil;
-}
-
-/**
- * A fonte da peça, embutida UMA vez por sessão. Sem isto o html-to-image, a
- * cada imagem, relia todas as folhas de estilo e embutia as quatro variantes
- * da Plus Jakarta (latin, latin-ext, cirílico, vietnamita): era a maior parte
- * da espera de "Preparando a imagem…" no celular. O português cabe no latin.
- */
-const fonteLatina = new URL('./plus-jakarta-sans-latin.woff2', import.meta.url).href;
-let fontes: Promise<string> | null = null;
-function fonteEmbutida(): Promise<string> {
-  fontes ??= fetch(fonteLatina)
-    .then((r) => r.blob())
-    .then((b) => new Promise<string>((ok, erro) => {
-      const leitor = new FileReader();
-      leitor.onload = () => ok(`@font-face { font-family: 'Plus Jakarta Sans Variable'; font-style: normal; font-display: block; font-weight: 200 800; src: url(${leitor.result as string}) format('woff2-variations'); }`);
-      leitor.onerror = () => erro(leitor.error);
-      leitor.readAsDataURL(b);
-    }))
-    .catch((e) => {
-      fontes = null;
-      throw e;
-    });
-  return fontes;
 }
 
 /**
@@ -225,18 +202,24 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar, in
 
   // Tudo o que muda a imagem. A legenda não entra: vai à parte.
   const chave = [nota.id, tema, formato, assinatura?.nome ?? '', assinatura?.crm ?? ''].join('|');
+  const primeira = useRef(true);
   useEffect(() => {
-    if (naWebView || soTexto) return;
+    // No WhatsApp (que só manda texto) a imagem do post é gerada mesmo assim:
+    // é a mesma do Feed e do LinkedIn, e fica pronta antes da troca de destino.
+    if (naWebView) return;
     let vivo = true;
-    // Espera o molde pintar com a escolha nova (e não gera a cada toque seguido).
+    // Espera o molde pintar com a escolha nova (e não gera a cada toque
+    // seguido). Na abertura não há toques seguidos: começa já.
+    const espera = primeira.current ? 0 : 250;
+    primeira.current = false;
     const t = setTimeout(() => {
       if (!molde.current) return;
       gerarImagem(molde.current, w, h, `radar-360-${nota.id}.png`)
         .catch(() => null)
         .then((arquivo) => { if (vivo) setPronta({ chave, arquivo }); });
-    }, 250);
+    }, espera);
     return () => { vivo = false; clearTimeout(t); };
-  }, [chave, w, h, nota.id, naWebView, soTexto]);
+  }, [chave, w, h, nota.id, naWebView]);
 
   const atual = pronta?.chave === chave ? pronta : null;
   const gerando = atual == null;
