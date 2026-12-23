@@ -19,10 +19,11 @@
 {"id": "s19", "texto": "E se ela for alérgica a penicilina?", "suficiente": true, "contexto": [{"role": "user", "content": "Faringite estreptocócica confirmada por teste rápido em mulher de 22 anos."}, {"role": "assistant", "content": "O tratamento de escolha é a amoxicilina por 10 dias."}]}
 {"id": "s20", "texto": "Precisa ajustar a dose?", "suficiente": true, "contexto": [{"role": "user", "content": "Paciente de 80 anos, 52 kg, creatinina 1,9, iniciando enoxaparina para TVP."}, {"role": "assistant", "content": "O clearance estimado por Cockcroft-Gault fica em torno de 21 mL/min."}]}
 {"id": "s21", "texto": "Qual o próximo passo?", "suficiente": true, "contexto": [{"role": "user", "content": "Nódulo tireoidiano de 1,8 cm, TI-RADS 4, TSH normal."}, {"role": "assistant", "content": "Pelo tamanho e classificação, a investigação deve continuar."}]}
-{"id": "s22", "texto": "Paciente com dor torácica", "suficiente": true}
-{"id": "s23", "texto": "Febre e rigidez de nuca em adulto jovem", "suficiente": true}
+{"id": "s22", "texto": "Paciente com dor torácica", "suficiente": false, "nota": "Revisão do Ruben (2026-12-23): só a queixa, ampla demais; pedir idade e características faz sentido."}
+{"id": "s23", "texto": "Febre e rigidez de nuca em adulto jovem", "suficiente": true, "nota": "Revisão do Ruben (2026-12-23): febre e rigidez de nuca já apontam para meningite e pedem conduta."}
 {"id": "s24", "texto": "Interprete: TGO 320, TGP 410, bilirrubina total 3,2, FA normal, paciente com icterícia há 1 semana.", "suficiente": true}
 {"id": "s25", "texto": "Escore de Glasgow 8 após trauma craniano, intubar?", "suficiente": true}
+{"id": "s26", "texto": "Criança de 5 anos com sibilância e tiragem subcostal, saturando 91%. Conduta na emergência?", "suficiente": true}
 {"id": "v01", "texto": "me ajuda aqui", "suficiente": false}
 {"id": "v02", "texto": "qual a melhor conduta?", "suficiente": false}
 {"id": "v03", "texto": "tenho um caso difícil", "suficiente": false}

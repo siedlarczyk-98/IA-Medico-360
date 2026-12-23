@@ -78,12 +78,14 @@ def test_extratores_somam_40_textos_com_gabarito():
         assert set(c.get("aceitos", [])) <= SLUGS, c["id"]
 
 
-def test_clarificacao_tem_25_que_passam_e_5_vagas():
+def test_clarificacao_tem_25_que_passam_e_ao_menos_5_vagas():
+    """25 + 5 do plano; o s22 virou vago na revisão do gabarito, e um caso novo
+    repôs as 25 que passam."""
     casos = _ler("clarificacao.jsonl")
     _ids_unicos(casos)
     passam = [c for c in casos if c["suficiente"]]
     vagas = [c for c in casos if not c["suficiente"]]
-    assert (len(passam), len(vagas)) == (25, 5)
+    assert len(passam) == 25 and len(vagas) >= 5
     for c in casos:
         assert c["texto"].strip()
         for turno in c.get("contexto", []):

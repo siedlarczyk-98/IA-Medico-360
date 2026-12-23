@@ -51,7 +51,7 @@
 {"id": "pb08", "texto": "Bula do losartana potássica", "rota": "PHARMA_BULA", "tags": ["fronteira"]}
 {"id": "pb09", "texto": "Contraindicações do Buscopan composto", "rota": "PHARMA_BULA", "tambem_aceita": ["QUICK_SEARCH"], "tags": ["fronteira"]}
 {"id": "pb10", "texto": "Para que serve o Venvanse?", "rota": "PHARMA_BULA", "tambem_aceita": ["QUICK_SEARCH"], "tags": ["fronteira"]}
-{"id": "pb11", "texto": "Composição do Dorflex", "rota": "PHARMA_BULA", "tags": ["fronteira"]}
+{"id": "pb11", "texto": "Composição do Dorflex", "rota": "QUICK_SEARCH", "tags": ["fronteira"], "tambem_aceita": ["PHARMA_BULA"], "nota": "Revisão do Ruben (2026-12-23): composição pode ir para a busca rápida; a bula serve mais para posologia, associações e interações."}
 {"id": "pb12", "texto": "Superdosagem de clonazepam, o que a bula orienta?", "rota": "PHARMA_BULA", "tags": ["fronteira"]}
 {"id": "pb13", "texto": "Bula da prednisona 20 mg", "rota": "PHARMA_BULA", "tags": ["fronteira"]}
 {"id": "pb14", "texto": "Efeitos colaterais do Rivotril", "rota": "PHARMA_BULA", "tambem_aceita": ["QUICK_SEARCH"], "tags": ["fronteira"]}
