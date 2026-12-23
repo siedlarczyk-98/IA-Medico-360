@@ -38,6 +38,26 @@ export interface TemaSugerido extends Tema {
  */
 export type OrigemSugestao = 'curadoria' | 'social';
 
+/**
+ * Card do Radar 360 (formato em `app/news/services/news_card.py`). O redator
+ * preenche, o sistema confere os números contra o abstract e o revisor confere
+ * o texto. Nulo nos posts publicados antes do Radar.
+ */
+export interface CardRadar {
+  figura: 'proporcao' | 'reducao_relativa' | 'dois_grupos' | 'melhora_piora' | 'so_frase';
+  /** [antes, destaque, depois] */
+  frase: [string, string, string];
+  titulo_curto: string;
+  achado: string;
+  pontos: { rotulo: string; texto: string }[];
+  valor?: number;
+  valor_texto?: string;
+  legenda?: string;
+  medida?: string;
+  grupos?: { nome: string; valor: number; valor_texto: string }[];
+  itens?: { direcao: 'aumentou' | 'diminuiu' | 'sem_diferenca'; texto: string; alerta: boolean }[];
+}
+
 export interface Highlight {
   id: number;
   journal_slug: string;
@@ -68,6 +88,8 @@ export interface Highlight {
    * relevante), e é melhor do que a tela ficar sem capa nenhuma.
    */
   score?: number;
+  /** Opcional pela janela de deploy: um backend anterior ao Radar não manda. */
+  card?: CardRadar | null;
 }
 
 /** `sem_conteudo` = não publicaram nada. `sem_match` = os temas estão estreitos. */
@@ -88,6 +110,7 @@ export interface ArticleDetail {
   authors: string | null;
   published_date: string | null;
   visible_at: string | null;
+  card?: CardRadar | null;
 }
 
 export interface MeusTemas {
