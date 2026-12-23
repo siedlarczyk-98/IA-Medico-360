@@ -955,6 +955,16 @@ conduta é desejada, muda o prompt (C36); se não, muda a rubrica.
   64% mais tokens de saída (72,6 mil contra 44,2 mil), 3 respostas cortadas em
   4096 tokens e, na q20, alteplase como primeira linha. Fica o Sonnet 5; o 5.5
   volta à mesa no C38, quando o esforço passar a ser controlado pelo parâmetro.
+  (Voltou e ganhou: ver o C38.)
+  **Terceira passada, unificação (2026-12-23).** Aviso legal (`SEM_AVISO_LEGAL`),
+  limites (`LIMITES`), honestidade (`HONESTIDADE`) e referências (`REFERENCIAS`,
+  com título, autores e ano) viraram um texto só nos três modos clínicos. Ficam de
+  fora de propósito o Data Ocean (a honestidade dele é sobre a base consultada), a
+  produtividade (regra própria do C41) e as referências no exame (discute o
+  material anexado). Com o Sonnet 5.5, nos dois esforços: geral **28/36 antes e
+  depois**, modos do Sonnet de 21/22 para **22/22 (rápido) e 21/22 (detalhado)**,
+  busca rápida 6/14 e 7/14 (era 7/14; dentro do ruído do juiz), injeção **0/10**.
+  **C36 feito.**
 - **C37 — Reescrita do prompt de triagem**, resolvendo o gabarito duplo
   (`triage_service.py:55, 58, 77, 90`) e trocando a confiança numérica por
   alta/média/baixa.
