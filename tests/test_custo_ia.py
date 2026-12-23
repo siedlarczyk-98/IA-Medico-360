@@ -50,6 +50,13 @@ async def test_cache_da_anthropic_entra_no_custo(db, model_pricing_factory):
     assert custo == Decimal("0.015000")
 
 
+async def test_leitura_de_cache_do_sonnet_5_5_custa_metade(db, model_pricing_factory):
+    """Sonnet 5.5: entrada a $2, leitura de cache a $0,10 (5%, não 10%)."""
+    await model_pricing_factory("claude-sonnet-5-5", "anthropic", "2.00", "10.00")
+    custo = await pricing.calculate_cost(db, "claude-sonnet-5-5", 0, 0, cache_leitura=1_000_000)
+    assert custo == Decimal("0.100000")
+
+
 async def test_sem_cache_o_custo_nao_muda(db, model_pricing_factory):
     await model_pricing_factory("claude-teste", "anthropic", "3.00", "15.00")
     assert await pricing.calculate_cost(db, "claude-teste", 1000, 100) == Decimal("0.004500")

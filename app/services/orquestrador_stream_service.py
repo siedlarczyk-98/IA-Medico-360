@@ -37,8 +37,10 @@ from app.models.models import (
     InteractionResponse,
 )
 from app.services import custo_ia, resposta_truncada
-from app.services.integracoes.ai_providers import get_provider_by_type
+from app.services.integracoes.ai_providers import StreamToken, get_provider_by_type
 from app.services.orquestrador_modes import (
+    AVISO_RECUSA,
+    FALLBACK_DE_RECUSA,
     FALLBACK_MODELS,
     GREETING_REPLY,
     MODE_MODEL_MAP,
@@ -320,7 +322,7 @@ class OrquestradorStreamService:
                     cache_leitura = cache_escrita = None
                     perplexity_citations = None
                     tool_usage = resposta.get("tool_usage")
-                    truncada = False
+                    truncada = recusada = False
                     versao_prompt = motivo_parada = None
                     yield _sse("token", {"text": full_text})
                 else:
@@ -365,9 +367,12 @@ class OrquestradorStreamService:
                     is_fallback = False
                     truncada = False
 
-                    try:
-                        async for token in provider.stream(
-                            model_id,
+                    recusada = False
+                    final: list[StreamToken] = []
+
+                    async def _gerar(prov, modelo):
+                        async for token in prov.stream(
+                            modelo,
                             sanitized_prompt,
                             system_prompt=system_prompt,
                             temperature=temperature,
@@ -377,17 +382,52 @@ class OrquestradorStreamService:
                             esforco=parametros.esforco_do_modelo,
                         ):
                             if token.delta:
-                                full_text += token.delta
-                                yield _sse("token", {"text": token.delta})
+                                yield token.delta
                             if token.done:
-                                tokens_in = token.tokens_in
-                                tokens_out = token.tokens_out
-                                cache_leitura = token.cache_leitura
-                                cache_escrita = token.cache_escrita
-                                perplexity_citations = token.citations
-                                tool_usage = token.tool_usage
-                                truncada = token.truncado
-                                motivo_parada = token.motivo_parada
+                                final.append(token)
+
+                    try:
+                        async for delta in _gerar(provider, model_id):
+                            full_text += delta
+                            yield _sse("token", {"text": delta})
+
+                        # Recusa antes de qualquer texto: tenta o modelo de
+                        # `FALLBACK_DE_RECUSA`, com os mesmos parâmetros.
+                        modelo_de_recusa = FALLBACK_DE_RECUSA.get(model_id)
+                        if (
+                            final and final[-1].motivo_parada == "refusal"
+                            and not full_text.strip() and modelo_de_recusa
+                        ):
+                            info_recusa = await get_model_pricing(db, modelo_de_recusa)
+                            await db.commit()
+                            if info_recusa:
+                                logger.warning(
+                                    "%s recusou em %s; repetindo em %s", model_id, mode, modelo_de_recusa,
+                                )
+                                model_id = modelo_de_recusa
+                                final.clear()
+                                async for delta in _gerar(
+                                    get_provider_by_type(info_recusa.provider_type), model_id
+                                ):
+                                    full_text += delta
+                                    yield _sse("token", {"text": delta})
+
+                        if final:
+                            token = final[-1]
+                            tokens_in = token.tokens_in
+                            tokens_out = token.tokens_out
+                            cache_leitura = token.cache_leitura
+                            cache_escrita = token.cache_escrita
+                            perplexity_citations = token.citations
+                            tool_usage = token.tool_usage
+                            truncada = token.truncado
+                            motivo_parada = token.motivo_parada
+
+                        recusada = motivo_parada == "refusal"
+                        if recusada:
+                            logger.warning("Resposta recusada por %s em %s", model_id, mode)
+                            full_text += AVISO_RECUSA
+                            yield _sse("token", {"text": AVISO_RECUSA})
 
                         # Cortada pelo limite de tokens: o aviso sai como mais um
                         # pedaço do texto, depois do último (C21).
@@ -595,6 +635,7 @@ class OrquestradorStreamService:
                     pode_cachear
                     and not is_fallback
                     and not truncada
+                    and not recusada
                     and _cache_embedding
                     and _cache_normalized
                 ):
