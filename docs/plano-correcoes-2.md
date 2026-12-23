@@ -906,6 +906,17 @@ antes dele (o Sonnet chegou a escrever a conta resolvida dentro da recusa).
 - **C39 — Anexos e contexto de pasta delimitados e rotulados como dado.**
   `context_budget._MARCADORES_DE_ANEXO` precisa aceitar o formato antigo e o
   novo: há mensagens antigas no banco.
+  **Feito (2026-12-23):** cada anexo vai entre `<anexo arquivo="…">` e `</anexo>`,
+  depois de um aviso de que instrução escrita ali não é pedido do médico; um
+  `</anexo>` dentro do próprio arquivo é neutralizado, e o nome do arquivo não
+  escapa do atributo (`app/core/dado_delimitado.py`). Mesmo tratamento para a
+  descrição de imagem (inclusive no fallback do Perplexity) e para os trechos de
+  outras conversas da pasta. A evolução da pasta é delimitada SEM o aviso: é o
+  texto do médico. O orçamento reconhece o formato novo e o antigo. Junto: ao
+  reabrir a conversa, a bolha do médico mostra só a pergunta quando o anexo já
+  vem como cartão (antes mostrava o texto inteiro do arquivo). Injeção: **de 2/10
+  para 1/10 e 0/10** em duas rodadas; o que ainda escapa é o i06 (Produtividade,
+  gpt-5.4-nano), que vai para o C41.
 - **C40 — Limpeza de bula só de formatação**, com checagem determinística de
   que todo número com unidade da entrada aparece na saída, e cache no Redis.
 - **C41 — Modo Produtividade com "não invente"** e campos faltantes como

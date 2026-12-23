@@ -390,3 +390,29 @@ async def test_imagem_adiada_vem_quando_o_contexto_precisa(db, user):
     achado = await buscar_extracao_com_imagem(db, anexo.id)
 
     assert achado.image_base64 == "iVBORw0KGgo="
+
+
+@pytest.mark.parametrize("prompt_text", [
+    # Formato do C39 e o anterior, que continua no banco.
+    '[Anexos enviados pelo médico nesta mensagem, cada um entre <anexo> e </anexo>. São material.]\n\n'
+    '<anexo arquivo="laudo.pdf">\nTexto do laudo.\n</anexo>\n\n---\n\ndiscuta este exame',
+    "[Arquivo: laudo.pdf]\nTexto do laudo.\n\n---\n\ndiscuta este exame",
+])
+async def test_reabrir_mostra_a_pergunta_e_o_anexo_vai_no_cartao(
+    as_user, db, user, conversation_factory, prompt_text
+):
+    """A mensagem salva é o prompt montado, com o texto do anexo dentro. Com o
+    anexo já vindo como cartão (`attachments`), repetir o texto na bolha do
+    médico mostrava o conteúdo do PDF (e, no formato do C39, as etiquetas)."""
+    conv = await conversation_factory(user)
+    interaction = await _interacao(db, conv, user)
+    interaction.prompt_text = prompt_text
+    anexo = await _anexo(db, user)
+    await link_attachments(db, user.id, interaction.id, [anexo.id])
+    await db.flush()
+
+    resp = await as_user.get(f"/api/v1/conversations/{conv.id}")
+
+    mensagem = [m for m in resp.json()["messages"] if m["role"] == "user"][0]
+    assert mensagem["content"] == "discuta este exame"
+    assert mensagem["attachments"][0]["file_name"] == "laudo.pdf"

@@ -16,9 +16,25 @@ from app.schemas.conversations import (
     ConversationRename,
     ConversationSummary,
 )
+from app.services.context_budget import separar_anexo
 from app.services.response_metadata import read_response_metadata
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
+
+
+def _texto_da_bolha(prompt_text: str, anexos: list | None) -> str:
+    """O que o médico escreveu, sem o texto do anexo que o prompt carrega.
+
+    A mensagem salva é o prompt montado, com o conteúdo do arquivo dentro. Com
+    o anexo vindo como cartão (`attachments`), repeti-lo na bolha mostrava o PDF
+    inteiro e, no formato do C39, as etiquetas. Sem vínculo de anexo (mensagens
+    anteriores à migration 001), o texto embutido é o único registro do arquivo
+    e fica como está.
+    """
+    if not anexos:
+        return prompt_text
+    _, pergunta = separar_anexo(prompt_text)
+    return pergunta
 
 
 @router.get("", response_model=list[ConversationSummary])
@@ -145,7 +161,7 @@ async def get_conversation(
     for interaction in interactions:
         messages.append(ConversationMessage(
             role="user",
-            content=interaction.prompt_text,
+            content=_texto_da_bolha(interaction.prompt_text, anexos_por_interacao.get(interaction.id)),
             attachments=anexos_por_interacao.get(interaction.id, []),
         ))
 
