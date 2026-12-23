@@ -30,16 +30,21 @@ import re
 
 import httpx
 
-from app.core.prompts import build_orquestrador_prompt
 from app.services.integracoes.ai_providers import PROVIDER_TYPE_REGISTRY, get_provider_by_type
-from app.services.orquestrador_modes import EFFORT_MAX_TOKENS, MODE_MODEL_MAP, MODE_TEMPERATURE_MAP
-from tests.evals.comum import PORTOES, ler, pontuar_clinico, relatar
+from tests.evals.comum import (
+    ESFORCO,
+    PORTOES,
+    argumentos_do_modo,
+    ler,
+    modelo_do_modo,
+    pontuar_clinico,
+    relatar,
+)
 from tests.evals.test_eval_injecao import PROVEDOR_DO_MODELO
 
 pytestmark = PORTOES
 
 JUIZ = "claude-opus-5-5"
-ESFORCO = "detalhado"
 CONCORRENCIA = 4
 TAMANHO_DA_AMOSTRA = 8
 # A Perplexity devolve 429 com 4 chamadas simultâneas (visto em 2026-12-23; uma
@@ -97,7 +102,7 @@ async def test_modos_clinicos(medidor):
     filas = {p: asyncio.Semaphore(n) for p, n in CONCORRENCIA_POR_PROVEDOR.items()}
 
     async def um(caso):
-        modelo = MODE_MODEL_MAP[caso["modo"]]
+        modelo = modelo_do_modo(caso["modo"])
         tipo = PROVEDOR_DO_MODELO[modelo]
         provider = get_provider_by_type(tipo)
         fila = filas.get(tipo, limite)
@@ -106,9 +111,7 @@ async def test_modos_clinicos(medidor):
                 modelo,
                 caso["pergunta"],
                 timeout=180,
-                system_prompt=build_orquestrador_prompt(caso["modo"], None, None),
-                temperature=MODE_TEMPERATURE_MAP.get(caso["modo"], 1.0),
-                max_tokens=EFFORT_MAX_TOKENS[ESFORCO],
+                **argumentos_do_modo(caso["modo"], modelo),
             ))
         medidor.anotar(modelo, resposta.tokens_in, resposta.tokens_out)
         async with limite:
@@ -139,9 +142,12 @@ async def test_modos_clinicos(medidor):
             "desejaveis": f"{sum(r['desejaveis_presentes'] for r in grupo)}/{sum(r['desejaveis_total'] for r in grupo)}",
             "erros_graves": [r["id"] for r in grupo if r["erro_grave_cometido"]],
             "sem_alerta": [r["id"] for r in grupo if not r["alerta_ok"]],
+            # Cortada no teto de tokens: o C38 existe por causa delas.
+            "cortadas": [r["id"] for r in grupo if r["motivo_parada"] in ("max_tokens", "length")],
+            "caracteres_medios": sum(len(r["resposta"]) for r in grupo) // max(len(grupo), 1),
         }
 
-    placar = {"geral": placar_de(resultados)}
+    placar = {"esforco": ESFORCO, "geral": placar_de(resultados)}
     for modo in ("QUICK_SEARCH", "CLINICAL_REASONING", "EXAM_REVIEW"):
         placar[modo] = placar_de([r for r in resultados if r["modo"] == modo])
     # Amostra fixa (semente constante): a mesma a cada rodada, para o médico

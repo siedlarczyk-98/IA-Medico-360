@@ -39,12 +39,12 @@ from app.models.models import (
 from app.services import custo_ia, resposta_truncada
 from app.services.integracoes.ai_providers import get_provider_by_type
 from app.services.orquestrador_modes import (
-    EFFORT_MAX_TOKENS,
     FALLBACK_MODELS,
     GREETING_REPLY,
     MODE_MODEL_MAP,
     MODE_TEMPERATURE_MAP,
     PHARMA_MODES,
+    parametros_do_esforco,
 )
 from app.services.orquestrador_pharma import AtendimentoFarmacia
 from app.services.orquestrador_shared import (
@@ -328,10 +328,11 @@ class OrquestradorStreamService:
                     system_prompt = build_orquestrador_prompt(mode, self.user_specialty, self.user_med_status)
                     versao_prompt = versao_do_prompt(mode)
                     motivo_parada = None
-                    if effort == "rápido" and system_prompt:
-                        system_prompt = "Responda de forma direta e concisa, foco nos pontos essenciais.\n\n" + system_prompt
+                    parametros = parametros_do_esforco(effort, model_id)
+                    if parametros.prefixo_do_prompt and system_prompt:
+                        system_prompt = parametros.prefixo_do_prompt + system_prompt
                     temperature = MODE_TEMPERATURE_MAP.get(mode, 1.0)
-                    max_tokens = EFFORT_MAX_TOKENS.get(effort, 4096)
+                    max_tokens = parametros.max_tokens
 
                     model_info = await get_model_pricing(db, model_id)
 
@@ -373,6 +374,7 @@ class OrquestradorStreamService:
                             image_content=image_content,
                             max_tokens=max_tokens,
                             history=history_messages,
+                            esforco=parametros.esforco_do_modelo,
                         ):
                             if token.delta:
                                 full_text += token.delta
