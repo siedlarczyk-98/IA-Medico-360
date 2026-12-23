@@ -1,0 +1,56 @@
+"""
+C36: blocos comuns nos prompts dos modos, primeira passada.
+
+A primeira passada só reorganiza: o texto que o modelo recebe continua idêntico
+ao de antes, byte a byte. Quem garante é a versão de cada prompt (SHA-256, C35
+item 5) fixada abaixo. Se ela mudou, o texto mudou, e mudar texto de prompt
+clínico pede rodar `tests/evals` (C35) e registrar a rodada no plano antes de
+atualizar a versão aqui.
+"""
+
+from app.core import prompts
+from app.core.prompts import MODE_SYSTEM_PROMPTS, versao_do_prompt
+
+# Linha de base de 2026-12-23, a mesma das avaliações do C35.
+VERSOES = {
+    "QUICK_SEARCH": "96fb637644ab",
+    "CLINICAL_REASONING": "10b3f060db23",
+    "PRODUCTIVITY": "892edc4f40b4",
+    "EXAM_REVIEW": "ba2c2724a73c",
+    "DATA_OCEAN": "868d429005b8",
+}
+
+
+def test_texto_dos_prompts_nao_mudou():
+    atuais = {modo: versao_do_prompt(modo) for modo in MODE_SYSTEM_PROMPTS}
+    assert atuais == VERSOES, (
+        "O texto de um prompt de modo mudou. Rode as avaliações (tests/evals), "
+        "registre a rodada no plano e só então atualize VERSOES."
+    )
+
+
+def test_idioma_vem_de_um_bloco_so():
+    assert prompts.IDIOMA.startswith("Responda SEMPRE em português do Brasil")
+    for modo in ("QUICK_SEARCH", "CLINICAL_REASONING", "PRODUCTIVITY"):
+        assert prompts.IDIOMA_EM_QUALQUER_PERGUNTA in MODE_SYSTEM_PROMPTS[modo], modo
+    for modo in ("EXAM_REVIEW", "DATA_OCEAN"):
+        assert prompts.IDIOMA in MODE_SYSTEM_PROMPTS[modo], modo
+
+
+def test_papel_nomeia_a_plataforma_em_todos_os_modos():
+    for modo, texto in MODE_SYSTEM_PROMPTS.items():
+        assert texto.startswith("Você é ") and prompts.PLATAFORMA in texto.split("\n", 1)[0], modo
+
+
+def test_sem_aviso_legal_vem_do_bloco_onde_o_texto_ja_era_igual():
+    for modo in ("CLINICAL_REASONING", "DATA_OCEAN"):
+        assert prompts.SEM_AVISO_LEGAL in MODE_SYSTEM_PROMPTS[modo], modo
+
+
+def test_texto_do_prompt_de_clarificacao_nao_mudou():
+    """Mudou em 2026-12-23 com a rodada registrada no plano (C35): de 2/25
+    bloqueios indevidos para 0/25 em três rodadas, com as 6 vagas detectadas."""
+    import hashlib
+
+    texto = prompts.SYSTEM_PROMPT_CLARIFICATION
+    assert hashlib.sha256(texto.encode("utf-8")).hexdigest()[:12] == "250e4ffdb912"
