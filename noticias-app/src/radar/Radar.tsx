@@ -1,17 +1,20 @@
 /**
- * Radar 360: os stories da edição e, no fim, a lista dela e das anteriores.
+ * Radar 360: os stories do que é novo para a pessoa e, no fim, a lista por dia.
  * ---------------------------------------------------------------------------
  * Portado do design (m360-radar.jsx). Três telas:
  *
- *   deck  -> um card por notícia da edição; o último slide é a lista
+ *   deck  -> um card por notícia nova; o último slide é a lista
  *   ler   -> o card em cima, os pontos, o resumo do estudo e a fonte
  *
- * Os stories são as notícias da edição MAIS RECENTE que tem algo nos temas da
- * pessoa, e não só as de hoje: fim de semana não tem edição, e a de quarta
- * (Nature Medicine) traz dois ou três estudos, às vezes nenhum nos temas. Só
- * "hoje" deixava o deck vazio nesses dias e o app abria direto na lista. Item
- * de preenchimento (entrou para a tela não ficar vazia) nunca vira story: vai
- * para a lista, marcado como fora dos temas.
+ * Os stories são o que é NOVO para a pessoa: as notícias dos temas dela dos
+ * últimos 7 dias que ainda não passaram pelo deck, da mais nova para a mais
+ * antiga, até 10. Como no Instagram, um story conta como visto quando aparece
+ * na tela. Antes eram só as de uma edição (primeiro a de hoje, depois a mais
+ * recente com algo nos temas): numa edição com um estudo só nos temas, o deck
+ * tinha um story só, e quem pulava um dia perdia a edição dele. Sem nada novo,
+ * o deck é a última edição e abre na lista, para rever. Item de preenchimento
+ * (entrou para a tela não ficar vazia) nunca vira story: vai para a lista,
+ * marcado como fora dos temas.
  *
  * Lidas ficam no aparelho (localStorage); favoritos, no servidor.
  */
@@ -42,18 +45,27 @@ const SANITIZACAO_DO_POST = {
 const LIMITE_MAXIMO = 300;
 const ARRASTE_MINIMO = 56;
 
-// ── Estado local: lidas e "já vi tudo hoje" ─────────────────────────────────
+// ── Estado local: lidas (abertas) e vistas (passaram pelo deck) ─────────────
 
 const CHAVE_LIDAS = 'radar.lidas';
-const CHAVE_VISTO = 'radar.visto';
+const CHAVE_VISTAS = 'radar.vistas';
+const JANELA_DO_DECK_MS = 7 * 24 * 3600 * 1000;
+const MAX_STORIES = 10;
 
-function lerLidas(): number[] {
+function lerIds(chave: string): number[] {
   try {
-    const v = JSON.parse(localStorage.getItem(CHAVE_LIDAS) ?? '[]');
+    const v = JSON.parse(localStorage.getItem(chave) ?? '[]');
     return Array.isArray(v) ? v.filter((x) => typeof x === 'number') : [];
   } catch {
     return [];
   }
+}
+const lerLidas = () => lerIds(CHAVE_LIDAS);
+
+/** Grava direto no aparelho, sem estado: o deck usa as vistas DA CHEGADA. */
+function marcarVista(id: number) {
+  const vistas = lerIds(CHAVE_VISTAS);
+  if (!vistas.includes(id)) guardar(CHAVE_VISTAS, [...vistas, id].slice(-1000));
 }
 
 function guardar(chave: string, valor: unknown) {
@@ -61,16 +73,6 @@ function guardar(chave: string, valor: unknown) {
     localStorage.setItem(chave, JSON.stringify(valor));
   } catch {
     // Navegação privada ou cota cheia: perde-se só a marcação de lida.
-  }
-}
-
-/** O dia da última edição que a pessoa viu até o fim. */
-function edicaoVista(): string | null {
-  try {
-    const v = localStorage.getItem(CHAVE_VISTO);
-    return v ? (JSON.parse(v) as string) : null;
-  } catch {
-    return null;
   }
 }
 
@@ -158,11 +160,19 @@ export default function Radar({ aoEditarTemas, porPagina = 30, artigoInicial = n
   const [compartilhando, setCompartilhando] = useState<Nota | null>(null);
 
   const edicoes = useMemo(() => porDia(notas), [notas]);
-  const doDeck = edicoes.find((e) => e.notas.some((n) => !n.preenchimento));
-  const dia = doDeck?.dia ?? hoje();
-  const L = doDeck?.notas.filter((n) => !n.preenchimento) ?? [];
-  const foraDaEdicao = doDeck?.notas.filter((n) => n.preenchimento) ?? [];
-  const anteriores = edicoes.filter((e) => e !== doDeck);
+  // Vistas e lidas de quando o app abriu: o deck não pode mudar enquanto a
+  // pessoa passa por ele.
+  const [vistasNaChegada] = useState(() => lerIds(CHAVE_VISTAS));
+  const [lidasNaChegada] = useState(lidas);
+  const [chegada] = useState(() => Date.now());
+  const novas = useMemo(() => notas
+    .filter((n) => !n.preenchimento && chegada - n.data.getTime() <= JANELA_DO_DECK_MS
+      && !vistasNaChegada.includes(n.id) && !lidasNaChegada.includes(n.id))
+    .sort((a, b) => b.data.getTime() - a.data.getTime())
+    .slice(0, MAX_STORIES), [notas, chegada, vistasNaChegada, lidasNaChegada]);
+  // Sem nada novo: a última edição com algo nos temas, aberta na lista.
+  const revisao = novas.length === 0;
+  const L = revisao ? edicoes.find((e) => e.notas.some((n) => !n.preenchimento))?.notas.filter((n) => !n.preenchimento) ?? [] : novas;
   const N = L.length;
 
   // Escuro e menta alternados dentro de cada dia, como no design.
@@ -173,22 +183,16 @@ export default function Radar({ aoEditarTemas, porPagina = 30, artigoInicial = n
   }, [edicoes]);
   const tema = (n: Nota) => temas.get(n.id) ?? 'noite';
 
-  // Onde o deck começa: na lista, para quem já viu esta edição; senão, na
-  // primeira notícia não lida. Fica nulo até o feed chegar.
-  // As lidas de quando o app abriu: o ponto de partida não pode mudar enquanto
-  // a pessoa lê.
-  const [vista] = useState(edicaoVista);
-  const volta = vista === dia;
-  const [lidasNaChegada] = useState(lidas);
+  // Com novidade, o deck começa na primeira; sem, na lista.
   const [indice, setIndice] = useState<number | null>(null);
-  const primeiraNaoLida = L.findIndex((n) => !lidasNaChegada.includes(n.id));
-  const inicial = volta || primeiraNaoLida < 0 ? N : primeiraNaoLida;
-  const i = Math.min(indice ?? inicial, N);
+  const i = Math.min(indice ?? (revisao ? N : 0), N);
   const fim = i === N;
+  const naTela = !carregando && !fim ? L[i] : undefined;
 
+  // O story que apareceu na tela conta como visto: na próxima abertura não volta.
   useEffect(() => {
-    if (fim && !carregando) guardar(CHAVE_VISTO, dia);
-  }, [fim, carregando, dia]);
+    if (naTela && !revisao) marcarVista(naTela.id);
+  }, [naTela, revisao]);
 
   useEffect(() => {
     if (!aviso) return;
@@ -391,12 +395,12 @@ export default function Radar({ aoEditarTemas, porPagina = 30, artigoInicial = n
   return (
     <div className="rd-app">
       <div className="rn-top">
-        <b>{rotuloDia(dia)}</b>
+        <b>{rotuloDia(atual && !fim ? atual.dia : hoje())}</b>
         <span>{!N ? '' : fim ? 'Em dia' : N > 1 ? `${i + 1} de ${N}` : '1 notícia'}</span>
         {N > 0 && <button type="button" className="rn-tx" onClick={() => ir(fim ? 0 : N)}>{fim ? 'Rever' : 'Ver lista'}</button>}
         {fim && <button type="button" className="ib" aria-label="Escolher temas" onClick={aoEditarTemas}><Icone n="sliders" /></button>}
       </div>
-      {N > 1 && !(volta && fim) && (
+      {N > 1 && !(revisao && fim) && (
         <div className="rn-seg">
           {L.map((n, k) => (
             <button type="button" key={n.id} className={k <= i ? 'on' : ''} aria-label={`Notícia ${k + 1} de ${N}`}
@@ -425,17 +429,17 @@ export default function Radar({ aoEditarTemas, porPagina = 30, artigoInicial = n
           ))}
           <div className="rs" style={{ visibility: fim || dx ? 'visible' : 'hidden' }}>
             <div className="rd-l">
-              {N ? L.map(linha) : (
+              {!N && (
                 <div className="rd-0">
                   <h2>Nada novo hoje</h2>
-                  <p>{proximaEdicao(dia)}</p>
+                  <p>{proximaEdicao(hoje())}</p>
                 </div>
               )}
-              {foraDaEdicao.map(linha)}
-              {anteriores.map((e) => (
+              {/* Todas as edições, por dia; dentro do dia, o que é dos temas primeiro. */}
+              {edicoes.map((e) => (
                 <div key={e.dia} style={{ display: 'contents' }}>
                   <div className="rd-g"><b>{rotuloDia(e.dia)}</b><span>{e.revistas}</span></div>
-                  {e.notas.map(linha)}
+                  {[...e.notas.filter((n) => !n.preenchimento), ...e.notas.filter((n) => n.preenchimento)].map(linha)}
                 </div>
               ))}
               {temMais && <button type="button" className="rn-b o rd-mais" onClick={carregarMais}>Carregar mais</button>}

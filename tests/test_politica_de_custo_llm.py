@@ -81,6 +81,7 @@ POLITICA_DE_CUSTO: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/news/articles/{article_id}"): NAO_GASTA,
     ("POST", "/api/v1/news/articles/{article_id}/compartilhar"): NAO_GASTA,
     ("GET", "/api/v1/news/compartilhar/{token}"): NAO_GASTA,
+    ("GET", "/api/v1/news/compartilhar/{token}/abrir"): NAO_GASTA,
     ("GET", "/api/v1/news/favorites"): NAO_GASTA,
     ("GET", "/api/v1/news/highlights"): NAO_GASTA,
     # Prévia de palavra-chave: casa termos contra artigos já coletados, sem LLM.

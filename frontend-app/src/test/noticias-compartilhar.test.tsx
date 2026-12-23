@@ -45,28 +45,32 @@ beforeEach(() => {
   delete (window as { ReactNativeWebView?: unknown }).ReactNativeWebView;
 });
 
-it('a imagem fica pronta antes do toque e o share sai no próprio clique', async () => {
+it('no WhatsApp vai só texto: o resumo e o link, por wa.me, sem imagem', async () => {
+  // Também dentro do app da Waid: wa.me é outro domínio, a WebView abre.
+  (window as { ReactNativeWebView?: unknown }).ReactNativeWebView = {};
   render(<Compartilhar nota={nota} temaInicial="noite" aoFechar={() => {}} aoAvisar={() => {}} />);
 
-  const botao = await screen.findByRole('button', { name: 'Compartilhar no WhatsApp' }, { timeout: 2000 });
-  fireEvent.click(botao);
-
-  // Síncrono: nada de esperar a imagem entre o toque e o share.
-  expect(share).toHaveBeenCalledTimes(1);
-  const [dados] = share.mock.calls[0] as unknown as [ShareData];
-  expect(dados.files?.[0].name).toBe('radar-360-7.png');
-  // No WhatsApp a legenda vai junto da imagem.
-  expect(dados.text).toContain('Destaque 7');
+  const link = screen.getByRole('link', { name: 'Compartilhar no WhatsApp' });
+  const href = new URL(link.getAttribute('href') ?? '');
+  expect(href.origin).toBe('https://wa.me');
+  const texto = href.searchParams.get('text') ?? '';
+  expect(texto).toContain('Destaque 7');
+  expect(texto).toContain(`${window.location.origin}/artigo/7`);
+  expect(screen.queryByRole('button', { name: /Cor do card/ })).not.toBeInTheDocument();
+  expect(share).not.toHaveBeenCalled();
 });
 
-it('no Feed a legenda vai copiada, não junto da imagem', async () => {
+it('no Feed a imagem fica pronta antes do toque, o share sai no próprio clique e a legenda vai copiada', async () => {
   const aoAvisar = vi.fn();
   render(<Compartilhar nota={nota} temaInicial="noite" aoFechar={() => {}} aoAvisar={aoAvisar} />);
 
   fireEvent.click(screen.getByRole('button', { name: /^Feed$/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Compartilhar no Feed' }, { timeout: 2000 }));
 
+  // Síncrono: nada de esperar a imagem entre o toque e o share.
+  expect(share).toHaveBeenCalledTimes(1);
   const [dados] = share.mock.calls[0] as unknown as [ShareData];
+  expect(dados.files?.[0].name).toBe('radar-360-7.png');
   expect(dados.text).toBeUndefined();
   expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Destaque 7'));
   await act(async () => {});
@@ -75,7 +79,6 @@ it('no Feed a legenda vai copiada, não junto da imagem', async () => {
 
 it('no Stories vai copiado o link do Radar, e a imagem é refeita no formato 9:16', async () => {
   render(<Compartilhar nota={nota} temaInicial="noite" aoFechar={() => {}} aoAvisar={() => {}} />);
-  await screen.findByRole('button', { name: 'Compartilhar no WhatsApp' }, { timeout: 2000 });
 
   fireEvent.click(screen.getByRole('button', { name: /^Stories$/ }));
   expect(screen.getByRole('button', { name: /Preparando a imagem/ })).toBeDisabled();
@@ -89,11 +92,13 @@ it('no app da Waid (WebView) o botão é um link para a página no navegador', a
   (window as { ReactNativeWebView?: unknown }).ReactNativeWebView = {};
   render(<Compartilhar nota={nota} temaInicial="menta" aoFechar={() => {}} aoAvisar={() => {}} />);
 
-  const link = await screen.findByRole('link', { name: 'Compartilhar no WhatsApp' });
+  fireEvent.click(screen.getByRole('button', { name: /^Feed$/ }));
+  const link = await screen.findByRole('link', { name: 'Compartilhar no Feed' });
   const href = new URL(link.getAttribute('href') ?? '');
-  expect(href.pathname).toBe('/compartilhar/tok123');
+  // Pelo domínio da API: link para o domínio do próprio Radar a WebView não abre.
+  expect(href.pathname).toBe('/api/v1/news/compartilhar/tok123/abrir');
   const escolhas = new URLSearchParams(href.hash.slice(1));
-  expect(escolhas.get('d')).toBe('whats');
+  expect(escolhas.get('d')).toBe('feed');
   expect(escolhas.get('t')).toBe('menta');
   expect(link).toHaveAttribute('target', '_blank');
   expect(share).not.toHaveBeenCalled();

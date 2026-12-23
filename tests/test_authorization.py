@@ -120,6 +120,8 @@ ROUTE_POLICY: dict[tuple[str, str], str] = {
     # do app. A autorização é o token assinado do caminho, que dá só o card
     # daquela notícia, vence em 24 h e não serve de login.
     ("GET", "/api/v1/news/compartilhar/{token}"): PUBLICA,
+    # A porta de saída do app da Waid: domínio da API = link externo para o app.
+    ("GET", "/api/v1/news/compartilhar/{token}/abrir"): PUBLICA,
     ("GET", "/api/v1/news/me/topics"): AUTENTICADA,
     ("PUT", "/api/v1/news/me/topics"): AUTENTICADA,
     ("GET", "/api/v1/news/me/preferences"): AUTENTICADA,

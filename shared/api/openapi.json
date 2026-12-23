@@ -2233,6 +2233,47 @@
         }
       }
     },
+    "/api/v1/news/compartilhar/{token}/abrir": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Abrir Compartilhamento",
+        "description": "Porta de saída do app da Waid para a página de compartilhar.\n\nO link direto para o domínio do Radar não saía da WebView: o app trata o\ndomínio que ele mesmo carrega como \"de dentro\", e o toque num link\n`target=_blank` para ele não fazia nada (botão morto no celular). Um link\npara OUTRO domínio — como o \"Publicação original\" — o app abre no navegador\ninterno. Este endpoint, no domínio da API, é esse link: confere o token e\nredireciona para a página. O que vem depois do `#` o navegador mantém.",
+        "operationId": "abrir_compartilhamento_api_v1_news_compartilhar__token__abrir_get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/news/me/topics": {
       "get": {
         "tags": [

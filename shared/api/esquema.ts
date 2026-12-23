@@ -931,6 +931,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/news/compartilhar/{token}/abrir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Abrir Compartilhamento
+         * @description Porta de saída do app da Waid para a página de compartilhar.
+         *
+         *     O link direto para o domínio do Radar não saía da WebView: o app trata o
+         *     domínio que ele mesmo carrega como "de dentro", e o toque num link
+         *     `target=_blank` para ele não fazia nada (botão morto no celular). Um link
+         *     para OUTRO domínio — como o "Publicação original" — o app abre no navegador
+         *     interno. Este endpoint, no domínio da API, é esse link: confere o token e
+         *     redireciona para a página. O que vem depois do `#` o navegador mantém.
+         */
+        get: operations["abrir_compartilhamento_api_v1_news_compartilhar__token__abrir_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/news/me/topics": {
         parameters: {
             query?: never;
@@ -4003,6 +4030,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompartilhamentoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    abrir_compartilhamento_api_v1_news_compartilhar__token__abrir_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
