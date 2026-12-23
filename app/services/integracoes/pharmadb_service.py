@@ -5,8 +5,10 @@ Cache via Redis. Token JWT com renovação automática antes de 60min.
 """
 
 import asyncio
+import hashlib
 import json
 import logging
+import re
 import time
 import unicodedata
 from datetime import timedelta
@@ -101,13 +103,14 @@ SEMAFORO = {
 
 
 _BULA_CLEANUP_PROMPT = """Você recebe seções brutas de uma bula de medicamento extraídas de PDF.
-Reformate cada seção em markdown limpo para leitura médica:
-- Remova numeração de seções (ex: "1.", "2.", "8.")
-- Remova textos legais, dados de fabricante, CNPJ, CRF, endereços, páginas
-- Remova referências a "vide embalagem", "ligue para 0800", histórico de alterações
-- Preserve apenas o conteúdo clínico relevante
-- Use bullet points onde fizer sentido
-- Seja conciso mas completo
+Sua tarefa é só FORMATAR em markdown limpo para leitura médica. Não resuma, não reescreva
+e não omita conteúdo clínico: o médico precisa da bula inteira.
+- Mantenha todo número, dose, unidade, intervalo, duração, faixa etária e peso exatamente como estão
+- Mantenha todas as indicações, contraindicações, advertências, reações e interações, mesmo as raras
+- Remova a numeração das seções (ex: "1.", "2.", "8.")
+- Remova só o ruído legal e administrativo: dados de fabricante, CNPJ, CRF, endereços, números de
+  página, "vide embalagem", "ligue para 0800", histórico de alterações
+- Use bullet points e negrito onde ajudarem a leitura
 - Não escreva título nem cabeçalho com o nome do medicamento: comece direto pela primeira seção
 - Não cite nomes comerciais nem laboratórios: quando o texto nomear o produto, use "{nome}"
 
@@ -127,6 +130,54 @@ Retorne APENAS o markdown formatado, sem comentários."""
 # não há a quem descontar: o custo dela não entra no medidor semanal. Ver
 # `docs/plano-correcoes.md`, T3.
 MODELO_LIMPEZA_BULA = "claude-haiku-4-5"
+
+# Teto da limpeza (C40). Era 1500 fixo: bula longa batia no limite e o médico
+# recebia o texto bruto inteiro. Agora acompanha o tamanho da entrada (a saída
+# formatada tem mais ou menos o mesmo tamanho), com piso e teto.
+TETO_LIMPEZA_MIN = 1500
+TETO_LIMPEZA_MAX = 16000
+_CARACTERES_POR_TOKEN = 3  # português fica perto de 3,5; 3 deixa folga
+
+# Número seguido de unidade clínica: é o que a limpeza não pode perder. Número
+# sem unidade (CRF, SAC, numeração de seção) sai de propósito e fica de fora.
+_UNIDADE = (
+    r"(mcg|µg|μg|ug|mg|g|kg|ml|l|ui|meq|mmol|%|horas?|h|dias?|semanas?|gotas?"
+    r"|comprimidos?|c[áa]psulas?|min)"
+)
+_NUMERO_COM_UNIDADE = re.compile(
+    r"(?<![\w.,])(\d+(?:[.,]\d+)*)\s*" + _UNIDADE
+    + r"((?:\s*/\s*(?:kg|m2|m²|dia|h|min|dose))*)(?![a-zà-ú0-9])",
+    re.IGNORECASE,
+)
+_SINGULAR = {
+    "horas": "h", "hora": "h", "dias": "dia", "semanas": "semana", "gotas": "gota",
+    "comprimidos": "comprimido", "capsulas": "capsula", "cápsulas": "capsula",
+    "cápsula": "capsula", "µg": "mcg", "μg": "mcg", "ug": "mcg",
+}
+
+
+def _normalizar_numero(numero: str) -> str:
+    """'2,5' → '2.5'; '1.000' (milhar) → '1000'."""
+    if re.fullmatch(r"[1-9]\d{0,2}(?:\.\d{3})+", numero):
+        return numero.replace(".", "")
+    return numero.replace(",", ".")
+
+
+def _numeros_com_unidade(texto: str) -> set[str]:
+    """Doses, intervalos e durações do texto, numa grafia só (C40).
+
+    "500 mg", "500mg" e "500 MG" viram "500mg"; "2,5 mg/kg/dia" vira
+    "2.5mg/kg/dia"; "8 horas" e "8 h" viram "8h". A conferência compara conjuntos,
+    então reordenar ou pôr em bullet não conta como perda.
+    """
+    achados = set()
+    for numero, unidade, sufixo in _NUMERO_COM_UNIDADE.findall(texto or ""):
+        unidade = unidade.lower()
+        unidade = _SINGULAR.get(unidade, unidade)
+        sufixo = re.sub(r"\s+", "", sufixo.lower()).replace("m²", "m2")
+        sufixo = sufixo.replace("/horas", "/h").replace("/hora", "/h")
+        achados.add(f"{_normalizar_numero(numero)}{unidade}{sufixo}")
+    return achados
 
 
 def _normalizar(texto: str | None) -> str:
@@ -308,7 +359,28 @@ def _linha_de_fonte(bula: dict) -> str:
 
 
 async def _limpar_secoes_bula(nome: str, secoes: dict[str, str]) -> str:
+    """Formata a bula com um modelo pequeno, confere e guarda o resultado (C40).
+
+    O modelo só formata. A conferência não depende dele: todo número com unidade
+    da entrada precisa estar na saída, senão volta o texto bruto. Só o resultado
+    conferido vai para o cache; a chave leva o modelo, a instrução e o texto, então
+    mudar qualquer um dos três invalida sozinho.
+    """
+    from app.services import cache_service
+
     secoes_texto = "\n\n".join(f"### {titulo}\n{texto}" for titulo, texto in secoes.items())
+    chave = cache_service.make_key(
+        "bula_limpa", MODELO_LIMPEZA_BULA,
+        hashlib.sha1(_BULA_CLEANUP_PROMPT.encode("utf-8")).hexdigest(), nome, secoes_texto,
+    )
+    guardada = await cache_service.get_json(chave)
+    if isinstance(guardada, dict) and guardada.get("texto"):
+        return guardada["texto"]
+
+    max_tokens = min(
+        TETO_LIMPEZA_MAX,
+        max(TETO_LIMPEZA_MIN, len(secoes_texto) // _CARACTERES_POR_TOKEN),
+    )
     try:
         client = get_client()
         resp = await client.post(
@@ -320,13 +392,14 @@ async def _limpar_secoes_bula(nome: str, secoes: dict[str, str]) -> str:
             },
             json={
                 "model": MODELO_LIMPEZA_BULA,
-                "max_tokens": 1500,
+                "max_tokens": max_tokens,
                 "messages": [{
                     "role": "user",
                     "content": _BULA_CLEANUP_PROMPT.format(nome=nome, secoes=secoes_texto),
                 }],
             },
-            timeout=20,
+            # O Haiku escreve na casa de 100 tokens/s: o prazo cresce com o teto.
+            timeout=20 + max_tokens / 100,
         )
         resp.raise_for_status()
         data = resp.json()
@@ -340,11 +413,21 @@ async def _limpar_secoes_bula(nome: str, secoes: dict[str, str]) -> str:
             # pode ser a de contraindicações (C21 do plano-correcoes-2).
             logger.warning("Limpeza da bula de %s cortada pelo limite de tokens; usando o texto bruto", nome)
             return secoes_texto
-        return data["content"][0]["text"].strip()
+        formatada = data["content"][0]["text"].strip()
     except Exception as e:
         logger.warning(f"Falha ao limpar bula via LLM: {e}")
         # fallback: retorna texto bruto concatenado
         return secoes_texto
+
+    faltando = _numeros_com_unidade(secoes_texto) - _numeros_com_unidade(formatada)
+    if faltando:
+        logger.warning(
+            "Limpeza da bula de %s perdeu %d número(s) com unidade (%s); usando o texto bruto",
+            nome, len(faltando), ", ".join(sorted(faltando)),
+        )
+        return secoes_texto
+    await cache_service.set_json(chave, {"texto": formatada}, ttl=cache_service.TTL_BULA_LIMPA)
+    return formatada
 
 
 class PharmaDBService:
