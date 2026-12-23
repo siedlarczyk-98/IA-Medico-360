@@ -34,6 +34,7 @@ function destaque(n: number, score = 0.6) {
 const feed = (n: number) => ({ itens: Array.from({ length: n }, (_, i) => destaque(i + 1)), motivo_vazio: null });
 
 beforeEach(() => {
+  localStorage.clear();
   buscarFeed.mockReset();
 });
 
@@ -41,10 +42,12 @@ it('com a página cheia, "Carregar mais" pede o dobro e mostra os seguintes', as
   buscarFeed.mockResolvedValueOnce(feed(30)).mockResolvedValueOnce(feed(35));
 
   render(<Radar aoEditarTemas={() => {}} />);
+  // A edição mais recente abre como stories; a lista é o último slide.
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver lista' }));
 
   fireEvent.click(await screen.findByRole('button', { name: 'Carregar mais' }));
 
-  expect(await screen.findByText('Destaque 35')).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Destaque 35' })).toBeInTheDocument();
   expect(buscarFeed).toHaveBeenLastCalledWith(60, false);
   // 35 de 60: acabou, o botão some.
   expect(screen.queryByRole('button', { name: 'Carregar mais' })).not.toBeInTheDocument();
@@ -54,7 +57,8 @@ it('com menos que uma página não há o que carregar', async () => {
   buscarFeed.mockResolvedValueOnce(feed(12));
 
   render(<Radar aoEditarTemas={() => {}} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver lista' }));
 
-  expect(await screen.findByText('Destaque 12')).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Destaque 12' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Carregar mais' })).not.toBeInTheDocument();
 });

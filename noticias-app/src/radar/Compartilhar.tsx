@@ -7,6 +7,11 @@
  * de compartilhar do celular, e a pessoa escolhe o app ali. Onde não há essa
  * folha (computador, ou iframe sem permissão), a imagem é baixada e a legenda
  * vai copiada.
+ *
+ * A imagem é gerada ANTES do toque, a cada mudança de cor, formato ou
+ * assinatura. O navegador só abre a folha de compartilhar logo depois de um
+ * toque (no iPhone, sem nenhum `await` no meio); gerar a imagem no clique leva
+ * ~1 s, e a folha não abria: caía no download.
  */
 import { useEffect, useRef, useState } from 'react';
 import { toBlob } from 'html-to-image';
@@ -36,6 +41,40 @@ function meuPerfil(): Promise<Perfil | null> {
   if (!token) return Promise.resolve(null);
   perfil ??= buscarPerfil(API_BASE, token).catch(() => null);
   return perfil;
+}
+
+/**
+ * Gera o PNG do molde. O html-to-image não leva para a imagem a cor que o SVG
+ * tira das variáveis do tema: sem isto o anel sumia e o logo saía preto. Grava
+ * a cor já resolvida em cada traço só durante a exportação e devolve o estilo
+ * original depois, para a próxima troca de tema não herdar a cor da anterior.
+ */
+async function gerarImagem(molde: HTMLElement, w: number, h: number, nome: string): Promise<File | null> {
+  const originais: [SVGElement, string | null][] = [];
+  molde.querySelectorAll<SVGElement>('svg, svg *').forEach((el) => {
+    const cs = getComputedStyle(el);
+    originais.push([el, el.getAttribute('style')]);
+    el.style.setProperty('fill', cs.fill);
+    el.style.setProperty('stroke', cs.stroke);
+  });
+  try {
+    const blob = await toBlob(molde, { pixelRatio: 3, width: w, height: h, cacheBust: true });
+    return blob ? new File([blob], nome, { type: 'image/png' }) : null;
+  } finally {
+    for (const [el, estilo] of originais) {
+      if (estilo == null) el.removeAttribute('style');
+      else el.setAttribute('style', estilo);
+    }
+  }
+}
+
+function baixar(arquivo: File) {
+  const url = URL.createObjectURL(arquivo);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = arquivo.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function Logo({ h = 15 }: { h?: number }) {
@@ -89,7 +128,7 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar }: 
   const [assinar, setAssinar] = useState(true);
   const [texto, setTexto] = useState<string | null>(null);
   const [editando, setEditando] = useState(false);
-  const [gerando, setGerando] = useState(false);
+  const [pronta, setPronta] = useState<{ chave: string; arquivo: File | null } | null>(null);
   const [eu, setEu] = useState<Perfil | null>(null);
   const molde = useRef<HTMLDivElement>(null);
 
@@ -108,45 +147,55 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar }: 
   const altura = 300;
   const escala = altura / h;
 
-  async function compartilhar() {
-    if (!molde.current || gerando) return;
-    setGerando(true);
-    try {
-      // O html-to-image não leva para a imagem a cor que o SVG tira das
-      // variáveis do tema: sem isto o anel sumia e o logo saía preto. Grava a
-      // cor já resolvida em cada traço antes de exportar.
-      molde.current.querySelectorAll<SVGElement>('svg, svg *').forEach((el) => {
-        const cs = getComputedStyle(el);
-        el.style.setProperty('fill', cs.fill);
-        el.style.setProperty('stroke', cs.stroke);
-      });
-      const blob = await toBlob(molde.current, { pixelRatio: 3, width: w, height: h, cacheBust: true });
-      if (!blob) throw new Error('sem imagem');
-      const arquivo = new File([blob], `radar-360-${nota.id}.png`, { type: 'image/png' });
-      if (navigator.canShare?.({ files: [arquivo] })) {
-        try {
-          await navigator.share({ files: [arquivo], text: leg });
+  // Tudo o que muda a imagem. A legenda não entra: vai à parte.
+  const chave = [nota.id, tema, formato, assinatura?.nome ?? '', assinatura?.crm ?? ''].join('|');
+  useEffect(() => {
+    let vivo = true;
+    // Espera o molde pintar com a escolha nova (e não gera a cada toque seguido).
+    const t = setTimeout(() => {
+      if (!molde.current) return;
+      gerarImagem(molde.current, w, h, `radar-360-${nota.id}.png`)
+        .catch(() => null)
+        .then((arquivo) => { if (vivo) setPronta({ chave, arquivo }); });
+    }, 250);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [chave, w, h, nota.id]);
+
+  const atual = pronta?.chave === chave ? pronta : null;
+  const gerando = atual == null;
+
+  // Sem `await` antes do `share`: é o que mantém a permissão do toque.
+  function compartilhar() {
+    if (!atual) return;
+    const arquivo = atual.arquivo;
+    if (!arquivo) {
+      aoAvisar('Não deu para gerar a imagem agora.');
+      return;
+    }
+    // O Instagram ignora o texto que vai junto da imagem: a legenda vai copiada
+    // para colar no post. Antes do `share`, que gasta a permissão do toque.
+    const copia = navigator.clipboard?.writeText(leg).then(() => true, () => false) ?? Promise.resolve(false);
+    if (navigator.canShare?.({ files: [arquivo] })) {
+      navigator.share({ files: [arquivo] }).then(
+        async () => {
+          if (await copia) aoAvisar('Legenda copiada: é só colar no post.');
           aoFechar();
-          return;
-        } catch (e) {
+        },
+        async (e: unknown) => {
           if (e instanceof DOMException && e.name === 'AbortError') return;
           // Iframe sem permissão de compartilhar: cai para baixar.
-        }
-      }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = arquivo.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      const copiou = await navigator.clipboard.writeText(leg).then(() => true, () => false);
+          baixar(arquivo);
+          aoAvisar((await copia) ? 'Imagem baixada e legenda copiada.' : 'Imagem baixada.');
+          aoFechar();
+        },
+      );
+      return;
+    }
+    baixar(arquivo);
+    void copia.then((copiou) => {
       aoAvisar(copiou ? 'Imagem baixada e legenda copiada.' : 'Imagem baixada.');
       aoFechar();
-    } catch {
-      aoAvisar('Não deu para gerar a imagem agora.');
-    } finally {
-      setGerando(false);
-    }
+    });
   }
 
   return (
@@ -188,7 +237,7 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar }: 
       </div>
       <div className="rn-acts" style={{ paddingTop: 6 }}>
         <button type="button" className="rn-b g" style={{ flex: 1 }} onClick={compartilhar} disabled={gerando}>
-          <Icone n="share" s={19} />{gerando ? 'Gerando a imagem…' : 'Compartilhar'}
+          <Icone n="share" s={19} />{gerando ? 'Preparando a imagem…' : 'Compartilhar'}
         </button>
       </div>
 
