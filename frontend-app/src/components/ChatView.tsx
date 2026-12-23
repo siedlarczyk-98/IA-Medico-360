@@ -108,9 +108,15 @@ interface Props {
   loading?: boolean;
   /** Repete o último envio. Aparece só na mensagem marcada `podeTentarDeNovo`. */
   onRetry?: () => void;
+  /**
+   * Leva a pergunta da busca rápida para o Raciocínio Clínico. A busca dá a
+   * resposta geral e não sabe do paciente: gravidade, idade e remédio em uso,
+   * que mudam a conduta, ficam para lá.
+   */
+  onDiscutirCaso?: (pergunta: string) => void;
 }
 
-export function ChatView({ messages, streaming, streamingMode, finalizing, scrollToBottomTrigger, conversationOpenedTrigger, loading, onRetry }: Props) {
+export function ChatView({ messages, streaming, streamingMode, finalizing, scrollToBottomTrigger, conversationOpenedTrigger, loading, onRetry, onDiscutirCaso }: Props) {
   const areaRef = useRef<HTMLDivElement>(null);
   const turnoRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -175,11 +181,21 @@ export function ChatView({ messages, streaming, streamingMode, finalizing, scrol
               ref={ultimo ? turnoRef : undefined}
               data-testid={ultimo ? 'ultimo-turno' : undefined}
             >
-              {turno.mensagens.map((msg, i) => (
-                msg.role === 'user'
-                  ? <UserMessage key={turno.inicio + i} content={msg.content} attachments={msg.attachments} />
-                  : <AssistantMessage key={turno.inicio + i} content={msg.content} mode={msg.mode} confidence={msg.confidence} citations={msg.citations} pubmed_validation={msg.pubmed_validation} isFallback={msg.is_fallback} podeCopiar={!(ultimo && streaming)} />
-              ))}
+              {turno.mensagens.map((msg, i) => {
+                if (msg.role === 'user') {
+                  return <UserMessage key={turno.inicio + i} content={msg.content} attachments={msg.attachments} />;
+                }
+                const pergunta = turno.mensagens[0]?.role === 'user' ? turno.mensagens[0].content : '';
+                const convidar = Boolean(onDiscutirCaso) && msg.mode === 'busca' && Boolean(pergunta) && !(ultimo && streaming);
+                return (
+                  <AssistantMessage
+                    key={turno.inicio + i} content={msg.content} mode={msg.mode} confidence={msg.confidence}
+                    citations={msg.citations} pubmed_validation={msg.pubmed_validation} isFallback={msg.is_fallback}
+                    podeCopiar={!(ultimo && streaming)}
+                    onDiscutirCaso={convidar && onDiscutirCaso ? () => onDiscutirCaso(pergunta) : undefined}
+                  />
+                );
+              })}
               {ultimo && onRetry && !streaming && turno.mensagens.at(-1)?.podeTentarDeNovo && (
                 <button
                   onClick={onRetry}
@@ -299,7 +315,7 @@ function AvisoFallback() {
   );
 }
 
-const AssistantMessage = memo(function AssistantMessage({ content, mode, confidence, citations, pubmed_validation, isFallback, podeCopiar = true }: { content: string; mode?: string; confidence?: number; citations?: CitacaoBruta[]; pubmed_validation?: PubmedValidation; isFallback?: boolean; /** Falso enquanto a resposta ainda chega: copiaria um pedaço. */ podeCopiar?: boolean }) {
+const AssistantMessage = memo(function AssistantMessage({ content, mode, confidence, citations, pubmed_validation, isFallback, podeCopiar = true, onDiscutirCaso }: { content: string; mode?: string; confidence?: number; citations?: CitacaoBruta[]; pubmed_validation?: PubmedValidation; isFallback?: boolean; /** Falso enquanto a resposta ainda chega: copiaria um pedaço. */ podeCopiar?: boolean; onDiscutirCaso?: () => void }) {
   // Conversa antiga traz `string[]`; nova, objetos com titulo. Ver `citacoes.ts`.
   const fontes = useMemo(() => normalizarCitacoes(citations ?? []), [citations]);
 
@@ -367,6 +383,19 @@ const AssistantMessage = memo(function AssistantMessage({ content, mode, confide
         }}>
           {DISCLAIMER}
         </div>
+        {onDiscutirCaso && (
+          <button
+            onClick={onDiscutirCaso}
+            style={{
+              marginTop: 'var(--gap-3)', padding: '0 var(--gap-4)', borderRadius: 8,
+              minHeight: 'var(--toque-min)', width: '100%', textAlign: 'left',
+              border: '1px solid var(--line)', background: 'var(--fill2)', color: 'var(--petrol)',
+              fontSize: 'var(--texto-apoio)', cursor: 'pointer',
+            }}
+          >
+            Tem um paciente? <strong>Discutir um paciente no Raciocínio Clínico</strong>
+          </button>
+        )}
         {podeCopiar && content && (
           <div style={{ marginTop: 'var(--gap-1)', marginLeft: 'calc(-1 * var(--gap-2))' }}>
             <BotaoCopiar texto={textoParaCopiar(content)} rotulo="Copiar resposta" />

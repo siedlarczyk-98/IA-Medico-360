@@ -15,6 +15,7 @@ import { ErroDeApi } from '../api/erros';
 import { streamQuery, type Message, type StreamEvent } from '../api/orquestrador';
 import { makeQueryClient, streamComEsperaAntesDoDone, streamEmLote, tokensEDone, tokensTextDoneEDone } from '../test/utils';
 import { useChatController } from './useChatController';
+import { lerRascunho, reiniciarRascunho } from './rascunho';
 
 vi.mock('../api/conversations', () => ({
   listConversations: vi.fn(async () => []),
@@ -44,6 +45,17 @@ beforeEach(() => {
 });
 
 describe('useChatController', () => {
+  it('discutir o caso leva a pergunta ao Raciocínio Clínico, pronta para o paciente', () => {
+    reiniciarRascunho();
+    const { result } = montar();
+
+    act(() => result.current.discutirCaso('Dose de dipirona em gotas para criança de 20 kg'));
+
+    expect(result.current.selectedMode).toBe('CLINICAL_REASONING');
+    expect(lerRascunho().texto).toBe('Dose de dipirona em gotas para criança de 20 kg\n\nPaciente: ');
+    expect(streamQueryMock).not.toHaveBeenCalled(); // o médico completa o caso antes de enviar
+  });
+
   it('tokens em lote viram UMA resposta, com o texto inteiro e o modo', async () => {
     streamQueryMock.mockImplementation(() => streamEmLote(tokensEDone(['Segue', ' um', ' modelo.'])));
     const { result } = montar();
