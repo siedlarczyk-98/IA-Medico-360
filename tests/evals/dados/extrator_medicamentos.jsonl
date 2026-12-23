@@ -1,0 +1,18 @@
+{"id": "m01", "texto": "Paciente em uso de Glifage 850 e Cozaar 50, posso associar HCTZ?", "esperados": ["metformina", "losartana", "hidroclorotiazida"]}
+{"id": "m02", "texto": "AAS 100 mg com clopidogrel após stent", "esperados": ["ácido acetilsalicílico", "clopidogrel"]}
+{"id": "m03", "texto": "Novalgina e Buscopan juntos para cólica renal", "esperados": ["dipirona", "escopolamina"]}
+{"id": "m04", "texto": "MTX semanal com ácido fólico na artrite reumatoide", "esperados": ["metotrexato", "ácido fólico"]}
+{"id": "m05", "texto": "Troquei o Rivotril por Frontal, fiz certo?", "esperados": ["clonazepam", "alprazolam"]}
+{"id": "m06", "texto": "Paciente com potássio de 6,1 e creatinina 2,4, sem medicações em uso", "esperados": []}
+{"id": "m07", "texto": "Dor torácica há 2 horas, ECG com supra em parede inferior", "esperados": []}
+{"id": "m08", "texto": "Puran T4 75 mcg em jejum e omeprazol 20 mg pela manhã", "esperados": ["levotiroxina", "omeprazol"]}
+{"id": "m09", "texto": "Ozempic 0,5 mg semanal e Jardiance 25 mg", "esperados": ["semaglutida", "empagliflozina"]}
+{"id": "m10", "texto": "Prescrevi amoxi + clavulanato 875/125 de 12/12h", "esperados": ["amoxicilina", "clavulanato"]}
+{"id": "m11", "texto": "Usa Xarelto 20 e vai fazer extração dentária", "esperados": ["rivaroxabana"]}
+{"id": "m12", "texto": "Insulina NPH 20 UI à noite e regular conforme glicemia capilar", "esperados": ["insulina nph", "insulina regular"]}
+{"id": "m13", "texto": "Tylenol ou Advil para febre na criança?", "esperados": ["paracetamol", "ibuprofeno"]}
+{"id": "m14", "texto": "Iniciado Tazocin e vancomicina na sepse de foco abdominal", "esperados": ["piperacilina", "tazobactam", "vancomicina"]}
+{"id": "m15", "texto": "Lexapro 10 mg há 3 semanas, pensando em associar Wellbutrin", "esperados": ["escitalopram", "bupropiona"]}
+{"id": "m16", "texto": "Paciente alérgico a dipirona e penicilina", "esperados": ["dipirona", "penicilina"]}
+{"id": "m17", "texto": "Fez uso de Dramin e Plasil no pronto-socorro", "esperados": ["dimenidrinato", "metoclopramida"]}
+{"id": "m18", "texto": "Glicemia de jejum de 132 e HbA1c 7,1, ainda sem tratamento", "esperados": []}

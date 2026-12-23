@@ -55,8 +55,9 @@ os.environ["REDIS_URL"] = "redis://127.0.0.1:1/15"
 # chaves reais, e o pydantic-settings as carregava na suíte — a `PUBMED_API_KEY`
 # de produção apareceu na URL de uma chamada que a guarda de rede bloqueou. A
 # guarda segura a chamada, mas a chave não tem por que estar na memória do teste.
-# A exceção é o E2E deliberado, que precisa delas (ver `test_e2e_pergunta_real`).
-if os.environ.get("E2E_REDE_REAL") != "1":
+# A exceção é o E2E deliberado, que precisa delas (ver `test_e2e_pergunta_real`),
+# e as avaliações do C35 (`tests/evals/`).
+if os.environ.get("E2E_REDE_REAL") != "1" and os.environ.get("EVAL_REDE_REAL") != "1":
     for _chave in (
         "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_AI_API_KEY",
         "PERPLEXITY_API_KEY", "MARITACA_API_KEY", "PHARMADB_API_KEY",
