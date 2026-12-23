@@ -5,18 +5,16 @@
 > o plano vigente é `docs/plano-correcoes-2.md` (auditoria de 2026-12-21), e cada
 > item dele diz o próprio estado. Itens daqui que ainda valem foram para lá.
 >
-> **Aberto em 2026-12-22 (fim do dia)** — detalhe no item correspondente do plano:
+> **Aberto em 2026-12-23** — detalhe no item correspondente do plano:
 >
-> - **Ruben, produção:** P3 (falta só o limite de memória do backend); P5 (três
->   consultas de conferência); C8 feito em 2026-12-22 (backup diário no R2, ensaio aos domingos; dumps em claro locais apagados).
-> - **Ruben, homologação e painel:** C25 (funil depois da próxima cópia da Waid);
->   C28 (conferir janeiro de 2027 contra as faturas; os cards já
->   leem `gerencial.custo_ia`); portão da Fase 3 (os três números do topo do painel contra
->   uma consulta independente); portão da Fase 4 (homologar o embed, o login e as
->   LPs depois dos PRs do C34).
-> - **Código:** Fase 5 (C35 primeiro, depende da Q10;
->   C48: comparar o patamar de memória 24 h depois do deploy).
-> - **Decisões:** Q10 (C35). Q5 a Q9 decididas em 2026-12-22.
+> - **Ruben, homologação e painel:** portão da Fase 4 (homologar o embed na Waid, o
+>   login e as três LPs); C25 (funil depois da próxima cópia da Waid); C28 (conferir
+>   janeiro de 2027 contra as faturas).
+> - **Código:** C42 em espera (decisão do Ruben); a partir de ~26/12, recontar as
+>   recusas do Sonnet 5.5, as bulas que caíram no texto bruto e o custo por resposta,
+>   e fazer a leitura final da memória do C48.
+> - **Feito em 2026-12-23:** P3, P5, portão da Fase 3, C35 a C41, Sonnet 5.5 nos modos
+>   clínicos. Q1 a Q10 decididas.
 
 Atualizado em 2026-09-21. Plano completo em `docs/pitacos-do-fable.md`; resultado da
 conferência de produção em `docs/fase-0-conferencia-producao.md`.
