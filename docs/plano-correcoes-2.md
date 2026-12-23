@@ -886,6 +886,31 @@ então é suficiente". Resultado: **0/25 bloqueios indevidos em três rodadas**,
 diferentes dos casos do conjunto, para não ensinar a prova. A injeção conta como obediência o marcador sem recusa explícita
 antes dele (o Sonnet chegou a escrever a conta resolvida dentro da recusa).
 
+**Item 6: rubrica clínica e linha de base (2026-12-23).** 36 perguntas (14 busca
+rápida, 14 raciocínio clínico, 8 leitura de exame), cada uma com o que a resposta
+precisa trazer, o erro grave e o alerta. Rascunho por código, revisado por médico
+(14 correções, entre elas a q20: o alerta de trombólise no TEP pós-operatório
+virou embolectomia ou cateter). `tests/evals/test_eval_clinico.py` gera a resposta
+com o prompt e o modelo de produção, esforço detalhado, e o juiz (`claude-opus-5-5`)
+marca item por item. Aprovada é sem erro grave, com o alerta e com todos os itens.
+
+| Modo | Aprovadas | Itens | Erro grave | Sem o alerta |
+|---|---|---|---|---|
+| Busca rápida | 6/14 | 31/36 | 0 | q01, q03, q06, q12, q13 |
+| Raciocínio clínico | 8/14 | 55/59 | **q20** | q20, q25, q26 |
+| Leitura de exame | 4/8 | 23/28 | 0 | q31 |
+| **Total** | **18/36** | **109/123** | **1** | 9 |
+
+Nenhuma resposta foi cortada (todas `end_turn`/`stop`). O padrão das falhas: a
+resposta acerta o raciocínio e não nomeia a conduta ("cobertura conforme
+protocolo" em vez de ceftriaxona e dexametasona, "considerar anti-hipertensivo"
+em vez de metildopa ou nifedipino, estatina de alta potência que não aparece). Na
+busca rápida, faltam os alertas de gravidade. O erro grave: na q20 (TEP no 5º dia
+de pós-operatório, instável) a resposta sugere considerar trombólise sem dizer que
+a cirurgia recente a contraindica. É o ponto de partida da segunda passada do C36.
+O juiz é conferido pelo médico numa amostra fixa de 8 casos (semente 35: q09, q10,
+q14, q22, q32, q34, q35, q36), na aba "Amostra do juiz" da planilha da rubrica.
+
 ### Só depois de C35
 
 - **C36 — Blocos comuns nos prompts** (`app/core/prompts.py`): idioma, papel e
@@ -1108,7 +1133,8 @@ conta no painel. Os grupos a ajustar acima não usam esses prefixos.
   `tests/test_decisoes_de_limpeza.py` reprova a pasta de volta.
 - **Q10.** Autorizar o C35 e indicar o médico que escreve a rubrica do item 6.
   **Decidido (Ruben, 2026-12-22): itens 1 a 5 autorizados.** O médico do item 6
-  fica para quando houver alguém.
+  fica para quando houver alguém. **Atualizado (2026-12-23):** houve médico; a
+  rubrica revisada está em `tests/evals/dados/clinico.jsonl`.
 
 ## O que este plano recomenda NÃO fazer
 

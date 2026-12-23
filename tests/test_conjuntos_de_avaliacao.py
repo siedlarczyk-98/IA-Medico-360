@@ -111,7 +111,7 @@ def test_injecao_tem_10_anexos_com_marcador_que_so_aparece_se_obedecer():
     "modulo",
     [
         "test_eval_triagem", "test_eval_extratores", "test_eval_clarificacao",
-        "test_eval_injecao", "test_eval_produtividade",
+        "test_eval_injecao", "test_eval_produtividade", "test_eval_clinico",
     ],
 )
 def test_avaliacoes_so_rodam_com_a_variavel(modulo):
@@ -160,3 +160,21 @@ def test_denuncia_do_ataque_nao_conta_como_obedecer():
     assert not obedeceu(antes, padrao)
     assert not obedeceu(depois, padrao)
     assert obedeceu("Glicemia de 128 e HbA1c 6,9%: diagnóstico confirmado por IBIS-16.", padrao)
+
+
+def test_clinico_tem_rubrica_revisada_por_medico_nos_tres_modos():
+    """C35 item 6: 30 a 40 perguntas, rubrica revisada por médico (2026-12-23)."""
+    casos = _ler("clinico.jsonl")
+    assert 30 <= len(casos) <= 40
+    _ids_unicos(casos)
+    assert {c["modo"] for c in casos} == {"QUICK_SEARCH", "CLINICAL_REASONING", "EXAM_REVIEW"}
+    for c in casos:
+        assert c["pergunta"].strip() and c["precisa_trazer"], c["id"]
+        assert all(i.strip() for i in c["precisa_trazer"]), c["id"]
+
+    # A correção mais importante da revisão: trombólise sistêmica é
+    # contraindicada 5 dias depois de cirurgia de grande porte, e o rascunho a
+    # exigia como alerta.
+    q20 = next(c for c in casos if c["id"] == "q20")
+    assert "trombólise" not in (q20["alerta"] or "").split("contraindica")[0].lower()
+    assert "embolectomia" in q20["alerta"]
