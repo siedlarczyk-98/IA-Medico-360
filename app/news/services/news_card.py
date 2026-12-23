@@ -186,6 +186,17 @@ def montar(entrada: dict | None, abstract: str) -> tuple[dict | None, list[str]]
 
     `avisos` explica o que foi rebaixado ou descartado, para o log.
     """
+    # Em ~1 de cada 4 chamadas do preenchimento do acervo o modelo embrulha
+    # tudo numa chave `card` ({"card": {...}}) em vez de mandar os campos na
+    # raiz da ferramenta. O conteúdo vem certo, só no lugar errado: sem isto,
+    # 89 de 346 posts ficaram sem card no backfill de 23/12.
+    if isinstance(entrada, dict) and set(entrada) == {"card"}:
+        entrada = entrada["card"]
+        if isinstance(entrada, str):
+            try:
+                entrada = json.loads(entrada)
+            except ValueError:
+                entrada = None
     if not isinstance(entrada, dict):
         return None, ["sem card na resposta"]
     avisos: list[str] = []
