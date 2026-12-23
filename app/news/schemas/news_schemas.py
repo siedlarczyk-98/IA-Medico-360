@@ -99,6 +99,24 @@ class ArticleDetailOut(BaseModel):
     card: dict | None = None
 
 
+class LinkDeCompartilharOut(BaseModel):
+    token: str
+
+
+class CompartilhamentoOut(BaseModel):
+    """O que a página de compartilhar (fora do app, sem sessão) precisa para
+    desenhar a peça. Sem o corpo do post: só o que vai na imagem."""
+
+    id: int
+    journal_slug: str
+    rewritten_title: str | None
+    source_url: str | None
+    published_date: datetime | None
+    visible_at: datetime | None
+    card: dict | None = None
+    assunto: str | None = None
+
+
 class MeusTemasOut(BaseModel):
     """
     `selecionados` vazio + `ja_escolheu` False = primeira visita: o frontend

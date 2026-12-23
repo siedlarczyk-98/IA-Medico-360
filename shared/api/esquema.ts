@@ -890,6 +890,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/news/articles/{article_id}/compartilhar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link De Compartilhar
+         * @description Token para abrir a peça no navegador do celular. Ver `news_compartilhar`.
+         */
+        post: operations["link_de_compartilhar_api_v1_news_articles__article_id__compartilhar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/compartilhar/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compartilhamento
+         * @description Público: a página de compartilhar abre no navegador, sem a sessão do app.
+         *     O token assinado é a autorização, e só dá o que vai na imagem.
+         */
+        get: operations["compartilhamento_api_v1_news_compartilhar__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/news/me/topics": {
         parameters: {
             query?: never;
@@ -1520,6 +1561,29 @@ export interface components {
              */
             verified: boolean;
         };
+        /**
+         * CompartilhamentoOut
+         * @description O que a página de compartilhar (fora do app, sem sessão) precisa para
+         *     desenhar a peça. Sem o corpo do post: só o que vai na imagem.
+         */
+        CompartilhamentoOut: {
+            /** Id */
+            id: number;
+            /** Journal Slug */
+            journal_slug: string;
+            /** Rewritten Title */
+            rewritten_title: string | null;
+            /** Source Url */
+            source_url: string | null;
+            /** Published Date */
+            published_date: string | null;
+            /** Visible At */
+            visible_at: string | null;
+            /** Card */
+            card?: Record<string, never> | null;
+            /** Assunto */
+            assunto?: string | null;
+        };
         /** ConversationBulkMoveBody */
         ConversationBulkMoveBody: {
             /** Conversation Ids */
@@ -1889,6 +1953,11 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+        };
+        /** LinkDeCompartilharOut */
+        LinkDeCompartilharOut: {
+            /** Token */
+            token: string;
         };
         /** LocalOut */
         LocalOut: {
@@ -3872,6 +3941,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArticleDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_de_compartilhar_api_v1_news_articles__article_id__compartilhar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                article_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkDeCompartilharOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compartilhamento_api_v1_news_compartilhar__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompartilhamentoOut"];
                 };
             };
             /** @description Validation Error */

@@ -17,6 +17,7 @@ const ICONES = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   user: 'M12 4a4 4 0 110 8 4 4 0 010-8zM4 21a8 8 0 0116 0',
   up: 'M12 19V5M5 12l7-7 7 7',
+  copy: 'M9 9h10a1 1 0 011 1v10a1 1 0 01-1 1H9a1 1 0 01-1-1V10a1 1 0 011-1zM16 9V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3',
 } as const;
 
 export function Icone({ n, s = 20, cheio = false }: { n: keyof typeof ICONES; s?: number; cheio?: boolean }) {

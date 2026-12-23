@@ -6,7 +6,7 @@
  * revisor confere o texto. Aqui só se traduz para o desenho. Post sem card
  * (publicado antes do Radar) vira "só a frase", com o título.
  */
-import type { ArticleDetail, CardRadar, Highlight } from '../api/news';
+import type { ArticleDetail, CardRadar, Compartilhamento, Highlight } from '../api/news';
 
 export interface Revista {
   slug: string;
@@ -140,8 +140,8 @@ function montar(a: Base, extra: { assunto?: string; resumo: string | null; preen
 export const notaDoFeed = (h: Highlight): Nota =>
   montar(h, { assunto: h.temas[0]?.nome_pt, resumo: h.resumo, preenchimento: h.preenchimento });
 
-export const notaDoArtigo = (a: ArticleDetail): Nota =>
-  montar(a, { resumo: null, preenchimento: false });
+export const notaDoArtigo = (a: ArticleDetail | Compartilhamento): Nota =>
+  montar(a, { assunto: ('assunto' in a ? a.assunto : null) ?? undefined, resumo: null, preenchimento: false });
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];

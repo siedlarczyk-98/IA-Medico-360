@@ -113,6 +113,13 @@ ROUTE_POLICY: dict[tuple[str, str], str] = {
     # mesmo para todos.
     ("GET", "/api/v1/news/highlights"): AUTENTICADA,
     ("GET", "/api/v1/news/articles/{article_id}"): AUTENTICADA,
+    # Token de compartilhar para abrir a peça no navegador do celular (o app da
+    # Waid é uma WebView, sem folha de compartilhar).
+    ("POST", "/api/v1/news/articles/{article_id}/compartilhar"): AUTENTICADA,
+    # Pública de propósito: a página abre no navegador do celular, sem a sessão
+    # do app. A autorização é o token assinado do caminho, que dá só o card
+    # daquela notícia, vence em 24 h e não serve de login.
+    ("GET", "/api/v1/news/compartilhar/{token}"): PUBLICA,
     ("GET", "/api/v1/news/me/topics"): AUTENTICADA,
     ("PUT", "/api/v1/news/me/topics"): AUTENTICADA,
     ("GET", "/api/v1/news/me/preferences"): AUTENTICADA,

@@ -2142,6 +2142,97 @@
         }
       }
     },
+    "/api/v1/news/articles/{article_id}/compartilhar": {
+      "post": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Link De Compartilhar",
+        "description": "Token para abrir a peça no navegador do celular. Ver `news_compartilhar`.",
+        "operationId": "link_de_compartilhar_api_v1_news_articles__article_id__compartilhar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "article_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Article Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkDeCompartilharOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/news/compartilhar/{token}": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Compartilhamento",
+        "description": "Público: a página de compartilhar abre no navegador, sem a sessão do app.\nO token assinado é a autorização, e só dá o que vai na imagem.",
+        "operationId": "compartilhamento_api_v1_news_compartilhar__token__get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompartilhamentoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/news/me/topics": {
       "get": {
         "tags": [
@@ -3745,6 +3836,97 @@
         "type": "object",
         "title": "CitedGuideline"
       },
+      "CompartilhamentoOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "journal_slug": {
+            "type": "string",
+            "title": "Journal Slug"
+          },
+          "rewritten_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rewritten Title"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "published_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Date"
+          },
+          "visible_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visible At"
+          },
+          "card": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card"
+          },
+          "assunto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assunto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "journal_slug",
+          "rewritten_title",
+          "source_url",
+          "published_date",
+          "visible_at"
+        ],
+        "title": "CompartilhamentoOut",
+        "description": "O que a página de compartilhar (fora do app, sem sessão) precisa para\ndesenhar a peça. Sem o corpo do post: só o que vai na imagem."
+      },
       "ConversationBulkMoveBody": {
         "properties": {
           "conversation_ids": {
@@ -4685,6 +4867,19 @@
           "expires_at"
         ],
         "title": "InviteGenerateResponse"
+      },
+      "LinkDeCompartilharOut": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "LinkDeCompartilharOut"
       },
       "LocalOut": {
         "properties": {
