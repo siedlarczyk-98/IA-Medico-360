@@ -115,7 +115,7 @@ def afirmar_par_modelo_parametro(corpo: dict) -> None:
 
 async def test_triagem_manda_o_parametro_certo(monkeypatch):
     capturado: dict = {}
-    cliente = cliente_que_captura(capturado, '{"mode": "QUICK_SEARCH", "confidence": 0.9}')
+    cliente = cliente_que_captura(capturado, '{"mode": "QUICK_SEARCH", "confianca": "alta"}')
     instalar_json(monkeypatch, cliente)
 
     await triage_service.triage("dose de amoxicilina")
@@ -131,7 +131,7 @@ async def test_triagem_e_deterministica(monkeypatch):
     uma pessoa e outro para a seguinte, e o roteamento viraria loteria.
     """
     capturado: dict = {}
-    cliente = cliente_que_captura(capturado, '{"mode": "QUICK_SEARCH", "confidence": 0.9}')
+    cliente = cliente_que_captura(capturado, '{"mode": "QUICK_SEARCH", "confianca": "alta"}')
     instalar_json(monkeypatch, cliente)
 
     await triage_service.triage("dose de amoxicilina")
@@ -160,7 +160,7 @@ async def test_triagem_com_http_400_cai_no_fallback_e_nao_levanta(monkeypatch):
 async def test_modo_fora_do_vocabulario_vira_quick_search(monkeypatch):
     """O modelo às vezes inventa um modo. Ele não pode virar rota."""
     capturado: dict = {}
-    cliente = cliente_que_captura(capturado, '{"mode": "MODO_INVENTADO", "confidence": 0.99}')
+    cliente = cliente_que_captura(capturado, '{"mode": "MODO_INVENTADO", "confianca": "alta"}')
     instalar_json(monkeypatch, cliente)
 
     resultado = await triage_service.triage("pergunta")
@@ -176,7 +176,7 @@ async def test_triagem_pede_json_estrito_com_os_modos_do_prompt(monkeypatch):
     restringe o modo aos que o prompt oferece (C22).
     """
     capturado: dict = {}
-    cliente = cliente_que_captura(capturado, '{"mode": "CLINICAL_REASONING", "confidence": 0.8}')
+    cliente = cliente_que_captura(capturado, '{"mode": "CLINICAL_REASONING", "confianca": "media"}')
     instalar_json(monkeypatch, cliente)
 
     resultado = await triage_service.triage("caso clínico complexo")

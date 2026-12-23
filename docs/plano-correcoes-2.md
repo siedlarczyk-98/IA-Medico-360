@@ -965,6 +965,17 @@ conduta é desejada, muda o prompt (C36); se não, muda a rubrica.
 - **C37 — Reescrita do prompt de triagem**, resolvendo o gabarito duplo
   (`triage_service.py:55, 58, 77, 90`) e trocando a confiança numérica por
   alta/média/baixa.
+  **Feito (2026-12-23).** Um gabarito só: o medicamento em si é bula, o
+  medicamento aplicado a uma indicação, paciente ou condição é busca rápida, e
+  um achado alterado num paciente com "o que fazer" é raciocínio clínico. O
+  pedido vago deixou de ser OFF_TOPIC: vai com confiança baixa e o médico é
+  convidado a completar. O modelo devolve `confianca` (alta, media, baixa), e
+  `CONFIANCA_DO_ROTULO` converte para os pisos de `decidir_rota`, que não
+  mudaram (baixa pede reformulação; média responde sem acionar a farmácia;
+  alta aciona). Triagem de **90 para 92/94** exatas e de 93 para **94/94**
+  aceitáveis, igual nas três rodadas; raciocínio clínico 14/14 e pedidos vagos
+  3/3. Sobram duas na fronteira, ambas aceitas pelo gabarito: o efeito adverso
+  da amiodarona e a composição do Dorflex foram para a bula.
 - **C38 — `effort` por toggle no Sonnet 5**, em vez de cortar a saída em 700
   tokens. Conferir a documentação do provedor antes.
 - **C39 — Anexos e contexto de pasta delimitados e rotulados como dado.**

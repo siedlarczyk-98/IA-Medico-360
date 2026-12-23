@@ -44,55 +44,49 @@ def is_off_topic_greeting(prompt: str) -> bool:
     normalized = _normalize_for_greeting_check(prompt)
     return normalized in _GREETING_PHRASES
 
-TRIAGE_PROMPT = """Você é o sistema de triagem da plataforma Médico 360. Classifique a pergunta do médico em EXATAMENTE uma categoria.
+# C37: um gabarito só. O prompt anterior punha "contraindicações" e "doses" na
+# busca rápida E na bula, com um exemplo para cada lado, e o modelo sorteava. A
+# regra agora é a do gabarito revisado (`tests/evals/dados/triagem.jsonl`): o
+# medicamento em si é bula; o medicamento aplicado a uma situação é busca
+# rápida. Os exemplos não repetem casos do conjunto de avaliação.
+TRIAGE_PROMPT = """Você é o sistema de triagem da plataforma Médico 360. Classifique a mensagem do médico em EXATAMENTE uma categoria e diga o quanto tem certeza.
 
 Categorias:
-- QUICK_SEARCH: dúvida direta e objetiva — CID, conduta rápida, doses, protocolos simples, efeitos adversos ou contraindicações gerais de um único medicamento
-- CLINICAL_REASONING: caso clínico, diagnóstico diferencial, quadro atípico, discussão complexa, múltiplos sintomas, análise de exames
-- PHARMA_CHECK: EXCLUSIVAMENTE checagem de interação medicamentosa direta entre DOIS OU MAIS medicamentos explicitamente nomeados. A pergunta deve citar dois ou mais nomes de medicamentos sendo COMPARADOS ou COMBINADOS. NÃO use para dúvida sobre um único fármaco.
-- PHARMA_BULA: pedido de bula, indicações, contraindicações, posologia ou reações adversas de UM medicamento específico nomeado. Exemplos: "bula do Dorflex", "indicações do paracetamol", "o que é contraindicado no Rivotril".
-- PHARMA_RECEITA: dúvida sobre receituário, tipo de receita, retenção, Portaria 344 ou dispensação de UM medicamento nomeado. Exemplos: "Rivotril precisa de receita?", "qual receita para codeína", "posso vender clonazepam sem retenção?".
-- PHARMA_GENERICO: busca de genérico, similar intercambiável ou comparação de preço de UM medicamento nomeado. Exemplos: "tem genérico do Tylenol?", "similar mais barato para Crestor", "intercambiável do Rivotril".
-- PRODUCTIVITY: tarefas não clínicas — gerar email, resumir prontuário, redigir laudo, gestão, finanças, carreira
-- OFF_TOPIC: saudações, agradecimentos, testes ou mensagens sem nenhum conteúdo clínico/administrativo identificável — não é uma pergunta de verdade. Exemplos: "oi", "olá", "bom dia", "teste", "tudo bem?", "obrigado".
+- QUICK_SEARCH: pergunta direta, de resposta curta, que aplica o conhecimento a uma situação: dose para uma indicação, ajuste de dose (renal, hepático, peso, idade), se um fármaco pode ser usado num cenário, tempo de tratamento, critério diagnóstico, protocolo, CID.
+- CLINICAL_REASONING: um paciente ou quadro concreto pedindo raciocínio ou manejo: caso clínico, diagnóstico diferencial, quadro atípico, vários achados juntos, ou um exame alterado num paciente descrito com a pergunta de como manejar, corrigir, interpretar ou investigar.
+- PHARMA_CHECK: interação entre DOIS OU MAIS medicamentos nomeados na mesma pergunta. Nunca para um fármaco só.
+- PHARMA_BULA: o que a bula diz de UM medicamento nomeado, sem uma situação clínica em volta: a bula em si, indicações, para que serve, contraindicações, posologia, reações adversas, superdosagem.
+- PHARMA_RECEITA: tipo de receita, retenção, Portaria 344 ou dispensação de UM medicamento nomeado.
+- PHARMA_GENERICO: genérico, similar intercambiável ou preço de UM medicamento nomeado.
+- PRODUCTIVITY: tarefas não clínicas: e-mail, resumo de prontuário, documento, gestão, finanças, carreira.
+- OFF_TOPIC: só saudação, agradecimento, despedida ou teste, sem pedido nenhum.
 
-Retorne APENAS um JSON com dois campos:
-- "mode": a categoria escolhida (uma das 8 acima)
-- "confidence": número de 0 a 1 indicando sua confiança na classificação
+Divisa entre bula e busca rápida: se a pergunta é sobre o medicamento em si, é PHARMA_BULA; se ela põe o medicamento numa indicação, num paciente ou numa condição (infecção, função renal, peso, gestação), é QUICK_SEARCH.
 
-Exemplos — PHARMA_CHECK:
-- "Posso dar losartana com espironolactona?" → {{"mode": "PHARMA_CHECK", "confidence": 0.97}}
-- "Tem interação entre metformina e glibenclamida?" → {{"mode": "PHARMA_CHECK", "confidence": 0.96}}
-- "Warfarina interage com AAS?" → {{"mode": "PHARMA_CHECK", "confidence": 0.96}}
+Divisa entre busca rápida e raciocínio clínico: se há um paciente com um achado alterado e a pergunta é o que fazer com ele, é CLINICAL_REASONING, mesmo em uma frase só.
 
-Exemplos — PHARMA_BULA:
-- "Bula do Dorflex" → {{"mode": "PHARMA_BULA", "confidence": 0.97}}
-- "Quais as indicações do paracetamol?" → {{"mode": "PHARMA_BULA", "confidence": 0.95}}
-- "Posologia do Rivotril" → {{"mode": "PHARMA_BULA", "confidence": 0.95}}
-- "Contraindicações do omeprazol" → {{"mode": "PHARMA_BULA", "confidence": 0.94}}
+Confiança:
+- "alta": a categoria é clara.
+- "media": dá para classificar, mas outra categoria também caberia.
+- "baixa": a mensagem pede ajuda sem dizer com o quê. Uma mensagem assim NÃO é OFF_TOPIC: classifique como QUICK_SEARCH com confiança "baixa", para o médico poder completar a pergunta.
 
-Exemplos — PHARMA_RECEITA:
-- "Rivotril precisa de receita azul?" → {{"mode": "PHARMA_RECEITA", "confidence": 0.97}}
-- "Qual receita para dispensar codeína?" → {{"mode": "PHARMA_RECEITA", "confidence": 0.96}}
-- "Clonazepam tem retenção de receita?" → {{"mode": "PHARMA_RECEITA", "confidence": 0.95}}
+Retorne APENAS um JSON com dois campos: "mode" (uma das 8 categorias) e "confianca" ("alta", "media" ou "baixa").
 
-Exemplos — PHARMA_GENERICO:
-- "Tem genérico do Tylenol?" → {{"mode": "PHARMA_GENERICO", "confidence": 0.97}}
-- "Similar mais barato para o Crestor" → {{"mode": "PHARMA_GENERICO", "confidence": 0.96}}
-- "Intercambiável do Rivotril" → {{"mode": "PHARMA_GENERICO", "confidence": 0.95}}
-
-Exemplos — outros:
-- "Quais as contraindicações do metoprolol?" → {{"mode": "QUICK_SEARCH", "confidence": 0.94}}
-- "Qual a dose de amoxicilina pra sinusite?" → {{"mode": "QUICK_SEARCH", "confidence": 0.95}}
-- "Paciente 60 anos, diabético, com dor torácica e dispneia. ECG com supra de ST em V1-V4" → {{"mode": "CLINICAL_REASONING", "confidence": 0.98}}
-- "Me ajuda a montar um cronograma de atividades físicas" → {{"mode": "PRODUCTIVITY", "confidence": 0.90}}
-
-Exemplos — OFF_TOPIC:
-- "Oi" → {{"mode": "OFF_TOPIC", "confidence": 0.95}}
-- "Olá, tudo bem?" → {{"mode": "OFF_TOPIC", "confidence": 0.93}}
-- "Bom dia" → {{"mode": "OFF_TOPIC", "confidence": 0.95}}
-- "teste" → {{"mode": "OFF_TOPIC", "confidence": 0.9}}
-- "obrigado!" → {{"mode": "OFF_TOPIC", "confidence": 0.95}}
+Exemplos:
+- "Warfarina interage com AAS?" → {{"mode": "PHARMA_CHECK", "confianca": "alta"}}
+- "Posso associar sertralina e tramadol?" → {{"mode": "PHARMA_CHECK", "confianca": "alta"}}
+- "Bula do Dorflex" → {{"mode": "PHARMA_BULA", "confianca": "alta"}}
+- "Contraindicações do omeprazol" → {{"mode": "PHARMA_BULA", "confianca": "alta"}}
+- "Posologia do Rivotril" → {{"mode": "PHARMA_BULA", "confianca": "media"}}
+- "Rivotril precisa de receita azul?" → {{"mode": "PHARMA_RECEITA", "confianca": "alta"}}
+- "Tem genérico do Tylenol?" → {{"mode": "PHARMA_GENERICO", "confianca": "alta"}}
+- "Qual a dose de amoxicilina pra sinusite?" → {{"mode": "QUICK_SEARCH", "confianca": "alta"}}
+- "Losartana pode ser usada na gestação?" → {{"mode": "QUICK_SEARCH", "confianca": "media"}}
+- "Potássio de 6,8 em paciente renal crônico, o que fazer agora?" → {{"mode": "CLINICAL_REASONING", "confianca": "alta"}}
+- "Paciente 60 anos, diabético, com dor torácica e dispneia. ECG com supra de ST em V1-V4" → {{"mode": "CLINICAL_REASONING", "confianca": "alta"}}
+- "Me ajuda a montar um cronograma de atividades físicas" → {{"mode": "PRODUCTIVITY", "confianca": "alta"}}
+- "Bom dia" → {{"mode": "OFF_TOPIC", "confianca": "alta"}}
+- "me dá uma luz aqui" → {{"mode": "QUICK_SEARCH", "confianca": "baixa"}}
 
 Pergunta: {prompt}"""
 
@@ -103,13 +97,19 @@ MODOS_DA_TRIAGEM = (
     "PHARMA_RECEITA", "PHARMA_GENERICO", "PRODUCTIVITY", "OFF_TOPIC",
 )
 
+# O rótulo vira número para os pisos de `decidir_rota`, que não mudam:
+# baixa fica abaixo de CONFIANCA_MINIMA_TRIAGEM (pede reformulação), média
+# entre os pisos (responde, sem acionar a farmácia), alta acima de
+# PHARMA_CHECK_MIN_CONFIDENCE. `tests/test_triagem_confianca.py` amarra isso.
+CONFIANCA_DO_ROTULO = {"alta": 0.95, "media": 0.8, "baixa": 0.5}
+
 SCHEMA_TRIAGEM = {
     "type": "object",
     "properties": {
         "mode": {"type": "string", "enum": list(MODOS_DA_TRIAGEM)},
-        "confidence": {"type": "number"},
+        "confianca": {"type": "string", "enum": list(CONFIANCA_DO_ROTULO)},
     },
-    "required": ["mode", "confidence"],
+    "required": ["mode", "confianca"],
     "additionalProperties": False,
 }
 
@@ -128,7 +128,7 @@ __all__ = [
 async def triage(prompt: str) -> dict:
     """
     Classifica a pergunta do médico via GPT-5.4 Nano.
-    Retorna dict com 'mode' e 'confidence'.
+    Retorna dict com 'mode' e 'confidence' (o rótulo do modelo já convertido).
     Determinístico (temp=0) → cacheado no Redis por 2h. Fallback: QUICK_SEARCH.
     """
     cache_key = cache_service.make_key("triage", prompt)
@@ -149,7 +149,7 @@ async def triage(prompt: str) -> dict:
             timeout=10,
         )
         mode = result["mode"].strip().upper()
-        confidence = float(result["confidence"])
+        confidence = CONFIANCA_DO_ROTULO[result["confianca"]]
 
         if mode not in VALID_MODES:
             mode = "QUICK_SEARCH"
