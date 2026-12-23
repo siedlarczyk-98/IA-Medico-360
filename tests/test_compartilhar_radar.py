@@ -59,6 +59,21 @@ async def test_pedir_link_exige_sessao_e_noticia_publicada(client, db, user):
 
 
 @asyncio
+async def test_porta_de_saida_redireciona_para_a_pagina(client, db, user):
+    tema = await _tema(db, "infecto", [(CARDIO, CORE)])
+    art = await _publicado(db, "Saída", [(tema, 0.9)])
+    token = news_compartilhar.emitir(art.id)
+
+    resp = await client.get(f"/api/v1/news/compartilhar/{token}/abrir", follow_redirects=False)
+    invalido = await client.get("/api/v1/news/compartilhar/lixo/abrir", follow_redirects=False)
+
+    assert resp.status_code == 302
+    assert resp.headers["location"].endswith(f"/compartilhar/{token}")
+    assert resp.headers["location"].startswith(get_settings().noticias_url.rstrip("/"))
+    assert invalido.status_code == 404
+
+
+@asyncio
 async def test_link_vencido_diz_que_venceu(client, db, user):
     tema = await _tema(db, "infecto", [(CARDIO, CORE)])
     art = await _publicado(db, "Vencido", [(tema, 0.9)])

@@ -1,6 +1,6 @@
 /**
- * Radar 360 (S1/S4): as notícias de hoje viram stories; preenchimento e dias
- * anteriores ficam só na lista. Mesmo padrão dos outros testes do noticias-app.
+ * Radar 360 (S1/S4): o que é novo dos últimos 7 dias vira story; preenchimento
+ * e o que já foi visto ficam só na lista. Mesmo padrão dos outros testes do noticias-app.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 
@@ -56,26 +56,40 @@ it('as de hoje viram stories e o preenchimento só aparece na lista', async () =
   expect(screen.getByRole('button', { name: 'Escolher temas' })).toBeInTheDocument();
 });
 
-it('sem edição hoje, os stories são da edição mais recente com algo nos temas', async () => {
-  // Quarta só com preenchimento (fora dos temas) e a de segunda com um estudo.
+const DIA = 24 * 3600 * 1000;
+const haDias = (d: number) => new Date(Date.now() - d * DIA).toISOString();
+
+it('os stories juntam o que é novo dos últimos 7 dias, do mais novo ao mais antigo', async () => {
+  // Um dia com um estudo só nos temas não deixa o deck com um story só.
   buscarFeed.mockResolvedValue({
     itens: [
       destaque(1, { preenchimento: true }),
-      destaque(2, { visible_at: '2026-01-05T14:00:00Z' }),
+      destaque(2, { visible_at: haDias(3) }),
+      destaque(3),
+      destaque(4, { visible_at: haDias(10) }),
     ],
     motivo_vazio: null,
   });
 
   render(<Radar aoEditarTemas={() => {}} />);
 
-  expect(await screen.findByText('1 notícia')).toBeInTheDocument();
-  expect(screen.getByText('Segunda, 5 jan')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Ler' })).toBeInTheDocument();
+  expect(await screen.findByText('1 de 2')).toBeInTheDocument();
+  expect(screen.getAllByText('Destaque 3').length).toBeGreaterThan(0);
 });
 
-it('quem já viu a edição até o fim volta direto para a lista', async () => {
-  localStorage.setItem('radar.visto', JSON.stringify('2026-01-05'));
-  buscarFeed.mockResolvedValue({ itens: [destaque(2, { visible_at: '2026-01-05T14:00:00Z' })], motivo_vazio: null });
+it('o story que apareceu na tela conta como visto e não volta', async () => {
+  localStorage.setItem('radar.vistas', JSON.stringify([1]));
+  buscarFeed.mockResolvedValue({ itens: [destaque(1), destaque(2)], motivo_vazio: null });
+
+  render(<Radar aoEditarTemas={() => {}} />);
+
+  expect(await screen.findByText('1 notícia')).toBeInTheDocument();
+  expect(JSON.parse(localStorage.getItem('radar.vistas') ?? '[]')).toEqual([1, 2]);
+});
+
+it('sem nada novo, abre na lista para rever', async () => {
+  localStorage.setItem('radar.vistas', JSON.stringify([2]));
+  buscarFeed.mockResolvedValue({ itens: [destaque(2, { visible_at: haDias(2) })], motivo_vazio: null });
 
   render(<Radar aoEditarTemas={() => {}} />);
 

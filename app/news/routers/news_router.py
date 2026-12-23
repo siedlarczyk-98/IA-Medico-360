@@ -16,11 +16,13 @@ import logging
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import RedirectResponse
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.limiter import limiter
 from app.medicina import identidade
@@ -210,6 +212,22 @@ async def compartilhamento(
         card=article.card,
         assunto=assunto,
     )
+
+
+@router.get("/compartilhar/{token}/abrir")
+@limiter.limit("60/minute")
+async def abrir_compartilhamento(request: Request, token: str) -> RedirectResponse:
+    """Porta de saída do app da Waid para a página de compartilhar.
+
+    O link direto para o domínio do Radar não saía da WebView: o app trata o
+    domínio que ele mesmo carrega como "de dentro", e o toque num link
+    `target=_blank` para ele não fazia nada (botão morto no celular). Um link
+    para OUTRO domínio — como o "Publicação original" — o app abre no navegador
+    interno. Este endpoint, no domínio da API, é esse link: confere o token e
+    redireciona para a página. O que vem depois do `#` o navegador mantém."""
+    news_compartilhar.ler(token)
+    destino = f"{get_settings().noticias_url.rstrip('/')}/compartilhar/{token}"
+    return RedirectResponse(destino, status_code=status.HTTP_302_FOUND)
 
 
 # ── Temas ────────────────────────────────────────────────────────────────────

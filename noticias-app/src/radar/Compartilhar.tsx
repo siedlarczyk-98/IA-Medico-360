@@ -8,10 +8,14 @@
  * folha (computador, ou iframe sem permissão), a imagem é baixada e a legenda
  * vai copiada.
  *
- * Os destinos do design (WhatsApp, Stories, Feed, LinkedIn, Mais) escolhem o
- * formato e o texto do botão; todos abrem a folha do celular, porque a web não
- * entrega imagem direto a um app. No WhatsApp a legenda vai junto da imagem;
- * nos outros, vai copiada (o Instagram ignora o texto que vem com a imagem).
+ * Os destinos do design (Stories, Feed, LinkedIn, Mais) escolhem o formato e o
+ * texto do botão; todos abrem a folha do celular, porque a web não entrega
+ * imagem direto a um app. A legenda vai copiada (o Instagram ignora o texto
+ * que vem com a imagem).
+ *
+ * O WhatsApp é a exceção: no grupo de médicos vai TEXTO, o resumo e o link,
+ * sem imagem. É um link `wa.me` comum, que abre o WhatsApp com a mensagem
+ * pronta em qualquer lugar, inclusive no app da Waid.
  *
  * No app da Waid o Radar roda numa WebView, que não tem a folha. Lá o botão é um
  * link que abre esta mesma tela no navegador interno do app (Safari View
@@ -215,12 +219,14 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar, in
   // No Stories o texto não vai no post: vai o link, para a figurinha de link.
   const linkDoRadar = `${window.location.origin}/artigo/${nota.id}`;
   const copiado = destino === 'stories' ? linkDoRadar : leg;
+  const soTexto = destino === 'whats';
+  const textoZap = `${leg}\n\n${linkDoRadar}`;
   const rotulo = destino === 'mais' ? 'Ver mais opções' : `Compartilhar no ${D.nome}`;
 
   // Tudo o que muda a imagem. A legenda não entra: vai à parte.
   const chave = [nota.id, tema, formato, assinatura?.nome ?? '', assinatura?.crm ?? ''].join('|');
   useEffect(() => {
-    if (naWebView) return;
+    if (naWebView || soTexto) return;
     let vivo = true;
     // Espera o molde pintar com a escolha nova (e não gera a cada toque seguido).
     const t = setTimeout(() => {
@@ -230,7 +236,7 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar, in
         .then((arquivo) => { if (vivo) setPronta({ chave, arquivo }); });
     }, 250);
     return () => { vivo = false; clearTimeout(t); };
-  }, [chave, w, h, nota.id, naWebView]);
+  }, [chave, w, h, nota.id, naWebView, soTexto]);
 
   const atual = pronta?.chave === chave ? pronta : null;
   const gerando = atual == null;
@@ -249,11 +255,9 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar, in
     // Antes do `share`, que gasta a permissão do toque.
     const copia = copiar();
     if (navigator.canShare?.({ files: [arquivo] })) {
-      // O WhatsApp usa o texto como legenda da imagem; os outros o ignoram.
-      const dados: ShareData = destino === 'whats' ? { files: [arquivo], text: leg } : { files: [arquivo] };
-      navigator.share(dados).then(
+      navigator.share({ files: [arquivo] }).then(
         async () => {
-          if (destino !== 'whats' && (await copia)) aoAvisar(avisoDoCopiado);
+          if (await copia) aoAvisar(avisoDoCopiado);
           aoFechar?.();
         },
         async (e: unknown) => {
@@ -277,7 +281,9 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar, in
   // nome, CRM e legenda não chegam ao servidor.
   const escolhas = new URLSearchParams({ d: destino, t: tema, a: assinar ? '1' : '0', n: nome, c: crm });
   if (texto != null) escolhas.set('l', texto);
-  const href = token ? `${window.location.origin}/compartilhar/${encodeURIComponent(token)}#${escolhas}` : null;
+  // Pelo domínio da API, que redireciona para a página: link para o próprio
+  // domínio do Radar o app da Waid não abre (ver `abrir_compartilhamento`).
+  const href = token ? `${API_BASE}/api/v1/news/compartilhar/${encodeURIComponent(token)}/abrir#${escolhas}` : null;
 
   return (
     <div className="kx" role="dialog" aria-modal="true" aria-label="Compartilhar">
@@ -287,17 +293,23 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar, in
       </header>
       <div className="rn-pv">
         <span />
-        <div className="rn-pvb" style={{ width: w * escala, height: altura }}>
-          <div style={{ transform: `scale(${escala})` }}>
-            <Peca n={nota} formato={formato} tema={tema} assinatura={assinatura} />
+        {soTexto ? (
+          <div className="rd-zap" aria-label="Mensagem do WhatsApp">{textoZap}</div>
+        ) : (
+          <div className="rn-pvb" style={{ width: w * escala, height: altura }}>
+            <div style={{ transform: `scale(${escala})` }}>
+              <Peca n={nota} formato={formato} tema={tema} assinatura={assinatura} />
+            </div>
           </div>
-        </div>
-        <div className="rn-sw">
-          {TEMAS.map(([k, l]) => (
-            <button type="button" key={k} className={tema === k ? 'on' : ''} aria-label={'Cor do card: ' + l}
-              aria-pressed={tema === k} onClick={() => setTema(k)}><i className={'rn-' + k} /></button>
-          ))}
-        </div>
+        )}
+        {!soTexto && (
+          <div className="rn-sw">
+            {TEMAS.map(([k, l]) => (
+              <button type="button" key={k} className={tema === k ? 'on' : ''} aria-label={'Cor do card: ' + l}
+                aria-pressed={tema === k} onClick={() => setTema(k)}><i className={'rn-' + k} /></button>
+            ))}
+          </div>
+        )}
       </div>
       {destino === 'stories' ? (
         <div className="rn-r"><Icone n="copy" s={18} /><span>O link vai copiado, é só colar na figurinha</span></div>
@@ -306,7 +318,7 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar, in
           <Icone n="edit" s={18} /><span>{leg.split('\n')[0]}</span><em>Editar</em>
         </button>
       )}
-      {nome && (
+      {nome && !soTexto && (
         <button type="button" className="rn-r" role="switch" aria-checked={assinar} onClick={() => setAssinar(!assinar)}>
           <Icone n="user" s={18} /><span>{crm ? 'Assinar com nome e CRM' : 'Assinar com seu nome'}</span>
           <span className={'rd-sw' + (assinar ? ' on' : '')} />
@@ -321,7 +333,12 @@ export default function Compartilhar({ nota, temaInicial, aoFechar, aoAvisar, in
         ))}
       </div>
       <div className="rn-acts" style={{ paddingTop: 6 }}>
-        {naWebView ? (
+        {soTexto ? (
+          <a className="rn-b g" style={{ flex: 1, textDecoration: 'none' }} target="_blank" rel="noopener noreferrer"
+            href={`https://wa.me/?text=${encodeURIComponent(textoZap)}`} onClick={() => aoFechar?.()}>
+            <Icone n="share" s={19} />{rotulo}
+          </a>
+        ) : naWebView ? (
           href ? (
             // Link de verdade, e não `window.open`: é o toque num <a> que o app
             // da Waid manda para o navegador interno.
