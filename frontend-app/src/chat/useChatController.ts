@@ -38,6 +38,7 @@ import { ErroDeApi, mensagemDeErro, valeTentarDeNovo } from '../api/erros';
 import { streamQuery, type Message } from '../api/orquestrador';
 import type { Attachment, Effort, OrchestratorMode } from '../components/InputBar';
 import { sessaoExpirou } from '../lib/auth';
+import { alterarRascunho } from './rascunho';
 import {
   INTERVALO_DE_FLUSH_MS,
   chipModeFor,
@@ -415,6 +416,16 @@ export function useChatController() {
     setPendingFolderName(folderName);
   }, [guardarConversaAberta, setActiveConvId, setActiveFolderName, setMessages]);
 
+  /**
+   * Convite da busca rápida: a pergunta volta ao campo no Raciocínio Clínico,
+   * com "Paciente: " no fim. Não envia: a busca já deu a resposta geral, e o que
+   * falta é o caso (idade, gravidade, remédio em uso), que só o médico tem.
+   */
+  const discutirCaso = useCallback((pergunta: string) => {
+    setSelectedMode('CLINICAL_REASONING');
+    alterarRascunho({ texto: `${pergunta}\n\nPaciente: ` });
+  }, []);
+
   const handleSelectConversation = useCallback(async (id: string) => {
     // Antes do abort: a resposta em andamento ainda está marcada como parcial e
     // fica fora da cópia. O servidor devolve a versão inteira na revalidação.
@@ -509,6 +520,7 @@ export function useChatController() {
     handleNew,
     handleSelectConversation,
     setSelectedMode,
+    discutirCaso,
   };
 }
 

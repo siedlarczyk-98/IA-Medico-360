@@ -157,6 +157,7 @@ export default function MobileShell({ chat }: { chat: ChatController }) {
                 scrollToBottomTrigger={chat.scrollTrigger}
                 conversationOpenedTrigger={chat.conversaAbertaTrigger}
                 onRetry={chat.tentarDeNovo}
+                onDiscutirCaso={chat.discutirCaso}
                 loading={chat.carregandoConversa}
               />
             )}

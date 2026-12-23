@@ -82,7 +82,7 @@ export function DesktopShell({ chat, casca = 'desktop' }: Props) {
             </>
           ) : (
             <>
-              <ChatView messages={messages} streaming={streaming} streamingMode={selectedMode} finalizing={finalizing} scrollToBottomTrigger={scrollTrigger} conversationOpenedTrigger={conversaAbertaTrigger} onRetry={chat.tentarDeNovo} loading={carregandoConversa} />
+              <ChatView messages={messages} streaming={streaming} streamingMode={selectedMode} finalizing={finalizing} scrollToBottomTrigger={scrollTrigger} conversationOpenedTrigger={conversaAbertaTrigger} onRetry={chat.tentarDeNovo} onDiscutirCaso={chat.discutirCaso} loading={carregandoConversa} />
               {chat.showClarification
                 ? <ClarificationPrompt onSend={chat.sendClarification} />
                 : <InputBar onSend={chat.sendMessage} sendBlocked={sendBlocked} onStop={onStop} mode={selectedMode} onModeChange={chat.setSelectedMode} />
