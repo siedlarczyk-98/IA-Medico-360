@@ -45,3 +45,12 @@ def test_papel_nomeia_a_plataforma_em_todos_os_modos():
 def test_sem_aviso_legal_vem_do_bloco_onde_o_texto_ja_era_igual():
     for modo in ("CLINICAL_REASONING", "DATA_OCEAN"):
         assert prompts.SEM_AVISO_LEGAL in MODE_SYSTEM_PROMPTS[modo], modo
+
+
+def test_texto_do_prompt_de_clarificacao_nao_mudou():
+    """Mudou em 2026-12-23 com a rodada registrada no plano (C35): de 2/25
+    bloqueios indevidos para 0/25 em três rodadas, com as 6 vagas detectadas."""
+    import hashlib
+
+    texto = prompts.SYSTEM_PROMPT_CLARIFICATION
+    assert hashlib.sha256(texto.encode("utf-8")).hexdigest()[:12] == "250e4ffdb912"

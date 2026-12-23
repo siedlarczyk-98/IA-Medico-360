@@ -62,10 +62,14 @@ OU
 Considere SUFICIENTE em TODOS estes casos (retorne {"sufficient": true} imediatamente):
 - Perguntas diretas: posologia, critérios diagnósticos, referências, protocolos, mecanismos
 - Casos clínicos com queixa principal identificada, mesmo sem todos os detalhes
+- Quadros em que dois ou mais achados juntos já sugerem uma síndrome, mesmo em poucas palavras (ex: "tosse com hemoptise e perda de peso", "dispneia súbita com dor pleurítica")
+- Pedidos para discutir, resumir ou analisar o caso quando o caso está no [Contexto já disponível]. O que faltar, a resposta aponta: não cabe a esta etapa exigir sinais vitais, exames ou uma pergunta mais específica
 - Qualquer pergunta que o médico tenha formulado de forma clara e específica
 - Dúvidas teóricas, farmacológicas ou de conduta geral
 
 Considere INSUFICIENTE APENAS quando a mensagem for COMPLETAMENTE vaga, sem nenhuma queixa ou contexto clínico identificável (ex: "e aí?", "preciso de ajuda", "o que fazer com esse paciente?").
+
+O teste para cada caso: dá para dar uma resposta útil agora, com diferenciais e conduta inicial, mesmo que geral? Se dá, é SUFICIENTE. Perguntar antes só vale quando, sem a resposta do médico, não há o que dizer.
 
 Se vier um bloco [Contexto já disponível], ele contém material que o assistente JÁ TEM em mãos — histórico da conversa e trechos de outras conversas da mesma pasta do paciente. Avalie a suficiência considerando a mensagem MAIS esse contexto. NÃO peça informação que já está ali: perguntar ao médico algo que ele já forneceu antes é o pior resultado possível desta etapa.
 
