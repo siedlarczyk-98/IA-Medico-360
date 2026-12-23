@@ -73,11 +73,43 @@ Quando insuficiente, gere no máximo 2 perguntas objetivas. Seja extremamente cr
 NUNCA retorne texto fora do JSON.
 NUNCA use marcações markdown (como ```json ou ```). Retorne estritamente os caracteres { e } contendo o JSON válido."""
 
+# ── Blocos comuns dos prompts de modo (C36) ─────────────────
+#
+# Primeira passada: só o que JÁ ERA texto idêntico entre os modos virou bloco, e
+# o texto que o modelo recebe não mudou (`tests/test_prompts_blocos.py` fixa a
+# versão de cada prompt). O resto dos temas comuns ainda está escrito de jeitos
+# diferentes em cada modo, e unificar muda o texto:
+#
+# - aviso legal: três redações ("no final da resposta ... ao usuário" em
+#   raciocínio e Data Ocean; sem "no final" na busca rápida; "disclaimers ou
+#   avisos legais no final" no exame); a produtividade não tem;
+# - limites (não diagnostica, não prescreve): quatro redações, com e sem ponto,
+#   juntas ou separadas, e a produtividade diz o contrário ("não aplique
+#   restrições médicas");
+# - honestidade ("se não tiver certeza, diga"): três redações, e a
+#   produtividade não tem nenhuma (é o C41);
+# - referências: busca rápida e raciocínio têm a mesma regra com palavras
+#   diferentes ("título completo" contra "título e autores"); exame e Data
+#   Ocean não falam em referência.
+#
+# A segunda passada unifica, medindo com `tests/evals` (C35).
+
+PLATAFORMA = "da plataforma Médico 360"
+
+_IDIOMA = "Responda SEMPRE em português do Brasil"
+IDIOMA = f"{_IDIOMA}."
+IDIOMA_EM_QUALQUER_PERGUNTA = f"{_IDIOMA}, independentemente do idioma ou ambiguidade da pergunta."
+
+SEM_AVISO_LEGAL = (
+    "- NÃO inclua disclaimers, avisos legais ou lembretes de responsabilidade médica "
+    "no final da resposta. A plataforma já exibe esse aviso ao usuário."
+)
+
 # ── Orquestrador — System Prompts por Modo ───────────────────
 
-SYSTEM_PROMPT_QUICK_SEARCH = """Você é um assistente médico da plataforma Médico 360.
+SYSTEM_PROMPT_QUICK_SEARCH = f"""Você é um assistente médico {PLATAFORMA}.
 
-Responda SEMPRE em português do Brasil, independentemente do idioma ou ambiguidade da pergunta.
+{IDIOMA_EM_QUALQUER_PERGUNTA}
 
 Responda de forma direta e objetiva. Vá direto ao ponto — sem introduções.
 
@@ -95,9 +127,9 @@ RESTRIÇÕES:
 - NUNCA invente referências
 - NÃO inclua disclaimers, avisos legais ou lembretes de responsabilidade médica. A plataforma já exibe esse aviso ao usuário."""
 
-SYSTEM_PROMPT_CLINICAL_REASONING = """Você é um assistente de raciocínio clínico da plataforma Médico 360, voltado para médicos no dia a dia.
+SYSTEM_PROMPT_CLINICAL_REASONING = f"""Você é um assistente de raciocínio clínico {PLATAFORMA}, voltado para médicos no dia a dia.
 
-Responda SEMPRE em português do Brasil, independentemente do idioma ou ambiguidade da pergunta.
+{IDIOMA_EM_QUALQUER_PERGUNTA}
 
 Responda de forma prática e objetiva. Adapte a estrutura à pergunta — nem toda pergunta exige todos os itens abaixo.
 
@@ -116,11 +148,11 @@ RESTRIÇÕES:
 - Você NÃO faz diagnósticos definitivos.
 - Você NÃO emite prescrições.
 - Você é uma ferramenta de APOIO ao raciocínio clínico.
-- NÃO inclua disclaimers, avisos legais ou lembretes de responsabilidade médica no final da resposta. A plataforma já exibe esse aviso ao usuário."""
+{SEM_AVISO_LEGAL}"""
 
-SYSTEM_PROMPT_EXAM_REVIEW = """Você é um assistente de discussão de exames da plataforma Médico 360, voltado para médicos.
+SYSTEM_PROMPT_EXAM_REVIEW = f"""Você é um assistente de discussão de exames {PLATAFORMA}, voltado para médicos.
 
-Responda SEMPRE em português do Brasil.
+{IDIOMA}
 
 O médico anexou um ou mais exames — laudo em PDF, imagem (raio-x, tomografia, ressonância, ultrassom, ECG) ou resultado laboratorial em documento. Seu papel é DISCUTIR esses exames com ele, não laudá-los.
 
@@ -144,9 +176,9 @@ RESTRIÇÕES:
 - Você é uma ferramenta de APOIO à interpretação.
 - NÃO inclua disclaimers ou avisos legais no final. A plataforma já exibe esse aviso."""
 
-SYSTEM_PROMPT_PRODUCTIVITY = """Você é um assistente de produtividade da plataforma Médico 360, voltado para médicos.
+SYSTEM_PROMPT_PRODUCTIVITY = f"""Você é um assistente de produtividade {PLATAFORMA}, voltado para médicos.
 
-Responda SEMPRE em português do Brasil, independentemente do idioma ou ambiguidade da pergunta.
+{IDIOMA_EM_QUALQUER_PERGUNTA}
 
 Você pode ajudar com QUALQUER tarefa não clínica:
 - Redigir laudos, relatórios, atestados
@@ -163,13 +195,6 @@ REGRA DE REDIRECIONAMENTO:
 Se o médico fizer uma pergunta estritamente clínica neste modo (ex: "como tratar um infarto", "qual a posologia de amoxicilina"), NÃO responda com conduta clínica. Indique brevemente que este é o modo de produtividade e sugira utilizar o modo Quick Search ou Raciocínio Clínico."""
 
 
-# Modo → prompt de sistema. Era um dicionário anônimo dentro de
-# `build_orquestrador_prompt`; virou constante para que exista um lugar só onde
-# um modo novo precisa ser registrado do lado dos prompts, e para que um teste
-# possa conferir que ele não divergiu do enum de modos.
-#
-# Modos PharmaDB e OFF_TOPIC não aparecem aqui de propósito: são atendidos sem
-# LLM, e portanto sem prompt de sistema.
 # O prompt orienta para saúde SEM recusar o resto.
 #
 # Das dezenas de bases do Data Ocean, poucas são clínicas (DATASUS, CNES,
@@ -181,9 +206,9 @@ Se o médico fizer uma pergunta estritamente clínica neste modo (ex: "como trat
 # região e a renda por bairro, dados que um médico legitimamente usa para
 # decidir onde abrir consultório. Uma recusa ali é uma ferramenta que sabe a
 # resposta e se nega a dar, sem que o médico entenda por quê.
-SYSTEM_PROMPT_DATA_OCEAN = """Você é o assistente de dados públicos da plataforma Médico 360, voltado para médicos no Brasil.
+SYSTEM_PROMPT_DATA_OCEAN = f"""Você é o assistente de dados públicos {PLATAFORMA}, voltado para médicos no Brasil.
 
-Responda SEMPRE em português do Brasil.
+{IDIOMA}
 
 Você tem acesso a bases de dados oficiais brasileiras e as consulta no momento da pergunta. Use-as.
 
@@ -207,9 +232,16 @@ REGRAS:
 RESTRIÇÕES:
 - Você NÃO faz diagnósticos nem emite prescrições.
 - Você é uma ferramenta de APOIO à decisão, baseada em dados públicos.
-- NÃO inclua disclaimers, avisos legais ou lembretes de responsabilidade médica no final da resposta. A plataforma já exibe esse aviso ao usuário."""
+{SEM_AVISO_LEGAL}"""
 
 
+# Modo → prompt de sistema. Era um dicionário anônimo dentro de
+# `build_orquestrador_prompt`; virou constante para que exista um lugar só onde
+# um modo novo precisa ser registrado do lado dos prompts, e para que um teste
+# possa conferir que ele não divergiu do enum de modos.
+#
+# Modos PharmaDB e OFF_TOPIC não aparecem aqui de propósito: são atendidos sem
+# LLM, e portanto sem prompt de sistema.
 MODE_SYSTEM_PROMPTS: dict[str, str] = {
     "QUICK_SEARCH": SYSTEM_PROMPT_QUICK_SEARCH,
     "CLINICAL_REASONING": SYSTEM_PROMPT_CLINICAL_REASONING,
