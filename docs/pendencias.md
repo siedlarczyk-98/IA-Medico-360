@@ -8,7 +8,7 @@
 > **Aberto em 2026-12-22 (fim do dia)** — detalhe no item correspondente do plano:
 >
 > - **Ruben, produção:** P3 (falta só o limite de memória do backend); P5 (três
->   consultas de conferência); C8 (backup cifrado: código pronto, faltam os cinco passos de configuração do runbook, "Backup automático").
+>   consultas de conferência); C8 feito em 2026-12-22 (backup diário no R2, ensaio aos domingos; dumps em claro locais apagados).
 > - **Ruben, homologação e painel:** C25 (funil depois da próxima cópia da Waid);
 >   C28 (conferir janeiro de 2027 contra as faturas; os cards já
 >   leem `gerencial.custo_ia`); portão da Fase 3 (os três números do topo do painel contra
