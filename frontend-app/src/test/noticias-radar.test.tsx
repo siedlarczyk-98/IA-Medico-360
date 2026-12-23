@@ -56,16 +56,39 @@ it('as de hoje viram stories e o preenchimento só aparece na lista', async () =
   expect(screen.getByRole('button', { name: 'Escolher temas' })).toBeInTheDocument();
 });
 
-it('sem nada hoje, abre na lista com "Nada novo hoje"', async () => {
+it('sem edição hoje, os stories são da edição mais recente com algo nos temas', async () => {
+  // Quarta só com preenchimento (fora dos temas) e a de segunda com um estudo.
   buscarFeed.mockResolvedValue({
-    itens: [destaque(1, { visible_at: '2026-01-05T10:00:00Z' })],
+    itens: [
+      destaque(1, { preenchimento: true }),
+      destaque(2, { visible_at: '2026-01-05T14:00:00Z' }),
+    ],
     motivo_vazio: null,
   });
 
   render(<Radar aoEditarTemas={() => {}} />);
 
+  expect(await screen.findByText('1 notícia')).toBeInTheDocument();
+  expect(screen.getByText('Segunda, 5 jan')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Ler' })).toBeInTheDocument();
+});
+
+it('quem já viu a edição até o fim volta direto para a lista', async () => {
+  localStorage.setItem('radar.visto', JSON.stringify('2026-01-05'));
+  buscarFeed.mockResolvedValue({ itens: [destaque(2, { visible_at: '2026-01-05T14:00:00Z' })], motivo_vazio: null });
+
+  render(<Radar aoEditarTemas={() => {}} />);
+
+  expect(await screen.findByText('Em dia')).toBeInTheDocument();
+});
+
+it('sem nada nos temas, abre na lista com "Nada novo hoje"', async () => {
+  buscarFeed.mockResolvedValue({ itens: [destaque(1, { preenchimento: true })], motivo_vazio: null });
+
+  render(<Radar aoEditarTemas={() => {}} />);
+
   expect(await screen.findByText('Nada novo hoje')).toBeInTheDocument();
-  expect(screen.getByText('Destaque 1')).toBeInTheDocument();
+  expect(screen.getByText('Fora dos seus temas')).toBeInTheDocument();
 });
 
 it('ler marca como lida e voltar leva de novo ao Radar', async () => {

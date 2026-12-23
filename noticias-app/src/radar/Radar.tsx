@@ -1,13 +1,16 @@
 /**
- * Radar 360: os stories do dia e, no fim, a lista do dia e dos anteriores.
+ * Radar 360: os stories da edição e, no fim, a lista dela e das anteriores.
  * ---------------------------------------------------------------------------
  * Portado do design (m360-radar.jsx). Três telas:
  *
- *   deck  -> um card por notícia de hoje; o último slide é a lista
+ *   deck  -> um card por notícia da edição; o último slide é a lista
  *   ler   -> o card em cima, os pontos, o resumo do estudo e a fonte
  *
- * Os stories são só as notícias de HOJE que casaram com os temas. Item de
- * preenchimento (entrou para a tela não ficar vazia) nunca vira story: vai
+ * Os stories são as notícias da edição MAIS RECENTE que tem algo nos temas da
+ * pessoa, e não só as de hoje: fim de semana não tem edição, e a de quarta
+ * (Nature Medicine) traz dois ou três estudos, às vezes nenhum nos temas. Só
+ * "hoje" deixava o deck vazio nesses dias e o app abria direto na lista. Item
+ * de preenchimento (entrou para a tela não ficar vazia) nunca vira story: vai
  * para a lista, marcado como fora dos temas.
  *
  * Lidas ficam no aparelho (localStorage); favoritos, no servidor.
@@ -60,11 +63,13 @@ function guardar(chave: string, valor: unknown) {
   }
 }
 
-function viuTudoHoje(): boolean {
+/** O dia da última edição que a pessoa viu até o fim. */
+function edicaoVista(): string | null {
   try {
-    return localStorage.getItem(CHAVE_VISTO) === JSON.stringify(hoje());
+    const v = localStorage.getItem(CHAVE_VISTO);
+    return v ? (JSON.parse(v) as string) : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -151,12 +156,12 @@ export default function Radar({ aoEditarTemas, porPagina = 30, artigoInicial = n
   const [kortexAberto, setKortexAberto] = useState(false);
   const [compartilhando, setCompartilhando] = useState<Nota | null>(null);
 
-  const dia = hoje();
   const edicoes = useMemo(() => porDia(notas), [notas]);
-  const deHoje = edicoes.find((e) => e.dia === dia)?.notas ?? [];
-  const L = deHoje.filter((n) => !n.preenchimento);
-  const foraHoje = deHoje.filter((n) => n.preenchimento);
-  const anteriores = edicoes.filter((e) => e.dia !== dia);
+  const doDeck = edicoes.find((e) => e.notas.some((n) => !n.preenchimento));
+  const dia = doDeck?.dia ?? hoje();
+  const L = doDeck?.notas.filter((n) => !n.preenchimento) ?? [];
+  const foraDaEdicao = doDeck?.notas.filter((n) => n.preenchimento) ?? [];
+  const anteriores = edicoes.filter((e) => e !== doDeck);
   const N = L.length;
 
   // Escuro e menta alternados dentro de cada dia, como no design.
@@ -167,11 +172,12 @@ export default function Radar({ aoEditarTemas, porPagina = 30, artigoInicial = n
   }, [edicoes]);
   const tema = (n: Nota) => temas.get(n.id) ?? 'noite';
 
-  // Onde o deck começa: na lista, para quem já viu tudo hoje; senão, na
+  // Onde o deck começa: na lista, para quem já viu esta edição; senão, na
   // primeira notícia não lida. Fica nulo até o feed chegar.
   // As lidas de quando o app abriu: o ponto de partida não pode mudar enquanto
   // a pessoa lê.
-  const [volta] = useState(viuTudoHoje);
+  const [vista] = useState(edicaoVista);
+  const volta = vista === dia;
   const [lidasNaChegada] = useState(lidas);
   const [indice, setIndice] = useState<number | null>(null);
   const primeiraNaoLida = L.findIndex((n) => !lidasNaChegada.includes(n.id));
@@ -421,7 +427,7 @@ export default function Radar({ aoEditarTemas, porPagina = 30, artigoInicial = n
                   <p>{proximaEdicao(dia)}</p>
                 </div>
               )}
-              {foraHoje.map(linha)}
+              {foraDaEdicao.map(linha)}
               {anteriores.map((e) => (
                 <div key={e.dia} style={{ display: 'contents' }}>
                   <div className="rd-g"><b>{rotuloDia(e.dia)}</b><span>{e.revistas}</span></div>
