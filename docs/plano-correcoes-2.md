@@ -998,6 +998,18 @@ conduta é desejada, muda o prompt (C36); se não, muda a rubrica.
   gpt-5.4-nano), que vai para o C41.
 - **C40 — Limpeza de bula só de formatação**, com checagem determinística de
   que todo número com unidade da entrada aparece na saída, e cache no Redis.
+  **Feito (2026-12-23):** a instrução mandava "preservar apenas o conteúdo
+  clínico relevante" e "ser conciso" (um resumo, e resumo de bula perde dose), e o
+  teto fixo de 1500 tokens cortava bula longa, que então chegava inteira em texto
+  bruto. Agora a instrução só formata ("não resuma", todo número e unidade como
+  estão, sai só o ruído legal); o teto acompanha a entrada (1500 a 16000, com
+  prazo proporcional); `_numeros_com_unidade` tira doses, intervalos e durações
+  numa grafia só ("2,5 mg/kg/dia" = "2.5mg/kg/dia", "8 horas" = "8 h") e, se
+  faltar algum na saída, volta o texto bruto com aviso no log listando o que
+  faltou. Só a saída conferida vai para o Redis por 30 dias; a chave leva o
+  modelo, o hash da instrução e o texto, então mudar qualquer um invalida sozinho.
+  Falta medir em bula real: depois do deploy, contar no log os avisos "perdeu …
+  número(s) com unidade" para saber quantas bulas caem no bruto.
 - **C41 — Modo Produtividade com "não invente"** e campos faltantes como
   `[PREENCHER: …]`.
   **Feito (2026-12-23):** o prompt manda usar só o que o médico informou, marcar o

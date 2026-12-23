@@ -24,6 +24,7 @@ TTL_TRIAGE = 7200        # 2h
 TTL_SPECIALTY = 3600     # 1h
 TTL_MEDICATION = 86400   # 24h
 TTL_PUBMED = 2592000     # 30 dias
+TTL_BULA_LIMPA = 2592000  # 30 dias (C40): a chave inclui o texto da bula e a versão da instrução
 
 _redis: redis.Redis | None = None
 
