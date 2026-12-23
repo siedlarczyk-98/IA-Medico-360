@@ -33,7 +33,9 @@ const writeText = vi.fn(() => Promise.resolve());
 
 beforeEach(() => {
   // A fonte embutida na imagem: o jsdom não busca o arquivo.
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(new Blob(['fonte']))));
+  // Só o `blob()`: um `Response` do Node com um Blob do jsdom dentro quebra no
+  // FileReader do jsdom em algumas versões do Node (a da CI).
+  vi.stubGlobal('fetch', vi.fn(async () => ({ blob: async () => new Blob(['fonte']) })));
   share.mockClear();
   writeText.mockClear();
   Object.assign(navigator, { share, canShare: () => true, clipboard: { writeText } });
