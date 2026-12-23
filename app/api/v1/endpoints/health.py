@@ -16,7 +16,7 @@ Antes existia só o primeiro, respondendo "healthy" com o banco fora do ar.
 A revisão do banco entrou porque código à frente da migration dá 500 em toda
 rota autenticada com o health verde. Banco ATRÁS do head da imagem é 503; banco
 à frente passa, porque a regra é migration antes do código (ver
-docs/subir-para-producao.md) e o código antigo convive com ela no deploy.
+docs/ARQUITETURA_TECNICA.md §12.3) e o código antigo convive com ela no deploy.
 """
 
 import asyncio

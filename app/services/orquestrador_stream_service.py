@@ -509,7 +509,7 @@ class OrquestradorStreamService:
                 # médico por SSE, então o que ele leu na tela é o texto original e
                 # o que fica registrado é esta versão mascarada.
                 #
-                # Isso é decisão tomada (D1 em `docs/plano-correcoes.md`): o
+                # Isso é decisão tomada (D1, item 18 de `docs/debitos.md`): o
                 # histórico é registro e tem de ser gravado; exige-se que seja
                 # CONSISTENTE ao reabrir, não idêntico ao que passou na tela.
                 # Sanitizar por token é inviável — a PII atravessa a fronteira

@@ -24,7 +24,7 @@ AS TRÊS POLÍTICAS
 `REGISTRA`  - gasta LLM sem titular a quem cobrar (pipeline agendado, chamada
               interna). Apura o custo e o registra (`custo_ia.registrar`), mas
               não mexe no medidor.
-              Ver T3 em `docs/plano-correcoes.md`.
+              Ver T3 em `c6a996e:docs/plano-correcoes.md`.
 `NAO_GASTA` - não chama modelo nenhum.
 """
 

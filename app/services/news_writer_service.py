@@ -236,7 +236,7 @@ async def redigir_lote(db: AsyncSession, tamanho_lote: int = 10) -> dict:
             # usuário no escopo — não há titular a quem descontar, então NÃO há
             # `record_cost` aqui. O que se pode (e se deve) fazer é apurar e
             # registrar, para o gasto deixar de ser invisível. Ver
-            # `docs/plano-correcoes.md`, T3.
+            # `c6a996e:docs/plano-correcoes.md`, T3.
             custo = await custo_ia.registrar(
                 db,
                 origem=custo_ia.REDATOR_NOTICIAS,

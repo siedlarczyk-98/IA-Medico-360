@@ -240,7 +240,7 @@ class AnthropicProvider(BaseProvider):
         `orquestrador_shared.load_context_messages` ("é pano de fundo, não a
         última coisa dita"). A escolha foi preservar a qualidade: fora de pasta
         o cache funciona pleno; dentro de pasta, não cacheia. Ver T12 em
-        `docs/plano-correcoes.md`.
+        `c6a996e:docs/plano-correcoes.md`.
 
         NOTA SOBRE ESCOPO: o system prompt carrega especialidade e status do
         médico (`_user_context_suffix`), então o prefixo é por-usuário. O cache

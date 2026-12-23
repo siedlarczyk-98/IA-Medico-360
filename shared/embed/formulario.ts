@@ -7,7 +7,7 @@
  * o cache que ainda guardava o usuário da sessão morta. Só que zera também o
  * formulário: o assistente de risco CV com quinze campos preenchidos voltava
  * vazio depois da reentrada, e o médico digitava tudo de novo (item 63 de
- * `docs/pitacos-do-fable-2.md`).
+ * `c6a996e:docs/pitacos-do-fable-2.md`).
  *
  * COMO FUNCIONA
  *  1. o formulário aberto registra o próprio estado (`usePreservarFormulario`);

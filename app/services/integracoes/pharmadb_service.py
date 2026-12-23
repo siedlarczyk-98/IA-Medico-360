@@ -128,7 +128,7 @@ Retorne APENAS o markdown formatado, sem comentários."""
 #
 # Esta chamada roda por dentro do PharmaDB, sem `db` nem usuário no escopo, então
 # não há a quem descontar: o custo dela não entra no medidor semanal. Ver
-# `docs/plano-correcoes.md`, T3.
+# `c6a996e:docs/plano-correcoes.md`, T3.
 MODELO_LIMPEZA_BULA = "claude-haiku-4-5"
 
 # Teto da limpeza (C40). Era 1500 fixo: bula longa batia no limite e o médico

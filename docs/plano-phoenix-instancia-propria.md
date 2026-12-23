@@ -232,7 +232,7 @@ então só mudam quando ele mudar):
   "Phoenix (instância própria, schema `phoenix` no Postgres do Railway)". A
   Arize deixa de ser subprocessador
 - [ ] `docs/juridico/RASCUNHO-politica-de-privacidade.md`: mesma troca
-- [ ] `docs/pendencias.md` e `docs/subir-para-producao.md`: a rotação da
+- [ ] `docs/pendencias.md` e `docs/ARQUITETURA_TECNICA.md` §12.3: a rotação da
   `PHOENIX_API_KEY` do Arize deixa de ser necessária (a chave antiga morre com
   a conta); marcar como resolvida pela migração
 - [ ] `docs/runbook.md`: entrada "Phoenix sem traces" com a tabela acima

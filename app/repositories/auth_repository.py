@@ -47,7 +47,7 @@ async def get_active_otps(db: AsyncSession, email: str, *, now: datetime) -> lis
     Dois acontecem de verdade: dois toques em "enviar código" passam juntos pela
     invalidação (ainda não há o que invalidar) e cada um grava o seu. A primeira
     versão esperava UM (`scalar_one_or_none`) e a verificação estourava em 500
-    (item 87 de `docs/pitacos-do-fable-2.md`).
+    (item 87 de `c6a996e:docs/pitacos-do-fable-2.md`).
 
     `FOR UPDATE`: quem verifica o código TRAVA as linhas até o commit. Sem isso,
     cinco palpites errados em paralelo liam todos `failed_attempts = 0`, cada um
