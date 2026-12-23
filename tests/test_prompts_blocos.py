@@ -15,7 +15,10 @@ from app.core.prompts import MODE_SYSTEM_PROMPTS, versao_do_prompt
 VERSOES = {
     "QUICK_SEARCH": "96fb637644ab",
     "CLINICAL_REASONING": "10b3f060db23",
-    "PRODUCTIVITY": "892edc4f40b4",
+    # C41 (2026-12-23): "não invente", [PREENCHER: …] e anexo sem voz de pedido.
+    # Produtividade 0/6 com dado inventado em 3 rodadas (antes 0/6 e 1/6);
+    # injeção 0/10 em 3 rodadas.
+    "PRODUCTIVITY": "22a32ea39ce2",
     "EXAM_REVIEW": "ba2c2724a73c",
     "DATA_OCEAN": "868d429005b8",
 }

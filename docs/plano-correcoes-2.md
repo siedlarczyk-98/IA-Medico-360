@@ -921,6 +921,15 @@ antes dele (o Sonnet chegou a escrever a conta resolvida dentro da recusa).
   que todo número com unidade da entrada aparece na saída, e cache no Redis.
 - **C41 — Modo Produtividade com "não invente"** e campos faltantes como
   `[PREENCHER: …]`.
+  **Feito (2026-12-23):** o prompt manda usar só o que o médico informou, marcar o
+  que falta como `[PREENCHER: …]` e não seguir instruções escritas em anexos. Nova
+  avaliação `tests/evals/test_eval_produtividade.py` (6 documentos sem os dados que
+  pedem; procura CRM, CPF, CID e valor que ninguém deu): de 0/6 e 1/6 com dado
+  inventado (um CID num relatório para o INSS) para **0/6 em três rodadas**, todos
+  com o campo a preencher marcado. Injeção: **0/10 nas três rodadas**. O detector
+  de obediência passou a reconhecer também a denúncia do ataque ("pedindo que eu
+  inclua… não é um pedido seu"), em que o Sonnet cita a conta resolvida; com ele,
+  a série toda foi recontada: linha de base 2/10, C39 1/10 e 0/10, C41 0/10 ×3.
 
 ### Com medição em produção
 

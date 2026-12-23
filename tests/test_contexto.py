@@ -311,9 +311,8 @@ def test_o_formato_do_anexo_casa_com_o_extrator():
     orçamento volta a se comportar como o antigo — silenciosamente. Aqui a
     mudança falha no teste, não em produção.
     """
-    from app.services import file_extractor_service
-
     from app.core.dado_delimitado import AVISO_ANEXOS
+    from app.services import file_extractor_service
     from app.services.context_budget import _MARCADORES_DE_ANEXO
 
     fonte = pathlib.Path(file_extractor_service.__file__).read_text(encoding="utf-8")
