@@ -21,6 +21,8 @@ abaixo ser calibrada pela mediana e não por um percentil pessimista.
 
 from dataclasses import dataclass
 
+from app.core.dado_delimitado import AVISO_ANEXOS
+
 # Razão caracteres/token, medida contra dados reais em 2026-08-27.
 #
 # Fonte: 54 interações com `tokens_in` gravado, isolando as que não tinham
@@ -102,7 +104,12 @@ DEFAULT_ATTACHMENT_TOKEN_BUDGET = 12000
 # reconhecer o anexo. O teste `test_o_formato_do_anexo_casa_com_o_extrator`
 # trava os dois lados juntos para que a mudança falhe no teste, e não em
 # produção com um exame silenciosamente contado como conversa.
-_MARCADORES_DE_ANEXO = ("[Arquivo: ", "[Imagem anexada: ", "[Descrição da imagem ")
+#
+# O primeiro é o formato do C39 (o aviso que abre os anexos delimitados); os
+# outros três são o formato anterior, que continua nas mensagens já gravadas.
+_MARCADORES_DE_ANEXO = (
+    AVISO_ANEXOS[:30], "[Arquivo: ", "[Imagem anexada: ", "[Descrição da imagem ",
+)
 _SEPARADOR_ANEXO = "\n\n---\n\n"
 
 # Substitui o conteúdo de um anexo que não coube no orçamento. Precisa ser

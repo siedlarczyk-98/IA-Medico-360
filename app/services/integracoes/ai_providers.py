@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 from app.core.citacoes_fonte import Citacao, criar_citacao
 from app.core.config import get_settings
+from app.core.dado_delimitado import AVISO_ANEXOS, delimitar
 from app.core.http_client import get_client, get_stream_client
 from app.core.telemetry import _set_llm_output, async_llm_span, start_llm_span
 from app.middleware.dlp import sanitize_prompt_async
@@ -876,13 +877,18 @@ class PerplexityProvider(BaseProvider):
     def _apply_image_fallback(prompt: str, image_content: dict | list | None) -> str:
         """Perplexity não suporta visão — injeta as descrições geradas pelo Haiku."""
         descricoes = [
-            f"[Descrição automática da imagem {img.get('file_name', '')}]\n{img['fallback_text']}".strip()
+            delimitar(
+                "anexo", img["fallback_text"], arquivo=img.get("file_name", ""),
+                tipo="descrição automática da imagem",
+            )
             for img in normalize_images(image_content)
             if img.get("fallback_text")
         ]
         if not descricoes:
             return prompt
-        return "\n\n".join([*descricoes, "---", prompt])
+        # A descrição foi gerada a partir da imagem, e o que estava escrito na
+        # imagem vai junto: delimitada como dado, igual ao anexo (C39).
+        return "\n\n".join([AVISO_ANEXOS, *descricoes, "---", prompt])
 
     async def complete(self, model_id: str, prompt: str, timeout: int = 45, system_prompt: str | None = None, temperature: float = 1.0, web_search: bool = False, image_content: dict | None = None, max_tokens: int = 4096, history: list[dict] | None = None) -> ProviderResponse:
         prompt = self._apply_image_fallback(prompt, image_content)

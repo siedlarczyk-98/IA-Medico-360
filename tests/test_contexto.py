@@ -311,15 +311,15 @@ def test_o_formato_do_anexo_casa_com_o_extrator():
     orçamento volta a se comportar como o antigo — silenciosamente. Aqui a
     mudança falha no teste, não em produção.
     """
+    from app.core.dado_delimitado import AVISO_ANEXOS
     from app.services import file_extractor_service
+    from app.services.context_budget import _MARCADORES_DE_ANEXO
 
     fonte = pathlib.Path(file_extractor_service.__file__).read_text(encoding="utf-8")
-    for marcador in ("[Arquivo: ", "[Imagem anexada: ", "[Descrição da imagem "):
-        assert marcador in fonte, (
-            f"o extrator não escreve mais {marcador!r}; "
-            "atualize _MARCADORES_DE_ANEXO em context_budget"
-        )
-    assert '"\\n\\n".join([*blocos_texto, "---", prompt])' in fonte, (
+    # Formato do C39: o aviso abre os anexos, e é por ele que o orçamento os acha.
+    assert AVISO_ANEXOS.startswith(_MARCADORES_DE_ANEXO[0])
+    assert "[Imagem anexada: " in fonte
+    assert '"\\n\\n".join([AVISO_ANEXOS, *blocos_texto, "---", prompt])' in fonte, (
         "o extrator mudou como junta anexo e pergunta; "
         "atualize _SEPARADOR_ANEXO em context_budget"
     )

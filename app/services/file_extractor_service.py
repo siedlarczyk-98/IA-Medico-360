@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from app.core.config import get_settings
+from app.core.dado_delimitado import AVISO_ANEXOS, delimitar
 from app.core.http_client import get_client
 from app.middleware.dlp import sanitize_prompt_async
 from app.models.models import FileExtraction
@@ -158,7 +159,9 @@ async def resolve_file_context(
         }
         return enriched, image_content
 
-    enriched = f"[Arquivo: {extraction.file_name}]\n{extraction.extracted_text}\n\n---\n\n{prompt}".strip()
+    enriched = "\n\n".join([
+        AVISO_ANEXOS, delimitar("anexo", extraction.extracted_text, arquivo=extraction.file_name), "---", prompt,
+    ]).strip()
     return enriched, None
 
 
@@ -222,14 +225,16 @@ async def resolve_files_context(
         elif e_imagem:
             # Provider sem visão: sobra a descrição gerada na extração, e o
             # modelo precisa saber que está lendo descrição, não a imagem.
-            blocos_texto.append(
-                f"[Descrição da imagem {extraction.file_name} — a imagem em si não foi enviada a este modelo]\n"
-                f"{extraction.extracted_text}"
-            )
+            blocos_texto.append(delimitar(
+                "anexo", extraction.extracted_text, arquivo=extraction.file_name,
+                tipo="descrição da imagem; a imagem em si não foi enviada a este modelo",
+            ))
         else:
-            blocos_texto.append(f"[Arquivo: {extraction.file_name}]\n{extraction.extracted_text}")
+            blocos_texto.append(delimitar("anexo", extraction.extracted_text, arquivo=extraction.file_name))
 
-    enriched = "\n\n".join([*blocos_texto, "---", prompt]).strip()
+    # Anexo delimitado e rotulado como dado (C39): o texto do arquivo não é de
+    # quem pergunta, e uma instrução escrita nele não pode ter voz de pedido.
+    enriched = "\n\n".join([AVISO_ANEXOS, *blocos_texto, "---", prompt]).strip()
     return enriched, imagens, extractions
 
 
