@@ -4,6 +4,12 @@ Médico 360 — Agente Redator de notícias.
 Responsabilidade única: pegar Article já com temas atribuídos, gerar título +
 corpo em HTML numa linguagem clara e clinicamente responsável, e publicar.
 
+REVISÃO ANTES DE IR AO AR (`news_revisor_service`)
+Todo post passa pelo revisor, que compara com o abstract. Reprovado, o redator
+reescreve UMA vez com o parecer em mãos. Reprovado de novo, o artigo fica
+`needs_review`: texto guardado, fora do feed, parecer em `last_error`. Para
+liberar à mão: `status = 'published'` e `visible_at = now()`.
+
 DESIGN DA PROMPT (preservado da versão original, que foi validada em produção)
 - Fidelidade ao abstract; proibido inventar dados ou números.
 - Tom didático mas profissional — não popularesco, não sensacionalista.
@@ -17,35 +23,30 @@ livre. Pedir JSON livre fazia `json.loads` quebrar esporadicamente quando o
 escore "YEARS"). Tool use força campos já estruturados e validados contra o
 schema, eliminando essa classe de erro.
 
-POR QUE NÃO PASSA POR `ai_providers.complete()`
-Aquele caminho só extrai blocos `text` da resposta e só conhece a ferramenta de
-web search — ele não devolve `tool_use`. Roteá-lo por lá desmontaria exatamente
-o mecanismo descrito acima. O que se aproveita de lá é o transporte: o
-`http_client` compartilhado e o span de telemetria, que dão keep-alive, custo
-contabilizado e rastreamento sem tocar no contrato da chamada.
+A chamada em si (e por que ela não passa por `ai_providers.complete()`) mora em
+`news_llm.chamar_ferramenta`, que o revisor também usa.
 """
 
 import logging
 import re
 from decimal import Decimal
-from html import escape, unescape
+from html import escape
 
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
-from app.core.http_client import get_client
-from app.core.telemetry import async_llm_span
 from app.models.models import utcnow
 from app.models.news import Article, ArticleStatus
 from app.news.journals import JOURNALS_BY_SLUG
+from app.news.services import news_revisor_service
+from app.news.services.news_llm import chamar_ferramenta, numeros_sem_suporte
 from app.services import custo_ia
 from app.services.html_seguro import sanitizar_html_de_post
 
 logger = logging.getLogger(__name__)
 
-ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 # Um post do redator fica em 600-1200 tokens. O teto antigo (1500) cortava os longos
 # no meio do HTML; o teto só cobra o que é usado, então folga não custa nada. O
 # corte que ainda acontecer é recusado em `redigir` (`stop_reason == "max_tokens"`).
@@ -56,6 +57,9 @@ MAX_TOKENS = 3000
 # O teto existe para que o que NÃO tem conserto (abstract que o modelo recusa,
 # journal com formato quebrado) pare de consumir chamada a cada rodada.
 MAX_TENTATIVAS = 3
+
+# Quantas vezes o redator reescreve um post reprovado antes de retê-lo.
+MAX_REESCRITAS = 1
 
 SYSTEM_PROMPT = """\
 Você é um redator médico especializado em traduzir resumos de artigos científicos (abstracts) \
@@ -107,12 +111,17 @@ TOOL_SCHEMA = {
 }
 
 
-def _prompt_usuario(article: Article, journal: str) -> str:
+def _prompt_usuario(
+    article: Article,
+    journal: str,
+    anterior: tuple[str, str] | None = None,
+    parecer: str | None = None,
+) -> str:
     autores = f"Autores: {article.authors}\n" if article.authors else ""
     # O abstract é texto de terceiro. Um `</abstract>` dentro dele fecharia a tag
     # e o resto passaria a ler como instrução nossa.
     abstract = re.sub(r"</?abstract>", "", article.original_abstract or "", flags=re.I)
-    return f"""\
+    prompt = f"""\
 Journal: {journal}
 Título original: {article.original_title}
 {autores}
@@ -123,38 +132,24 @@ Título original: {article.original_title}
 Gere o título e o corpo do post seguindo as regras do sistema. Não inclua parágrafo de fonte/citação \
 no final — isso é adicionado automaticamente depois.
 """
+    if anterior and parecer:
+        titulo_ant, corpo_ant = anterior
+        prompt += f"""
+Uma versão anterior deste post foi reprovada na revisão científica.
 
+<versao_anterior>
+Título: {titulo_ant}
+{corpo_ant}
+</versao_anterior>
 
-_TAG = re.compile(r"<[^>]+>")
-_NUMERO = re.compile(r"\d+(?:[.,·]\d+)?")
+<problemas_apontados>
+{parecer}
+</problemas_apontados>
 
-
-def _numeros(texto: str) -> list[str]:
-    """Números do texto numa grafia só: "2·13" (Lancet), "2,13" e "2.13" viram
-    "2.13"; zero à direita do decimal sai ("98·0" vira "98")."""
-    puro = unescape(_TAG.sub(" ", texto or ""))
-    saida = []
-    for n in _NUMERO.findall(puro):
-        n = re.sub(r"[,·]", ".", n)
-        if "." in n:
-            n = n.rstrip("0").rstrip(".")
-        saida.append(n)
-    return saida
-
-
-def numeros_sem_suporte(post: str, fonte: str) -> list[str]:
-    """Números do post que não aparecem na fonte (abstract + título original).
-
-    Lista não vazia não prova erro: uma diferença absoluta bem calculada
-    (20% - 14% = 6 pontos) também cai aqui. Por isso o redator só registra no
-    log; quem julga é a revisão.
-    """
-    conhecidos = set(_numeros(fonte))
-    vistos: dict[str, None] = {}
-    for n in _numeros(post):
-        if n not in conhecidos:
-            vistos.setdefault(n)
-    return list(vistos)
+Escreva uma nova versão corrigindo todos os problemas apontados, sem introduzir informação que \
+não esteja no abstract.
+"""
+    return prompt
 
 
 def _citacao_html(article: Article, journal: str) -> str:
@@ -171,54 +166,40 @@ def _citacao_html(article: Article, journal: str) -> str:
 
 
 async def redigir(
-    article: Article, journal: str, timeout: int = 120
+    article: Article,
+    journal: str,
+    anterior: tuple[str, str] | None = None,
+    parecer: str | None = None,
+    timeout: int = 120,
 ) -> tuple[str, str, dict]:
     """
     Chama o Claude para reescrever um artigo. Retorna (título, corpo_html, uso).
+
+    O corpo volta SEM a citação da fonte: ela é anexada no lote, depois da
+    revisão, para o revisor ler só o que o modelo escreveu.
+
+    `anterior` e `parecer` vêm na reescrita, quando o revisor reprovou a
+    primeira versão.
 
     `uso` é o bloco `usage` da resposta (tokens de entrada e saída), para que o
     chamador consiga apurar o custo. Ele era descartado aqui, e como este módulo
     também não chamava `calculate_cost`, o gasto do redator não aparecia em
     contabilidade nenhuma — nem no medidor semanal, nem no alarme de custo.
 
-    Levanta ValueError se o modelo não chamar a ferramenta ou devolver campo vazio.
+    Levanta ValueError se o modelo não chamar a ferramenta, se a resposta vier
+    cortada no teto ou com campo vazio.
     """
-    settings = get_settings()
-    client = get_client()
-    prompt = _prompt_usuario(article, journal)
+    entrada, uso = await chamar_ferramenta(
+        modelo=get_settings().news_writer_model,
+        system=SYSTEM_PROMPT,
+        ferramenta=TOOL_SCHEMA,
+        prompt=_prompt_usuario(article, journal, anterior, parecer),
+        max_tokens=MAX_TOKENS,
+        timeout=timeout,
+    )
 
-    payload = {
-        "model": settings.news_writer_model,
-        "max_tokens": MAX_TOKENS,
-        "system": SYSTEM_PROMPT,
-        "tools": [TOOL_SCHEMA],
-        # `tool_choice` forçado é o que garante saída estruturada. Sem ele o
-        # modelo às vezes responde em texto e voltamos ao parsing frágil.
-        "tool_choice": {"type": "tool", "name": "submit_post"},
-        "messages": [{"role": "user", "content": prompt}],
-    }
-    headers = {
-        "x-api-key": settings.anthropic_api_key,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-    }
-
-    async with async_llm_span("anthropic", settings.news_writer_model, prompt):
-        resp = await client.post(ANTHROPIC_URL, headers=headers, json=payload, timeout=timeout)
-        resp.raise_for_status()
-        data = resp.json()
-
-    # Com `tool_choice` forçado, um corte no teto chega como `tool_use` normal com o
-    # HTML pela metade. Sem esta guarda, o post truncado ia para o feed.
-    if data.get("stop_reason") == "max_tokens":
-        raise ValueError("Resposta do modelo foi cortada no teto (max_tokens): post incompleto")
-
-    bloco = next((b for b in data.get("content", []) if b.get("type") == "tool_use"), None)
-    if bloco is None:
-        raise ValueError("Resposta do modelo não incluiu a chamada da ferramenta submit_post")
-
-    titulo = bloco.get("input", {}).get("title")
-    corpo = bloco.get("input", {}).get("body_html")
+    titulo = entrada.get("title")
+    corpo = entrada.get("body_html")
     if not titulo or not corpo:
         raise ValueError("Resposta do modelo veio com título ou corpo vazio")
 
@@ -236,12 +217,53 @@ async def redigir(
             article.id, ", ".join(sem_suporte),
         )
 
-    return titulo, f"{corpo}\n{_citacao_html(article, journal)}", (data.get("usage") or {})
+    return titulo, corpo, uso
+
+
+async def _redigir_e_revisar(db: AsyncSession, article: Article, journal: str):
+    """Escreve, revisa e, se reprovado, reescreve com o parecer (até
+    MAX_REESCRITAS vezes). Devolve (título, corpo, parecer, custo) da última
+    versão, aprovada ou não. Cada chamada ao modelo tem o custo registrado."""
+    modelo = get_settings().news_writer_model
+    custo = Decimal("0")
+
+    async def registrar(origem: str, uso: dict) -> None:
+        nonlocal custo
+        # Este pipeline roda pelo agendador noturno, sem usuário no escopo: não
+        # há titular a quem descontar, então NÃO há `record_cost`. Apura e
+        # registra, para o gasto não ficar invisível (T3 de
+        # `c6a996e:docs/plano-correcoes.md`).
+        custo += await custo_ia.registrar(
+            db, origem=origem, modelo=modelo,
+            tokens_in=uso.get("input_tokens"), tokens_out=uso.get("output_tokens"),
+        )
+
+    titulo, corpo, uso = await redigir(article, journal)
+    await registrar(custo_ia.REDATOR_NOTICIAS, uso)
+    parecer, uso = await news_revisor_service.revisar(article, titulo, corpo)
+    await registrar(custo_ia.REVISOR_NOTICIAS, uso)
+
+    for tentativa in range(1, MAX_REESCRITAS + 1):
+        if parecer.aprovado:
+            break
+        logger.info(
+            "Artigo id=%s reprovado na revisão (%d bloqueante(s)); reescrevendo (%d/%d)",
+            article.id, len(parecer.bloqueantes), tentativa, MAX_REESCRITAS,
+        )
+        titulo, corpo, uso = await redigir(
+            article, journal, anterior=(titulo, corpo), parecer=parecer.para_redator()
+        )
+        await registrar(custo_ia.REDATOR_NOTICIAS, uso)
+        parecer, uso = await news_revisor_service.revisar(article, titulo, corpo)
+        await registrar(custo_ia.REVISOR_NOTICIAS, uso)
+
+    return titulo, corpo, parecer, custo
 
 
 async def redigir_lote(db: AsyncSession, tamanho_lote: int = 10) -> dict:
     """
-    Processa até `tamanho_lote` artigos com status `tagged`, publicando-os.
+    Processa até `tamanho_lote` artigos com status `tagged`: publica os que o
+    revisor aprova e retém os que ele reprova duas vezes.
 
     A INVARIANTE: sem abstract, sem texto.
     Um artigo sem abstract vira `skipped_no_abstract` e NUNCA chega ao modelo.
@@ -278,7 +300,7 @@ async def redigir_lote(db: AsyncSession, tamanho_lote: int = 10) -> dict:
     )
     artigos = list(resultado.scalars())
 
-    publicados, falhas, pulados = 0, 0, 0
+    publicados, falhas, pulados, retidos = 0, 0, 0, 0
     custo_do_lote = Decimal("0")
 
     for article in artigos:
@@ -299,30 +321,28 @@ async def redigir_lote(db: AsyncSession, tamanho_lote: int = 10) -> dict:
         journal = config.display_name if config else article.journal_slug
 
         try:
-            titulo, corpo, uso = await redigir(article, journal)
-
-            # Custo do redator. Este pipeline roda pelo agendador noturno, sem
-            # usuário no escopo — não há titular a quem descontar, então NÃO há
-            # `record_cost` aqui. O que se pode (e se deve) fazer é apurar e
-            # registrar, para o gasto deixar de ser invisível. Ver
-            # `c6a996e:docs/plano-correcoes.md`, T3.
-            custo = await custo_ia.registrar(
-                db,
-                origem=custo_ia.REDATOR_NOTICIAS,
-                modelo=get_settings().news_writer_model,
-                tokens_in=uso.get("input_tokens"),
-                tokens_out=uso.get("output_tokens"),
-            )
+            titulo, corpo, parecer, custo = await _redigir_e_revisar(db, article, journal)
             custo_do_lote += custo
 
             article.rewritten_title = titulo
-            article.rewritten_body = corpo
-            # Publicar é marcar visibilidade. Não há mais chamada externa a um
-            # CMS: o texto já está aqui, e o feed personalizado precisa servi-lo
-            # por usuário — coisa que um CMS de página única não consegue fazer.
-            article.visible_at = utcnow()
-            article.status = ArticleStatus.PUBLISHED.value
-            publicados += 1
+            article.rewritten_body = f"{corpo}\n{_citacao_html(article, journal)}"
+            if parecer.aprovado:
+                # Publicar é marcar visibilidade. Não há mais chamada externa a um
+                # CMS: o texto já está aqui, e o feed personalizado precisa servi-lo
+                # por usuário — coisa que um CMS de página única não consegue fazer.
+                article.visible_at = utcnow()
+                article.status = ArticleStatus.PUBLISHED.value
+                publicados += 1
+            else:
+                # Retido não é falha: o texto existe e o parecer diz o que está
+                # errado. Não volta para o lote sozinho; quem decide é uma pessoa.
+                article.status = ArticleStatus.NEEDS_REVIEW.value
+                article.last_error = parecer.para_registro()
+                retidos += 1
+                logger.warning(
+                    "Artigo id=%s retido para revisão humana: %d problema(s) bloqueante(s)",
+                    article.id, len(parecer.bloqueantes),
+                )
         except Exception as exc:
             article.status = ArticleStatus.FAILED.value
             article.last_error = str(exc)[:2000]
@@ -346,11 +366,12 @@ async def redigir_lote(db: AsyncSession, tamanho_lote: int = 10) -> dict:
         await db.flush()
 
     logger.info(
-        "Redator: %d publicado(s), %d falha(s), %d sem abstract",
-        publicados, falhas, pulados,
+        "Redator: %d publicado(s), %d retido(s) para revisão, %d falha(s), %d sem abstract",
+        publicados, retidos, falhas, pulados,
     )
     return {
         "publicados": publicados,
+        "retidos": retidos,
         "falhas": falhas,
         "sem_abstract": pulados,
         # Sai no retorno do pipeline (e portanto no log do agendador e na

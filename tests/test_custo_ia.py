@@ -209,6 +209,9 @@ _REGISTRA_EM_OUTRO_LUGAR = {
     "services/integracoes/ai_providers.py",
     # `extract_image` devolve os tokens; `uploads.py` registra, com o médico.
     "services/file_extractor_service.py",
+    # Transporte do redator e do revisor de notícias; o lote do redator registra
+    # cada chamada (`_redigir_e_revisar`).
+    "news/services/news_llm.py",
 }
 
 # Só estes podem chamar `calculate_cost`: o registro, que chama, e o próprio preço.

@@ -14,6 +14,7 @@ import logging
 import pytest
 
 from app.models.news import Article
+from app.news.services import news_llm
 from app.news.services import news_writer_service as redator
 
 asyncio = pytest.mark.asyncio
@@ -126,7 +127,7 @@ async def test_resposta_cortada_no_limite_de_tokens_nao_vira_post(monkeypatch):
     """Com `tool_choice` forçado, o corte no meio chega como `tool_use` com o HTML
     pela metade. Publicar isso seria um post truncado no feed."""
     cliente = _Cliente(_Resposta("<p>Até o dia 90, morreram", stop_reason="max_tokens"))
-    monkeypatch.setattr(redator, "get_client", lambda: cliente)
+    monkeypatch.setattr(news_llm, "get_client", lambda: cliente)
 
     with pytest.raises(ValueError, match="max_tokens"):
         await redator.redigir(_artigo(), "The Lancet")
@@ -135,7 +136,7 @@ async def test_resposta_cortada_no_limite_de_tokens_nao_vira_post(monkeypatch):
 @asyncio
 async def test_o_teto_de_tokens_cabe_um_post_inteiro(monkeypatch):
     cliente = _Cliente(_Resposta("<p>Morreram 14% contra 20%.</p>"))
-    monkeypatch.setattr(redator, "get_client", lambda: cliente)
+    monkeypatch.setattr(news_llm, "get_client", lambda: cliente)
 
     await redator.redigir(_artigo(), "The Lancet")
 
@@ -145,7 +146,7 @@ async def test_o_teto_de_tokens_cabe_um_post_inteiro(monkeypatch):
 @asyncio
 async def test_numero_sem_suporte_no_post_fica_no_log(monkeypatch, caplog):
     cliente = _Cliente(_Resposta("<p>O risco de morte foi 3 vezes maior.</p>"))
-    monkeypatch.setattr(redator, "get_client", lambda: cliente)
+    monkeypatch.setattr(news_llm, "get_client", lambda: cliente)
 
     with caplog.at_level(logging.WARNING, logger=redator.logger.name):
         await redator.redigir(_artigo(), "The Lancet")
@@ -156,7 +157,7 @@ async def test_numero_sem_suporte_no_post_fica_no_log(monkeypatch, caplog):
 @asyncio
 async def test_post_fiel_nao_gera_alerta(monkeypatch, caplog):
     cliente = _Cliente(_Resposta("<p>Morreram 14% contra 20% (OR 2,13; ICr 95% 1,03–4,52).</p>"))
-    monkeypatch.setattr(redator, "get_client", lambda: cliente)
+    monkeypatch.setattr(news_llm, "get_client", lambda: cliente)
 
     with caplog.at_level(logging.WARNING, logger=redator.logger.name):
         await redator.redigir(_artigo(), "The Lancet")

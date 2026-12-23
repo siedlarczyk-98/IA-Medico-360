@@ -41,6 +41,7 @@ RESPOSTA = "resposta"
 DESCRICAO_IMAGEM = "descricao_imagem"
 EXTRACAO_CALCULADORA = "extracao_calculadora"
 REDATOR_NOTICIAS = "redator_noticias"
+REVISOR_NOTICIAS = "revisor_noticias"
 CACHE_SEMANTICO = "cache_semantico"
 LIMPEZA_BULA = "limpeza_bula"
 
