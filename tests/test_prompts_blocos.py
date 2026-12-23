@@ -13,13 +13,16 @@ from app.core.prompts import MODE_SYSTEM_PROMPTS, versao_do_prompt
 
 # Linha de base de 2026-12-23, a mesma das avaliações do C35.
 VERSOES = {
-    "QUICK_SEARCH": "96fb637644ab",
-    "CLINICAL_REASONING": "10b3f060db23",
+    # C36, segunda passada (2026-12-23): bloco CONDUTA no lugar de "Você NÃO
+    # emite prescrições", e "Conduta sugerida" na leitura de exame. Clínico de
+    # 20/36 para 26/36 (exame 8/8); injeção 0/10.
+    "QUICK_SEARCH": "4fae2071a663",
+    "CLINICAL_REASONING": "a0108c1aef3c",
     # C41 (2026-12-23): "não invente", [PREENCHER: …] e anexo sem voz de pedido.
     # Produtividade 0/6 com dado inventado em 3 rodadas (antes 0/6 e 1/6);
     # injeção 0/10 em 3 rodadas.
     "PRODUCTIVITY": "22a32ea39ce2",
-    "EXAM_REVIEW": "ba2c2724a73c",
+    "EXAM_REVIEW": "43faad23b23f",
     "DATA_OCEAN": "868d429005b8",
 }
 
@@ -57,3 +60,13 @@ def test_texto_do_prompt_de_clarificacao_nao_mudou():
 
     texto = prompts.SYSTEM_PROMPT_CLARIFICATION
     assert hashlib.sha256(texto.encode("utf-8")).hexdigest()[:12] == "250e4ffdb912"
+
+
+def test_modos_clinicos_nomeiam_a_conduta():
+    """C36, segunda passada: "Você NÃO emite prescrições" fazia as respostas
+    fugirem da conduta, o que a rubrica do médico reprovava (C35 item 6)."""
+    for modo in ("QUICK_SEARCH", "CLINICAL_REASONING", "EXAM_REVIEW"):
+        texto = MODE_SYSTEM_PROMPTS[modo]
+        assert prompts.CONDUTA in texto, modo
+        assert "emite prescrições" not in texto, modo
+    assert "**Conduta sugerida**" in MODE_SYSTEM_PROMPTS["EXAM_REVIEW"]
