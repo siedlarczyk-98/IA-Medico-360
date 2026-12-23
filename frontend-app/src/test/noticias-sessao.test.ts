@@ -1,5 +1,5 @@
 /**
- * Sessão das NOTÍCIAS quando cai (item 68 de `docs/pitacos-do-fable-2.md`).
+ * Sessão das NOTÍCIAS quando cai (item 68 de `c6a996e:docs/pitacos-do-fable-2.md`).
  *
  * Mora aqui porque o `noticias-app` não tem runner de teste unitário; este é o
  * vitest mais próximo, e o módulo testado não depende de nada deste app além do

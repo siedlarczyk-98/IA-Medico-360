@@ -107,7 +107,7 @@ POLITICA_DE_CAMPO: dict[tuple[str, str], str] = {
     # Embeddings da busca por pasta. FICOU DE FORA da Fase 1 de propósito:
     # sanitizar agora criaria espaço vetorial misto (registros antigos crus
     # convivendo com novos mascarados), degradando a similaridade até
-    # rotacionarem. Exige backfill — ver D1 em `docs/plano-correcoes.md`.
+    # rotacionarem. Exige backfill — ver o item 18 (D1) de `docs/debitos.md`.
     ("MessageEmbedding", "content"): FORA_DE_ESCOPO,
     # Prompt normalizado por LLM, usado como chave do cache semântico. A
     # cacheabilidade é barrada antes por `pode_usar_cache`, e a flag está
@@ -302,9 +302,9 @@ def test_debitos_registra_o_que_ficou_fora_de_escopo():
         f"REGISTRO_DO_QUE_FICOU_FORA: {sem_ancora}"
     )
 
-    debitos = (RAIZ_APP.parent / "docs" / "debitos.md").read_text(encoding="utf-8")
-    plano = (RAIZ_APP.parent / "docs" / "plano-correcoes.md").read_text(encoding="utf-8")
-    documentado = debitos + plano
+    # As decisões que moravam no plano de correções de 2026-09 (D1) foram para o
+    # item 18 do `debitos.md` quando o plano saiu do repo (2026-12-23).
+    documentado = (RAIZ_APP.parent / "docs" / "debitos.md").read_text(encoding="utf-8")
 
     nao_registrados = [
         f"{m}.{c} (esperava encontrar {trecho!r})"
@@ -312,6 +312,6 @@ def test_debitos_registra_o_que_ficou_fora_de_escopo():
         if trecho not in documentado
     ]
     assert not nao_registrados, (
-        "Decisão de conviver com o risco sem registro em docs/debitos.md nem em "
-        "docs/plano-correcoes.md:\n  " + "\n  ".join(nao_registrados)
+        "Decisão de conviver com o risco sem registro em docs/debitos.md:\n  "
+        + "\n  ".join(nao_registrados)
     )

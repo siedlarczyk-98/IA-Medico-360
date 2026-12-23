@@ -19,17 +19,18 @@ Documentos irmãos, que este não duplica:
 |---|---|
 | `docs/regras-de-negocio.md` | Regras de negócio numeradas (RN-*), com arquivo e constante de cada número |
 | `docs/Calculadoras_Cientificas_Regras_de_Arquitetura_v1.0.md` | Contrato de arquitetura do módulo de calculadoras (rascunho de junho) |
-| `docs/debitos.md` | 17 débitos técnicos, com status e justificativa de cada um |
+| `docs/debitos.md` | Débitos técnicos e riscos aceitos (inclui o D1 do DLP de escrita), com status e justificativa |
 | `docs/runbook.md` | Operação: health, incidentes, rotação de segredos, backup/restore medido, retenção |
-| `docs/subir-para-producao.md` | Roteiro de subida: backup → migrations → código, e a reversão |
 | `docs/plano-correcoes-2.md` | Plano vigente (auditoria de 2026-12-21): cada item com o próprio estado |
-| `docs/pendencias.md` | No topo, a lista curta do que está aberto; abaixo, o inventário histórico de setembro |
-| `docs/pitacos-do-fable.md` / `pitacos-do-fable-2.md` | **Históricos.** Varreduras de 18/09 e 24/09: itens numerados 1–93, citados pelo número no código |
+| `docs/pendencias.md` | A lista curta do que está aberto |
 | `docs/inventario-tratamento-de-dados.md` | Inventário LGPD contra o código real |
 | `docs/teste-e2e.md` | Roteiro manual de E2E e o E2E com chamada real aos provedores |
 | `docs/juridico/` | Rascunhos de termos de uso, política de privacidade e de cookies |
 
-> Os números de item (ex.: "item 66") referem-se às duas varreduras acima.
+> Os números de item (ex.: "item 66") referem-se às varreduras de 18/09 e 24/09
+> (`pitacos-do-fable.md` e `pitacos-do-fable-2.md`), que saíram do repo em
+> 2026-12-23 junto com o plano de correções de setembro, o roteiro de subida e a
+> conferência da Fase 0. Estão no git: `git show c6a996e:docs/pitacos-do-fable-2.md`.
 
 ---
 
@@ -1217,8 +1218,7 @@ chat; `Frontend_Calculadoras`; `News` = notícias; `DEA-Metronomo-App`; `LP-Inve
 
 ### 12.3 Subida para produção
 
-O push na `main` **dispara o deploy de todos os serviços**. Roteiro completo em
-`docs/subir-para-producao.md`; o essencial:
+O push na `main` **dispara o deploy de todos os serviços**. O roteiro:
 
 1. **Backup**: o automático roda toda madrugada (§12.4); antes de migration arriscada, um manual (`python -m scripts.backup_producao`).
 2. **Migrations** (`alembic upgrade head`), se houver.
@@ -1389,4 +1389,4 @@ O repositório documenta o **porquê** nos comentários; esta tabela aponta onde
 | `app/services/integracoes/curseduca_service.py` | O molde de cliente externo: disjuntor, timeout, fail-closed |
 | `alembic/versions/*.py` | Cada migration explica a modelagem no topo |
 | `Dockerfile` | `exec`, workers, drenagem |
-| `docs/debitos.md`, `docs/runbook.md`, `docs/subir-para-producao.md` | Débitos, operação, roteiro de subida |
+| `docs/debitos.md`, `docs/runbook.md`, §12.3 acima | Débitos, operação, roteiro de subida |

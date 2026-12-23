@@ -12,8 +12,9 @@
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
-> Não substitui `docs/plano-correcoes.md` (dois testes leem aquele arquivo pelo
-> caminho). As tarefas daqui usam o prefixo **C** e as decisões o prefixo **Q**,
+> O plano de setembro (`docs/plano-correcoes.md`) saiu do repo em 2026-12-23; está no
+> git em `c6a996e:docs/plano-correcoes.md`, e a decisão D1 dele foi para o item 18 do
+> `docs/debitos.md`. As tarefas daqui usam o prefixo **C** e as decisões o prefixo **Q**,
 > para não colidir com os T1–T12 e D1–D2 de lá.
 
 ## Como ler este documento
@@ -50,8 +51,8 @@ Vale para o plano inteiro; cada correção precisa fechar a sua parte disto.
    defeito, depois a correção.
 3. Nada deste plano roda contra o `.env` atual: ele aponta para o banco de
    produção (ver C2 e P2).
-4. Migration nova sobe ANTES do código que depende dela, como já manda
-   `docs/subir-para-producao.md`.
+4. Migration nova sobe ANTES do código que depende dela, como manda o roteiro de
+   subida (`docs/ARQUITETURA_TECNICA.md` §12.3).
 5. Prompt clínico não muda de texto sem a avaliação da Fase 5 (C35).
 
 ---
@@ -1159,7 +1160,7 @@ A auditoria de memória propôs pular o NER nos turnos do assistente ao
 re-sanitizar o histórico (`ai_providers.py:1154-1166`): mediu ~260 ms de CPU
 numa conversa longa e ~2 s com PDF anexado, antes do primeiro token.
 
-**Isto colide com o "Item retirado" de `docs/plano-correcoes.md`**, que registra
+**Isto colide com o "Item retirado" de `c6a996e:docs/plano-correcoes.md`**, que registra
 que os turnos `assistant` vêm de `response_text`, e que essa re-sanitização era
 a única passagem de DLP que esse texto recebia. A medição que faltava lá agora
 existe; o risco continua o mesmo.

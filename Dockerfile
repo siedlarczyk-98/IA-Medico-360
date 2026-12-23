@@ -68,7 +68,7 @@ EXPOSE 8000
 # para "[2]". No Railway o PID 1 é um init da plataforma, que repassa o sinal ao
 # filho — o que não repassava era o `sh`, e ele não está mais lá. Numa execução
 # local sem init (`docker run` puro), o uvicorn aparece como [1]
-# (item 80 de `docs/pitacos-do-fable-2.md`).
+# (item 80 de `c6a996e:docs/pitacos-do-fable-2.md`).
 #
 # `python -c "import app.main" &&`: com `--workers`, o uvicorn recria para sempre o
 # worker que morre, inclusive o que morre no import. Sem `DATABASE_URL`, o staging

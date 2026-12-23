@@ -381,7 +381,7 @@ async def test_identidade_sem_sessao_recusa_email(client):
     assert resp.status_code == 422
 
 
-# ── Conta desativada (item 65 de docs/pitacos-do-fable-2.md) ────────────────
+# ── Conta desativada (item 65 de `c6a996e:docs/pitacos-do-fable-2.md`) ────────────────
 #
 # Os dois caminhos erravam em sentidos opostos: por uuid, a conta desativada
 # RECEBIA token (e levava 401 em tudo depois — um ciclo de reentradas no chat);

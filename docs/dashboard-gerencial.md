@@ -16,7 +16,7 @@ não pode aparecer em view nenhuma, e o role não pode ler as tabelas do app.
 
 ## Subir
 
-A ordem é a mesma de `docs/subir-para-producao.md`: **backup → migration → resto**.
+A ordem é a mesma de `docs/ARQUITETURA_TECNICA.md` §12.3: **backup → migration → resto**.
 A 016 só cria coisas novas e não altera tabela, então o código em produção não
 depende dela.
 

@@ -10,7 +10,7 @@
  * do portal OU app nativo — quem define o médico é a conta da Waid: reabrir a
  * seção autentica de novo, então "sair" não troca de conta nenhuma. E custava
  * caro: o logout revoga a sessão em TODOS os aparelhos, e tocar Sair aqui
- * derrubava o chat aberto em outro lugar (item 60 de `docs/pitacos-do-fable-2.md`).
+ * derrubava o chat aberto em outro lugar (item 60 de `c6a996e:docs/pitacos-do-fable-2.md`).
  * Até 2026-09-24 o app nativo mostrava o botão, pelo argumento de trocar de conta
  * num aparelho compartilhado; o Ruben decidiu que não vale, pelo motivo acima.
  */

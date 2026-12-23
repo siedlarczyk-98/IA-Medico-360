@@ -39,7 +39,7 @@ problemas.
 **Quem roda:** desde 2026-09-21, só o processo líder (`app/core/lider.py`), porque
 com 2 workers a vigilância alarmava em dobro. A primeira versão da eleição decidia
 só no boot e deixou produção sem agendadores a cada deploy (incidente de
-2026-09-24, item 59 de `docs/pitacos-do-fable-2.md`); agora a liderança é
+2026-09-24, item 59 de `c6a996e:docs/pitacos-do-fable-2.md`); agora a liderança é
 disputada a cada 60 s.
 
 **Pendente para você:** se ainda houver um *Cron Schedule* apontando para o
@@ -378,7 +378,7 @@ vale: ele mede taxa de acerto real e a distribuição das entradas.
 `orquestrador_shared.pode_usar_cache`, que junta três condições (flag, modo
 cacheável, **nenhum contexto montado**).
 
-O gate foi corrigido em 2026-09-15 (T9 de `docs/plano-correcoes.md`) e hoje é
+O gate foi corrigido em 2026-09-15 (T9 de `c6a996e:docs/plano-correcoes.md`) e hoje é
 **allowlist**: cacheável apenas quando `not mensagens`. Antes era denylist —
 cacheava quando `contexto_tem_dado_de_paciente` não reconhecia bloco de
 paciente. O furo: aquele detector enxerga os dois blocos sintéticos (evolução
@@ -427,6 +427,29 @@ desenho (OCR + máscara, ou processamento local).
 internacional, e antes de qualquer expansão do `EXAM_REVIEW` para volume maior.
 
 **Registro.** Levantado na análise externa de 2026-09-11 e mantido fora do escopo
-de correção técnica por decisão explícita (D2 de `docs/plano-correcoes.md`).
+de correção técnica por decisão explícita (D2 de `c6a996e:docs/plano-correcoes.md`).
 Está documentado aqui para que a resposta a uma auditoria seja "sabemos e
 decidimos", não "não sabíamos".
+
+## 18. D1 — O `/stream` entra no DLP de escrita? **SIM — decidido em 2026-09-15**
+
+**Regra:** o histórico é registro e tem de ser gravado. Ao reabrir a conversa o
+médico encontra a versão **mascarada, consistente** — não é exigido que seja
+idêntica ao que passou na tela durante o streaming.
+
+Consequências (T2 do plano de correções de 2026-09):
+
+- `/stream` entra (item 5 de T2). O médico lê o original token a token por SSE e
+  encontra o mascarado ao reabrir. Aceito.
+- `/query` e agregador entram, sanitizados **na origem**, de modo que resposta
+  devolvida e resposta gravada sejam o mesmo valor.
+- **`use_ner=False` em toda resposta de modelo**, para não quebrar a retomada
+  clínica nem a extração de medicamentos. Travado pelo teste de retomada.
+- **Embeddings continuam fora.** `MessageEmbedding.content`
+  (`folder_context_service.py:252`) é gerado do mesmo texto que grava; sanitizar
+  criaria **espaço vetorial misto** — registros antigos (cru) convivendo com
+  novos (mascarado), degradando a similaridade até rotacionarem. Entra só com
+  backfill, que é tarefa própria e não está neste plano.
+
+> Veio de `docs/plano-correcoes.md` (D1), removido do repo em 2026-12-23. O plano
+> inteiro está no git: `git show c6a996e:docs/plano-correcoes.md`.

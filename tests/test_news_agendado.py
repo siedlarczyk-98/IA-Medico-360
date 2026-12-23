@@ -1,5 +1,5 @@
 """
-O agendador de notícias não pula horas (item 62 de `docs/pitacos-do-fable-2.md`).
+O agendador de notícias não pula horas (item 62 de `c6a996e:docs/pitacos-do-fable-2.md`).
 
 Ele dormia 3600 s DEPOIS de cada rodada, e o relógio andava junto com a duração
 do pipeline: uma rodada às 10:59:30 que levasse 90 s acordava às 12:01, e a hora

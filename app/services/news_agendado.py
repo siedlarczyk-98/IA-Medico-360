@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 # Dormir um intervalo fixo depois da rodada empurrava o relógio pela duração do
 # pipeline: uma rodada às 10:59:30 que levasse 90 s acordava às 12:01, e a hora 11
 # — a da coleta, ou a do resumo de uma faixa inteira — nunca era vista (item 62 de
-# `docs/pitacos-do-fable-2.md`). A folga evita acordar um instante ANTES da virada
+# `c6a996e:docs/pitacos-do-fable-2.md`). A folga evita acordar um instante ANTES da virada
 # por diferença entre o relógio do `sleep` e o de parede.
 FOLGA_APOS_VIRADA_SEGUNDOS = 30
 

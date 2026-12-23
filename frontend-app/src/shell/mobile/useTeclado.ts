@@ -24,7 +24,7 @@
  * iOS (só a área visível encolhe) mas não no Android: com `resizes-content` o
  * layout encolhe junto, as duas medidas caem juntas e a diferença fica em zero.
  * O teclado nunca era detectado, e a saudação ficava na tela ocupando metade do
- * espaço acima dele (item 64 de `docs/pitacos-do-fable-2.md`, visto no app da
+ * espaço acima dele (item 64 de `c6a996e:docs/pitacos-do-fable-2.md`, visto no app da
  * Waid em 2026-09-24).
  *
  * A PÁGINA NUNCA ROLA
