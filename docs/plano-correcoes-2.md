@@ -5,8 +5,10 @@
 > módulo de notícias) mais o diagnóstico da Waid, todas somente leitura, sobre o
 > commit `98f3a3d`. Este documento é o plano de execução, não a análise.
 >
-> **Status (2026-12-22):** Fases 1 e 2 com portão fechado (C8 feito em 2026-12-22; C20 fechado sem fazer);
-> Fase 3 feita, falta o portão; Fase 4 com C30 a C34 feitos (falta o portão); C43 a C47 e o item do NER do histórico feitos; C48 no repo, falta comparar a memória; Q5, Q6, Q8 e Q9 decididas (Q5, Q6 e Q9 já executadas), Q7 também decidida e o C8 no ar; falta a Q10. A lista curta do
+> **Status (2026-12-23):** Fases 0 a 3 com portão fechado; Fase 4 feita, falta só a
+> homologação do embed (Ruben) para fechar o portão; Fase 5 com C35 a C41 feitos (Sonnet
+> 5.5 nos modos clínicos desde 23/12) e C42 em espera; C43 a C47 e o NER do histórico
+> feitos; C48 no ar, falta a leitura final da memória; Q1 a Q10 decididas. A lista curta do
 > que está aberto fica no topo de `docs/pendencias.md`.
 > Atualize o estado no próprio item ao concluir, e aquela lista junto.
 >
@@ -701,6 +703,14 @@ banco de teste. Script somente leitura que compara o `.sql` com o SQL dos cards.
 
 **Portão da Fase 3:** os três números do topo do painel (perguntas, custo, custo
 por pessoa) conferidos à mão contra uma consulta independente.
+**Fechado (2026-12-23).** Os KPIs de 7 dias (16 a 22/12) rodados no Metabase e o SQL
+deles rodado direto no banco deram o mesmo: **3 ativos, 14 perguntas, US$ 0,44**. A
+consulta independente, feita nas tabelas base (`interactions`, `custos_ia`, calculadoras,
+`audit_logs`, `users`) com uma regra própria e mais simples para tirar a equipe (role,
+ligação com a Waid, `emails_fora_do_painel`), deu 5 ativos, 29 perguntas e US$ 0,44. A
+diferença inteira são 2 contas com e-mail de domínio de teste (15 perguntas), que a view
+tira de propósito (`_DOMINIOS_DE_TESTE`): 29 - 15 = 14 e 5 - 2 = 3. O custo bate sem
+ajuste.
 
 ---
 
@@ -858,6 +868,10 @@ Nesta ordem, uma por vez:
 > e a origem da Waid ainda repetida nas LPs, no notícias e no diagnóstico.
 
 **Portão da Fase 4:** suíte verde, sete builds verdes, homologação de embed.
+**Estado (2026-12-23):** suíte verde (2108 passaram); os **8 serviços do repositório**
+(eram sete antes de as LPs virarem um app só) com deploy SUCCESS no commit `8d0dbd9`, e o
+CI da main verde nas cinco últimas rodadas. **Falta a homologação do embed na Waid
+(Ruben):** abrir o app pela Waid, o login e as três LPs.
 
 ---
 
